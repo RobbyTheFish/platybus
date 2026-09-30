@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Platybus" width="420">
+  <img src="assets/logo.png" alt="Platybus" width="420">
 </p>
 
 <p align="center">
