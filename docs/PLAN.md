@@ -252,7 +252,7 @@ platybus/
 - [x] Планировщик + история запусков + логи; `platybus run`, `platybus runs`.
 - [x] Демо-проект `examples/jaffle-shop` и `platybus init --example jaffle-shop`.
 - **Готово, когда:** демо-пайплайн jaffle-shop инкрементально грузит данные из Postgres и строит витрины по расписанию.
-  _Примечание (M4):_ seeds-пайплайн `jaffle` работает по расписанию в `up --lite`; инкрементальная загрузка из Postgres (`pipelines/jaffle_pg.yml`) проверяется после слияния Postgres-коннектора из M3.
+  _Проверено:_ `jaffle` работает по расписанию в `up --lite`; инкрементальная загрузка из Postgres (`pipelines/jaffle_pg.yml`) покрыта интеграционным тестом `tests/integration/etl/test_jaffle_pg.py` (дельта + upsert + watermark).
 
 ### M5. Web UI и дашборды (2–3 нед)
 - [x] Layout: Каталог · SQL-редактор (Monaco, автодополнение по каталогу) · Пайплайны/запуски · Дашборды.

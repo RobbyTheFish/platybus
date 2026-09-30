@@ -36,6 +36,8 @@ COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 COPY src ./src
+# Bundled demo projects (`platybus init --example`), force-included into the wheel.
+COPY examples ./examples
 COPY --from=web /src/src/platybus/server/static ./src/platybus/server/static
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable \

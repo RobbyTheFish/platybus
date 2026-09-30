@@ -119,8 +119,12 @@ def postgres_server() -> Iterator[DbServer]:
                 con.close()
 
         wait_until(ready, what="postgres")
-        res = container.exec(["psql", "-U", PG_USER, "-d", PG_DB, "-c", "create database lake"])
-        assert res.exit_code == 0, res.output
+        # lake: DuckLake catalog tests; jaffle_shop: tests/integration/etl
+        for database in ("lake", "jaffle_shop"):
+            res = container.exec(
+                ["psql", "-U", PG_USER, "-d", PG_DB, "-c", f"create database {database}"]
+            )
+            assert res.exit_code == 0, res.output
         yield server
     finally:
         container.stop()

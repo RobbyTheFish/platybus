@@ -9,14 +9,17 @@ in PLAN.md §6 and do not build features from later milestones unless asked.
 
 ## Current state
 
-M0 is done: package skeleton, config models, `platybus init`, `platybus dev schema`, CI.
-Check PLAN.md §6 for the next unticked milestone.
+MVP milestones M0–M6 are done: storage + DuckLake catalog, engine + HTTP API, URL
+connectors, ETL (pipelines, models, checks, scheduler), web UI + dashboards (`web/`),
+one-command Docker deployment. Next is M7 (docs site, benchmark, release) — PLAN.md §6.
+Build the UI before packaging: `cd web && npm ci && npm run build` (output in
+`src/platybus/server/static/`, gitignored, shipped in the wheel).
 Track progress by ticking `[x]` items in PLAN.md §6 in the same commit that completes them.
 
 ## Prerequisites
 
 - Python 3.12+ via `uv` (uv manages the interpreter; don't rely on system Python).
-- Node.js ≥ 22 LTS for `web/` (Vite requires ≥ 20.19) — needed from M2/M5.
+- Node.js ≥ 20.18 for `web/` (Vite 6; the Docker image builds with Node 22) — needed for UI work.
 - Docker (daemon running) — only for `pytest -m integration` and `platybus up` full mode.
 
 ## Planned contracts

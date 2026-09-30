@@ -6,6 +6,7 @@
 !LICENSE
 !src/
 !web/
+!examples/
 
 # Build outputs and local state
 **/__pycache__/

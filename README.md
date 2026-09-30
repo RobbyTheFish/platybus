@@ -6,7 +6,8 @@
   <b>A compact data platform in one command:</b> S3 object storage · lakehouse tables · ETL · dashboards.
 </p>
 
-> **Status:** early design phase — see the [roadmap](docs/PLAN.md). Nothing is installable yet.
+> **Status:** MVP (milestones M0–M6) implemented, pre-release — install from source
+> (`uv tool install .`); PyPI/GHCR releases come with M7. See the [roadmap](docs/PLAN.md).
 
 ## Why
 
@@ -38,7 +39,7 @@ platybus runs                                         # run history
 Pipelines and models: [docs/pipelines.md](docs/pipelines.md), [docs/models.md](docs/models.md),
 CLI: [docs/cli.md](docs/cli.md).
 
-## Features (planned)
+## Features
 
 - **Built-in S3** — SeaweedFS in full mode, local FS in lite mode, or any external S3 by URL.
 - **Relational analytical tables** — DuckDB + [DuckLake](https://ducklake.select): Parquet on S3, ACID, snapshots, time travel.
