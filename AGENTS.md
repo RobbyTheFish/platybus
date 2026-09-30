@@ -7,6 +7,33 @@ Read first: [docs/PLAN.md](docs/PLAN.md) (roadmap, RU), [docs/ARCHITECTURE.md](d
 (module boundaries), [docs/adr/](docs/adr/) (decisions). Check which milestone is current
 in PLAN.md §6 and do not build features from later milestones unless asked.
 
+## Current state
+
+Pre-M0: the repo contains only docs, skills and the logo — no code, no `pyproject.toml`,
+no CI yet. Commands below become available as M0 lands. The next task is M0 (PLAN.md §6).
+Track progress by ticking `[x]` items in PLAN.md §6 in the same commit that completes them.
+
+## Prerequisites
+
+- Python 3.12+ via `uv` (uv manages the interpreter; don't rely on system Python).
+- Node.js ≥ 22 LTS for `web/` (Vite requires ≥ 20.19) — needed from M2/M5.
+- Docker (daemon running) — only for `pytest -m integration` and `platybus up` full mode.
+
+## Planned contracts
+
+Skills and docs refer to these names; when you create them, use exactly these names
+(or update every reference in the same change):
+
+| Name | Where | Milestone |
+|---|---|---|
+| `PlatybusError` and subclasses | `src/platybus/errors.py` | M0 |
+| `mask()` for secrets | `src/platybus/config/secrets.py` | M0 |
+| `platybus dev schema` (JSON Schema export) | `src/platybus/cli/dev.py` | M0 |
+| `platybus dev openapi` | `src/platybus/cli/dev.py` | M2 |
+| `ParsedUrl`, `ConnectorDependencyError`, registry | `src/platybus/connectors/` | M3 |
+| `examples/jaffle-shop`, `platybus init --example` | `examples/`, `cli/init.py` | M4 |
+| `docs/cli.md`, `docs/connectors/*.md`, `docs/dashboards.md` | `docs/` | when the feature lands |
+
 ## Stack
 
 Python 3.12+, uv, Typer, Pydantic v2, DuckDB (+ducklake), Jinja2, sqlglot, FastAPI,
