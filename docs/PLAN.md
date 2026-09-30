@@ -244,14 +244,15 @@ platybus/
 - **Готово, когда:** внешние Postgres и S3 подключаются одной строкой и читаются через `platybus sql`.
 
 ### M4. ETL (2–3 нед)
-- [ ] Спеки пайплайнов; режимы `full | append | incremental | merge` (MERGE INTO в DuckLake).
-- [ ] Watermarks для инкрементов, идемпотентность, ретраи.
-- [ ] Модели: Jinja (`ref`, `source`, `config`, `var`), DAG по `ref`, топосортировка, `select`-синтаксис (`staging.*`, `+model`).
-- [ ] Материализации `view | table | incremental`. Seeds из CSV.
-- [ ] Checks: `not_null`, `unique`, `accepted_values`, произвольный SQL.
-- [ ] Планировщик + история запусков + логи; `platybus run`, `platybus runs`.
-- [ ] Демо-проект `examples/jaffle-shop` и `platybus init --example jaffle-shop`.
+- [x] Спеки пайплайнов; режимы `full | append | incremental | merge` (MERGE INTO в DuckLake).
+- [x] Watermarks для инкрементов, идемпотентность, ретраи.
+- [x] Модели: Jinja (`ref`, `source`, `config`, `var`), DAG по `ref`, топосортировка, `select`-синтаксис (`staging.*`, `+model`).
+- [x] Материализации `view | table | incremental`. Seeds из CSV.
+- [x] Checks: `not_null`, `unique`, `accepted_values`, произвольный SQL.
+- [x] Планировщик + история запусков + логи; `platybus run`, `platybus runs`.
+- [x] Демо-проект `examples/jaffle-shop` и `platybus init --example jaffle-shop`.
 - **Готово, когда:** демо-пайплайн jaffle-shop инкрементально грузит данные из Postgres и строит витрины по расписанию.
+  _Примечание (M4):_ seeds-пайплайн `jaffle` работает по расписанию в `up --lite`; инкрементальная загрузка из Postgres (`pipelines/jaffle_pg.yml`) проверяется после слияния Postgres-коннектора из M3.
 
 ### M5. Web UI и дашборды (2–3 нед)
 - [x] Layout: Каталог · SQL-редактор (Monaco, автодополнение по каталогу) · Пайплайны/запуски · Дашборды.

@@ -1,0 +1,45 @@
+name: jaffle
+description: Load the jaffle-shop seeds, build staging views and marts, run checks.
+schedule: "0 * * * *"            # hourly; remove to run only on demand
+
+seeds:
+  - { name: raw_customers, into: raw.customers }
+  - { name: raw_orders, into: raw.orders }
+  - { name: raw_payments, into: raw.payments }
+
+transform:
+  select: ["staging.*", "marts.*"]
+
+checks:
+  - model: stg_customers
+    not_null: [customer_id]
+    unique: [customer_id]
+  - model: stg_orders
+    not_null: [order_id, customer_id, order_date]
+    unique: [order_id]
+    accepted_values:
+      status: [placed, shipped, completed, return_pending, returned]
+  - model: stg_payments
+    unique: [payment_id]
+    accepted_values:
+      payment_method: [credit_card, coupon, bank_transfer, gift_card]
+  - model: marts.customers
+    not_null: [customer_id, number_of_orders]
+    unique: [customer_id]
+  - model: marts.orders
+    not_null: [order_id, amount]
+    unique: [order_id]
+  - model: marts.orders_daily
+    unique: [day]
+  - name: orders_have_customers
+    sql: |
+      select o.order_id
+      from {{ ref('marts.orders') }} o
+      left join {{ ref('marts.customers') }} c using (customer_id)
+      where c.customer_id is null
+  - name: payments_match_orders
+    severity: warn
+    sql: |
+      select order_id from {{ ref('marts.orders') }}
+      where abs(amount - (credit_card_amount + coupon_amount
+                          + bank_transfer_amount + gift_card_amount)) > 0.001

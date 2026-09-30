@@ -26,6 +26,17 @@ platybus down               # stop; --volumes also deletes the data
 
 Deployment details (ports, volumes, credentials, external S3/Postgres):
 [docs/deployment.md](docs/deployment.md).
+Try the bundled demo (the classic dbt jaffle-shop):
+
+```bash
+platybus init shop --example jaffle-shop && cd shop
+platybus run jaffle                                   # seeds -> staging views -> marts -> checks
+platybus sql "select * from marts.orders_daily order by day desc limit 7"
+platybus runs                                         # run history
+```
+
+Pipelines and models: [docs/pipelines.md](docs/pipelines.md), [docs/models.md](docs/models.md),
+CLI: [docs/cli.md](docs/cli.md).
 
 ## Features (planned)
 

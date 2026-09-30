@@ -5,7 +5,7 @@ Global options: `--version/-V`, `--debug` (verbose logs, tracebacks), `-h/--help
 Exit codes: `0` ok, `1` user/config error, `2` runtime failure (pipeline or check failed).
 Commands that list or report state accept `--json` for machine-readable output.
 
-Commands that need the lake (`sql`, …) use the running server when `platybus up` is
+Commands that need the lake (`sql`, `run`, `runs`, `pipelines`, `compile`) use the running server when `platybus up` is
 active for the project, otherwise they open the lake in-process (lite defaults).
 See [ADR 0003](adr/0003-cli-routes-through-running-server.md).
 
@@ -91,6 +91,48 @@ Run SQL against the lake. Tables are addressed as `schema.table` (`raw`, `stagin
 ```bash
 platybus sql "select * from marts.sales_daily order by day" -o csv > sales.csv
 ```
+
+## `platybus run PIPELINE`
+
+Run a pipeline (`pipelines/<name>.yml`): seeds → extracts → models → checks. Prints each
+step as it finishes. Exit code `2` when the run fails (a step errors or an `error`-severity
+check fails). With a running server the run is queued there (`POST /api/pipelines/NAME:run`)
+and polled until it finishes. See [pipelines.md](pipelines.md).
+
+| Option | Description |
+|---|---|
+| `--select/-s SEL` | Models to build instead of `transform.select` (repeatable): `staging.*`, `+name`, `name+`, `tag:x` |
+| `--full-refresh` | Rebuild incremental models and reload incremental extracts from scratch |
+| `--json` | Print the finished run (same shape as `GET /api/runs/{id}`) |
+| `--local` | Run in-process even if a server is running |
+
+```bash
+platybus run jaffle --select +marts.orders_daily
+```
+
+## `platybus runs [list] | runs show RUN_ID`
+
+Run history, newest first. `runs` without a subcommand is `runs list`.
+
+| Option | Description |
+|---|---|
+| `--pipeline/-p NAME` | Only runs of this pipeline |
+| `--status STATUS` | `queued`, `running`, `success`, `failed` |
+| `--limit/-n N` | Number of runs (default 20) |
+| `--json` | Machine-readable output |
+
+`runs show RUN_ID [--log] [--json]` prints the per-step table (status, rows, time, message)
+and optionally the run log.
+
+## `platybus pipelines [--json]`
+
+List pipelines with schedule, step counts, last run and next scheduled run. Invalid
+pipeline files are listed with their error.
+
+## `platybus compile MODEL [--json]`
+
+Print the compiled SQL of a model (`schema.name` or a unique name): Jinja rendered,
+`ref()`/`source()` resolved to fully-qualified lake names. See [models.md](models.md).
 
 ## `platybus dev schema`
 

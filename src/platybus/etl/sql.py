@@ -1,0 +1,106 @@
+"""Small helpers for ETL statements on a borrowed engine connection."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from typing import Any, Literal
+
+import duckdb
+
+from platybus.config.secrets import redact
+from platybus.errors import PipelineError, QueryTimeoutError
+from platybus.sqlutil import quote_ident, quote_qualified
+
+ObjectKind = Literal["table", "view"]
+
+
+def qualified(lake: str, schema: str, name: str) -> str:
+    """Fully-qualified quoted name ``"lake"."schema"."name"`` (works from any connection)."""
+    return quote_qualified(lake, schema, name)
+
+
+def object_kind(
+    con: duckdb.DuckDBPyConnection, lake: str, schema: str, name: str
+) -> ObjectKind | None:
+    """Whether ``schema.name`` exists in the lake as a table or a view."""
+    row = con.execute(
+        "SELECT 'table' FROM duckdb_tables() WHERE database_name = ? AND schema_name = ? "
+        "AND table_name = ? UNION ALL "
+        "SELECT 'view' FROM duckdb_views() WHERE database_name = ? AND schema_name = ? "
+        "AND view_name = ? AND NOT internal",
+        [lake, schema, name, lake, schema, name],
+    ).fetchone()
+    if row is None:
+        return None
+    kind: ObjectKind = "view" if row[0] == "view" else "table"
+    return kind
+
+
+def ensure_schema(con: duckdb.DuckDBPyConnection, lake: str, schema: str) -> None:
+    exists = con.execute(
+        "SELECT 1 FROM duckdb_schemas() WHERE database_name = ? AND schema_name = ?",
+        [lake, schema],
+    ).fetchone()
+    if exists is None:
+        con.execute(f"CREATE SCHEMA IF NOT EXISTS {quote_qualified(lake, schema)}")
+
+
+def drop_if_kind(
+    con: duckdb.DuckDBPyConnection, lake: str, schema: str, name: str, keep: ObjectKind
+) -> None:
+    """Drop ``schema.name`` if it exists with a kind other than ``keep``."""
+    kind = object_kind(con, lake, schema, name)
+    if kind is not None and kind != keep:
+        con.execute(f"DROP {kind.upper()} {qualified(lake, schema, name)}")
+
+
+def column_list(columns: Iterable[str]) -> str:
+    return ", ".join(quote_ident(c) for c in columns)
+
+
+def scalar(con: duckdb.DuckDBPyConnection, sql: str, params: Sequence[Any] | None = None) -> Any:
+    row = con.execute(sql, params or []).fetchone()
+    return None if row is None else row[0]
+
+
+def result_count(con: duckdb.DuckDBPyConnection) -> int | None:
+    """Row count reported by the last INSERT/MERGE/CTAS (``None`` if unavailable)."""
+    try:
+        row = con.fetchone()
+    except duckdb.Error:
+        return None
+    if row is None or not row or not isinstance(row[0], int):
+        return None
+    return int(row[0])
+
+
+@contextmanager
+def statement_timeout(con: duckdb.DuckDBPyConnection, seconds: float | None) -> Iterator[None]:
+    """Interrupt ``con`` after ``seconds``; raises :class:`QueryTimeoutError` on expiry."""
+    if not seconds:
+        yield
+        return
+    fired = threading.Event()
+
+    def _interrupt() -> None:
+        fired.set()
+        con.interrupt()
+
+    timer = threading.Timer(seconds, _interrupt)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    except duckdb.Error:
+        if fired.is_set():
+            raise QueryTimeoutError(f"step exceeded its {seconds:g}s timeout") from None
+        raise
+    finally:
+        timer.cancel()
+
+
+def pipeline_error(prefix: str, exc: BaseException, secrets: Iterable[str]) -> PipelineError:
+    """Wrap a driver error with secrets redacted."""
+    return PipelineError(f"{prefix}: {redact(str(exc), secrets)}")
