@@ -1,72 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 88 620 270" role="img" aria-label="Platybus — compact data platform">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 40 900 330" role="img" aria-label="Platybus — compact data platform">
   <title>Platybus</title>
+  <style>
+    .pb-word { fill: #2B3A42; }
+    .pb-tag  { fill: #5E7280; }
+    @media (prefers-color-scheme: dark) {
+      .pb-word { fill: #E8EEF2; }
+      .pb-tag  { fill: #9FB1BD; }
+    }
+  </style>
   <defs>
-    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#9A6534"/>
-      <stop offset="1" stop-color="#6E4322"/>
-    </linearGradient>
-    <linearGradient id="board" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#17583B"/>
-      <stop offset="1" stop-color="#1F7A50"/>
-    </linearGradient>
+    <clipPath id="pb-head-clip"><ellipse cx="170" cy="140" rx="76" ry="64"/></clipPath>
+    <clipPath id="pb-body-clip"><path d="M112,338 C92,290 100,210 160,196 C222,184 262,240 254,300 C250,322 244,334 236,338 Z"/></clipPath>
   </defs>
 
-  <!-- Tail = PCB paddle with a parallel data bus ending in an edge connector -->
-  <path d="M350,132 C400,118 470,124 520,132 L600,132 L600,208 L520,208 C470,216 400,222 350,206 Z"
-        fill="url(#board)" stroke="#0F3D29" stroke-width="3"/>
-  <g stroke="#E8B130" stroke-width="4" stroke-linecap="round" fill="none">
-    <path d="M360,146 L470,146 L480,142 L556,142"/>
-    <path d="M360,158 L470,158 L480,156 L556,156"/>
-    <path d="M360,170 L556,170"/>
-    <path d="M360,182 L470,182 L480,184 L556,184"/>
-    <path d="M360,194 L470,194 L480,198 L556,198"/>
-  </g>
-  <!-- vias -->
-  <g fill="#0F3D29" stroke="#E8B130" stroke-width="2.5">
-    <circle cx="420" cy="146" r="4.5"/>
-    <circle cx="445" cy="170" r="4.5"/>
-    <circle cx="405" cy="194" r="4.5"/>
-  </g>
-  <!-- gold fingers -->
-  <g fill="#F2C14E" stroke="#B7851C" stroke-width="1.5">
-    <rect x="556" y="138" width="36" height="8" rx="2"/>
-    <rect x="556" y="152" width="36" height="8" rx="2"/>
-    <rect x="556" y="166" width="36" height="8" rx="2"/>
-    <rect x="556" y="180" width="36" height="8" rx="2"/>
-    <rect x="556" y="194" width="36" height="8" rx="2"/>
-  </g>
-  <!-- data packets flowing along the bus -->
-  <g fill="#38E1FF">
-    <circle cx="380" cy="146" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" repeatCount="indefinite"/></circle>
-    <circle cx="430" cy="158" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-0.7s" repeatCount="indefinite"/></circle>
-    <circle cx="500" cy="170" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-1.3s" repeatCount="indefinite"/></circle>
-    <circle cx="400" cy="182" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-0.3s" repeatCount="indefinite"/></circle>
-    <circle cx="470" cy="194" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-1.0s" repeatCount="indefinite"/></circle>
-  </g>
+  <g stroke="#2B3A42" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tail: PCB paddle with a data bus and an edge connector -->
+    <path d="M226,282 C266,268 318,272 340,276 L384,276 L384,336 L340,336 C310,342 262,344 226,332 Z" fill="#2E8B57" stroke-width="6"/>
+    <path d="M232,282 C266,272 318,276 340,280 L380,280 L380,290 L340,290 C310,286 262,286 232,292 Z" fill="#3FA86C" stroke="none"/>
+    <g fill="none" stroke="#F2B233" stroke-width="4.5">
+      <path d="M240,291 L300,291 L308,287 L348,287"/>
+      <path d="M240,303 L348,303"/>
+      <path d="M240,315 L348,315"/>
+      <path d="M240,327 L300,327 L308,331 L348,331"/>
+    </g>
+    <g fill="#1F5E3B" stroke="#F2B233" stroke-width="3">
+      <circle cx="272" cy="303" r="5"/>
+      <circle cx="318" cy="315" r="5"/>
+    </g>
+    <g fill="#F7C948" stroke-width="2.5">
+      <rect x="346" y="283" width="30" height="8" rx="2"/>
+      <rect x="346" y="299" width="30" height="8" rx="2"/>
+      <rect x="346" y="311" width="30" height="8" rx="2"/>
+      <rect x="346" y="327" width="30" height="8" rx="2"/>
+    </g>
+    <g fill="#4FD8F0" stroke="none">
+      <circle cx="260" cy="291" r="4"><animate attributeName="cx" values="246;342" dur="1.6s" repeatCount="indefinite"/></circle>
+      <circle cx="300" cy="303" r="4"><animate attributeName="cx" values="246;342" dur="1.6s" begin="-0.6s" repeatCount="indefinite"/></circle>
+      <circle cx="280" cy="315" r="4"><animate attributeName="cx" values="246;342" dur="1.6s" begin="-1.1s" repeatCount="indefinite"/></circle>
+      <circle cx="330" cy="327" r="4"><animate attributeName="cx" values="246;342" dur="1.6s" begin="-0.3s" repeatCount="indefinite"/></circle>
+    </g>
 
-  <!-- feet -->
-  <g fill="#39434B">
-    <path d="M168,200 L156,228 L166,224 L173,232 L180,224 L190,228 L182,200 Z"/>
-    <path d="M300,204 L290,230 L300,226 L307,234 L314,226 L324,230 L316,204 Z"/>
+    <!-- body: flat base + flat shadow, Jenkins-style -->
+    <path d="M112,338 C92,290 100,210 160,196 C222,184 262,240 254,300 C250,322 244,334 236,338 Z" fill="#8A5630" stroke="none"/>
+    <g clip-path="url(#pb-body-clip)" stroke="none">
+      <ellipse cx="160" cy="268" rx="80" ry="92" fill="#A9703E"/>
+    </g>
+    <ellipse cx="165" cy="288" rx="42" ry="44" fill="#E8C194" stroke-width="4"/>
+    <path d="M140,262 C150,256 160,256 168,262 M148,286 C160,280 172,280 182,286 M142,310 C154,304 168,304 178,310" fill="none" stroke="#C99A66" stroke-width="3.5"/>
+    <path d="M112,338 C92,290 100,210 160,196 C222,184 262,240 254,300 C250,322 244,334 236,338 Z" fill="none" stroke-width="6"/>
+
+    <!-- feet -->
+    <g fill="#56687A" stroke-width="5">
+      <path d="M116,330 C108,346 104,356 114,358 L152,358 C160,356 156,344 148,330 Z"/>
+      <path d="M198,330 C190,346 186,356 196,358 L234,358 C242,356 238,344 230,330 Z"/>
+    </g>
+    <path d="M126,346 L124,356 M136,346 L136,356 M146,346 L148,356 M208,346 L206,356 M218,346 L218,356 M228,346 L230,356" fill="none" stroke-width="3"/>
+
+    <!-- head -->
+    <ellipse cx="170" cy="140" rx="76" ry="64" fill="#8A5630" stroke="none"/>
+    <g clip-path="url(#pb-head-clip)" stroke="none">
+      <ellipse cx="156" cy="130" rx="72" ry="62" fill="#A9703E"/>
+    </g>
+    <ellipse cx="170" cy="140" rx="76" ry="64" fill="none" stroke-width="6"/>
+    <ellipse cx="214" cy="152" rx="12" ry="7" fill="#E8837A" stroke="none" opacity="0.6"/>
+
+    <!-- eyes and brows -->
+    <ellipse cx="150" cy="116" rx="13" ry="15" fill="#FFFFFF" stroke-width="4"/>
+    <ellipse cx="196" cy="112" rx="11" ry="14" fill="#FFFFFF" stroke-width="4"/>
+    <circle cx="146" cy="119" r="6.5" fill="#2B3A42" stroke="none"/>
+    <circle cx="192" cy="116" r="6" fill="#2B3A42" stroke="none"/>
+    <circle cx="148.5" cy="116" r="2.2" fill="#FFFFFF" stroke="none"/>
+    <circle cx="194.5" cy="113" r="2" fill="#FFFFFF" stroke="none"/>
+    <path d="M134,94 Q149,85 164,93 M184,90 Q197,83 210,90" fill="none" stroke-width="5"/>
+
+    <!-- bill -->
+    <path d="M168,150 C140,138 70,140 48,160 C34,174 44,194 74,198 C118,204 160,196 182,180 C188,168 182,156 168,150 Z" fill="#5B6E7E" stroke-width="6"/>
+    <path d="M66,154 C95,144 140,145 162,152 C135,158 95,160 66,154 Z" fill="#7F93A3" stroke="none"/>
+    <ellipse cx="60" cy="164" rx="4.5" ry="2.8" fill="#2B3A42" stroke="none"/>
+    <ellipse cx="76" cy="158" rx="4.5" ry="2.8" fill="#2B3A42" stroke="none"/>
+    <path d="M64,184 C100,195 140,191 170,176" fill="none" stroke-width="4"/>
   </g>
-
-  <!-- body -->
-  <path d="M140,150 C165,100 300,92 362,124 C392,140 392,188 362,202 C300,228 190,226 140,200 Z"
-        fill="url(#fur)" stroke="#4A2C14" stroke-width="3"/>
-  <path d="M175,205 C230,220 300,218 350,200" fill="none" stroke="#B98556" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
-
-  <!-- head -->
-  <ellipse cx="130" cy="163" rx="46" ry="39" fill="url(#fur)" stroke="#4A2C14" stroke-width="3"/>
-
-  <!-- bill -->
-  <path d="M98,146 C66,134 26,138 16,156 C8,172 30,186 62,184 C80,183 96,181 106,178 Z"
-        fill="#39434B" stroke="#1F262B" stroke-width="3" stroke-linejoin="round"/>
-  <ellipse cx="34" cy="154" rx="4" ry="2.5" fill="#1F262B"/>
-  <path d="M26,170 C50,174 80,174 100,170" fill="none" stroke="#1F262B" stroke-width="2" opacity="0.6"/>
-
-  <!-- eye -->
-  <circle cx="126" cy="150" r="7" fill="#1A1A1A"/>
-  <circle cx="128.5" cy="147.5" r="2.2" fill="#FFFFFF"/>
-  <text x="310" y="312" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="-1"><tspan fill="#8A5A2E">Platy</tspan><tspan fill="#E0A526">bus</tspan></text>
-  <text x="310" y="346" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#7C8A93" letter-spacing="3">S3 · LAKEHOUSE · ETL · DASHBOARDS</text>
+  <text x="410" y="222" font-family="'Nunito', 'Trebuchet MS', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="104" font-weight="900" letter-spacing="-2"><tspan class="pb-word">Platy</tspan><tspan fill="#E0A526">bus</tspan></text>
+  <text x="414" y="266" class="pb-tag" font-family="'Nunito', 'Trebuchet MS', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" letter-spacing="3.5">S3 · LAKEHOUSE · ETL · DASHBOARDS</text>
 </svg>
