@@ -1,0 +1,311 @@
+# Platybus — концепция и план проекта
+
+> Компактная data-платформа «всё в одном»: объектное хранилище S3, аналитические
+> реляционные таблицы (lakehouse), ETL и дашборды. Разворачивается одной командой,
+> а внешние хранилища подключаются по URL.
+
+---
+
+## 1. Идея и позиционирование
+
+**Проблема.** Чтобы поднять даже учебный стек «данные → витрины → графики», нужно
+собрать зоопарк: MinIO + Postgres/ClickHouse + Airflow + dbt + Superset. Это
+десятки контейнеров, гигабайты RAM и день на настройку.
+
+**Решение.** Platybus — один Python-пакет и один CLI, который поднимает
+минимальный, но настоящий lakehouse:
+
+| Слой | Что делает | На чём построено |
+|---|---|---|
+| **Storage** | S3-совместимое объектное хранилище (встроенное или внешнее) | SeaweedFS (full) / локальная FS (lite), доступ через `obstore`/`fsspec` |
+| **Tables** | Реляционные аналитические таблицы с ACID, time travel, схемой | DuckDB + **DuckLake** (данные в Parquet на S3, каталог в Postgres/SQLite) |
+| **ETL** | Извлечение из источников + SQL-модели в стиле dbt + расписание | Свой декларативный движок на YAML/SQL/Jinja, APScheduler |
+| **Dashboards** | Дашборды «как код» (YAML + SQL) и SQL-редактор в UI | FastAPI + React/Vite + Apache ECharts |
+| **Connectors** | Подключение внешних источников/хранилищ по URL | Реестр `scheme://` → коннектор; DuckDB-расширения `postgres`, `mysql`, `sqlite`, `httpfs` |
+
+**Метафора.** Утконос — «собран из разных животных», как и платформа, собранная
+из разных слоёв. Хвост — шина данных (bus), по которой бегут пакеты.
+
+**Целевой пользователь:** аналитик/инженер, которому нужно за 5 минут получить
+рабочий lakehouse локально или на одной VM; студент; команда для прототипа.
+
+**Не-цели (явно):** распределённые вычисления (Spark/Trino), multi-tenant SaaS,
+замена Airflow для сотен DAG-ов, петабайты.
+
+---
+
+## 2. Пользовательский опыт (UX) — «как с dbt/airflow»
+
+```bash
+uv tool install platybus          # или pipx install platybus
+platybus init my-lake             # скаффолд проекта
+cd my-lake
+platybus up                       # full: docker compose (SeaweedFS + Postgres-каталог + сервер)
+platybus up --lite                # lite: без Docker, один процесс, локальная FS + SQLite-каталог
+
+platybus connect add shop "postgres://analyst:${PG_PASS}@db.local:5432/shop"
+platybus connect add ext  "s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1"
+platybus connect test shop
+
+platybus run orders               # запустить пайплайн
+platybus sql "select * from marts.sales_daily limit 10"
+platybus open                     # открыть UI (http://localhost:8765)
+platybus down
+```
+
+### Структура пользовательского проекта (создаётся `init`)
+
+```
+my-lake/
+├── platybus.yml          # настройки проекта: режим, порты, хранилище, каталог
+├── connections.yml       # подключения по URL, поддержка ${ENV_VAR}
+├── pipelines/
+│   └── orders.yml        # extract + transform + schedule
+├── models/
+│   ├── staging/stg_orders.sql
+│   └── marts/sales_daily.sql
+├── dashboards/
+│   └── sales.yml
+├── seeds/                # CSV, загружаемые как таблицы
+└── .platybus/            # локальное состояние (gitignored): lite-данные, логи, runs
+```
+
+### Пример пайплайна
+
+```yaml
+# pipelines/orders.yml
+name: orders
+schedule: "0 * * * *"            # cron; опционально
+extract:
+  - from: shop                   # имя подключения из connections.yml
+    query: select * from public.orders
+    into: raw.orders
+    mode: incremental            # full | append | incremental | merge
+    cursor: updated_at
+    key: id
+  - from: https://example.com/fx_rates.csv
+    into: raw.fx_rates
+    mode: full
+transform:
+  select: [staging.*, marts.sales_daily]
+checks:
+  - model: marts.sales_daily
+    not_null: [day, revenue]
+    unique: [day]
+```
+
+### Пример модели
+
+```sql
+-- models/marts/sales_daily.sql
+{{ config(materialized='table') }}
+select date_trunc('day', o.created_at) as day,
+       sum(o.amount * fx.rate)         as revenue
+from {{ ref('stg_orders') }} o
+join {{ source('raw', 'fx_rates') }} fx using (currency)
+group by 1
+```
+
+### Пример дашборда
+
+```yaml
+# dashboards/sales.yml
+title: Sales
+refresh: 5m
+filters:
+  - { name: period, type: daterange, default: last_30_days }
+widgets:
+  - { type: kpi,  title: Revenue, sql: "select sum(revenue) from marts.sales_daily where day between :period_from and :period_to" }
+  - { type: line, title: Daily revenue, sql: "select day, revenue from marts.sales_daily where day between :period_from and :period_to", x: day, y: revenue }
+  - { type: table, title: Top customers, sql_file: queries/top_customers.sql }
+```
+
+---
+
+## 3. Архитектура (кратко)
+
+Подробно — в [ARCHITECTURE.md](ARCHITECTURE.md).
+
+```
+            ┌───────────────────── platybus (Python) ─────────────────────┐
+  CLI  ───▶ │ config → deploy(lite|full) → server (FastAPI) ─▶ web UI     │
+            │                         │                                     │
+            │   connectors (URL) ──▶ etl runner ──▶ engine (DuckDB pool)   │
+            │                         │                  │                  │
+            │                    scheduler          catalog (DuckLake)      │
+            └─────────────────────────┼──────────────────┼──────────────────┘
+                                      ▼                  ▼
+                           object store (S3)      catalog DB
+                        SeaweedFS | local FS | ext   Postgres | SQLite
+```
+
+Ключевые решения (фиксируются в `docs/adr/`):
+
+1. **DuckDB + DuckLake** как движок и табличный формат. Данные — Parquet в S3,
+   метаданные — в SQL-базе. Это даёт ACID, снапшоты, time travel и
+   *одновременную работу нескольких процессов* (в отличие от одного `.duckdb` файла).
+   Формат спрятан за интерфейсом `TableFormat`, чтобы можно было добавить Iceberg.
+2. **SeaweedFS** как встроенный S3 в full-режиме (Apache-2.0, лёгкий, один бинарь).
+   MinIO не выбран из-за AGPL и того, что community-версия ушла в режим поддержки
+   без готовых сборок. Любой внешний S3 подключается по URL.
+3. **Два режима развёртывания** с одинаковым API: `lite` (один процесс, ноль
+   зависимостей — для демо, тестов, ноутбука) и `full` (docker compose — «как в проде»).
+4. **Всё как код**: подключения, пайплайны, модели, дашборды — YAML/SQL в git.
+   UI читает и (опционально) пишет эти же файлы.
+5. **Коннекторы по URL-схеме**: `postgres://`, `mysql://`, `sqlite:///`, `s3://`,
+   `gs://`, `https://…csv|parquet|json`, `file://`. Добавить коннектор = один модуль
+   + регистрация схемы.
+
+---
+
+## 4. Технологический стек
+
+| Область | Выбор | Почему |
+|---|---|---|
+| Язык | Python 3.12+ | экосистема данных, DuckDB, быстрый старт |
+| Пакеты/сборка | `uv`, `hatchling` | скорость, lock-файл, `uv tool install` |
+| CLI | Typer + Rich | автоген help, красивый вывод |
+| Конфиги | Pydantic v2 + PyYAML, `${ENV}`-интерполяция | валидация и JSON Schema для IDE |
+| Движок | DuckDB (+ `ducklake`, `httpfs`, `postgres`, `mysql`, `sqlite`) | встраиваемый OLAP |
+| Шаблоны SQL | Jinja2 + sqlglot (разбор зависимостей, линт) | dbt-подобный опыт |
+| Планировщик | APScheduler 3 | встраиваемый cron |
+| API | FastAPI + uvicorn, OpenAPI → TS-клиент | типобезопасный фронт |
+| Web UI | React 19 + Vite + TypeScript, TanStack Query, Monaco, ECharts | SQL-редактор и графики |
+| Хранилище | SeaweedFS (full), локальная FS (lite), `obstore` | S3-API |
+| Каталог | Postgres 16 (full), SQLite (lite) | DuckLake metadata |
+| Логи | structlog (JSON в full-режиме) | |
+| Качество | ruff, mypy (strict), pytest, testcontainers, Playwright (e2e), eslint | |
+| CI/CD | GitHub Actions, PyPI trusted publishing, GHCR-образ | |
+| Docs | mkdocs-material на GitHub Pages | |
+
+---
+
+## 5. Структура репозитория
+
+```
+platybus/
+├── src/platybus/
+│   ├── cli/            # Typer-приложение: init, up, down, connect, run, sql, open, status
+│   ├── config/         # Pydantic-модели platybus.yml, connections.yml, pipelines, dashboards
+│   ├── storage/        # ObjectStore: local | s3 (obstore), управление бакетами
+│   ├── catalog/        # DuckLake: attach, схемы, снапшоты, TableFormat-интерфейс
+│   ├── engine/         # пул DuckDB-сессий, лимиты, отмена запросов, Arrow-результаты
+│   ├── connectors/     # base.py, registry.py, postgres.py, mysql.py, sqlite.py, s3.py, http.py, file.py
+│   ├── etl/            # спеки, runner, режимы загрузки, watermarks, DAG моделей, checks
+│   ├── scheduler/      # расписания, история запусков (таблица platybus_meta.runs)
+│   ├── dashboards/     # спеки дашбордов, биндинг параметров, кэш результатов
+│   ├── server/         # FastAPI: routers/, schemas/, раздача собранного web/
+│   ├── deploy/         # lite-супервизор, генерация docker compose, healthchecks
+│   └── templates/      # скаффолд для `platybus init`
+├── web/                # React UI
+├── tests/{unit,integration,e2e}/
+├── examples/jaffle-shop/   # демо-проект с данными
+├── docker/             # Dockerfile, compose.yml.j2
+├── docs/               # PLAN, ARCHITECTURE, adr/, пользовательская документация
+└── assets/             # логотип
+```
+
+---
+
+## 6. Дорожная карта (milestones)
+
+Оценки — для одного разработчика в режиме пет-проекта (~10–15 ч/нед).
+Каждый milestone заканчивается зелёным CI и обновлённым README.
+
+### M0. Фундамент (1 нед)
+- `pyproject.toml` (uv, hatchling), `src/`-layout, ruff/mypy/pytest, pre-commit.
+- GitHub Actions: lint → typecheck → unit tests (Linux/macOS/Windows).
+- Typer-скелет: `platybus --version`, `platybus init` (копирует шаблон).
+- Pydantic-модели `platybus.yml` / `connections.yml`, `${ENV}`-интерполяция, JSON Schema.
+- **Готово, когда:** `uv tool install .` → `platybus init demo` создаёт валидный проект.
+
+### M1. Хранилище и каталог (1–2 нед)
+- `ObjectStore`-интерфейс, реализации `LocalStore` и `S3Store`.
+- DuckLake: attach каталога (SQLite/Postgres) с `DATA_PATH` на store.
+- `platybus sql "..."` в lite-режиме: create table / insert / select / time travel.
+- `platybus_meta` схема: служебные таблицы (runs, watermarks).
+- **Готово, когда:** в lite-режиме таблица создаётся, данные лежат Parquet-ом в `.platybus/data`, `AT (VERSION => n)` работает.
+
+### M2. Движок и API (1–2 нед)
+- Пул DuckDB-соединений, таймауты, лимит строк, отмена, результат в Arrow → JSON/CSV/Parquet.
+- FastAPI: `/api/sql`, `/api/catalog` (схемы/таблицы/колонки/снапшоты), `/api/health`.
+- `platybus up --lite` поднимает сервер; OpenAPI → `web/src/api` (openapi-typescript).
+- **Готово, когда:** `curl -X POST /api/sql` возвращает данные; каталог браузится через API.
+
+### M3. Коннекторы по URL (2 нед)
+- `Connector` протокол: `test()`, `list_objects()`, `read(query|path) -> RecordBatchReader`, `attach(duckdb)`.
+- Реестр схем, парсинг URL (query-параметры → опции), маскирование секретов в логах.
+- Реализации: `postgres`, `mysql`, `sqlite`, `s3`/`gs` (через httpfs + secrets), `https` (csv/parquet/json), `file`.
+- `platybus connect add|list|test|rm`.
+- Интеграционные тесты через testcontainers (Postgres, MySQL, SeaweedFS).
+- **Готово, когда:** внешние Postgres и S3 подключаются одной строкой и читаются через `platybus sql`.
+
+### M4. ETL (2–3 нед)
+- Спеки пайплайнов; режимы `full | append | incremental | merge` (MERGE INTO в DuckLake).
+- Watermarks для инкрементов, идемпотентность, ретраи.
+- Модели: Jinja (`ref`, `source`, `config`, `var`), DAG по `ref`, топосортировка, `select`-синтаксис (`staging.*`, `+model`).
+- Материализации `view | table | incremental`. Seeds из CSV.
+- Checks: `not_null`, `unique`, `accepted_values`, произвольный SQL.
+- Планировщик + история запусков + логи; `platybus run`, `platybus runs`.
+- **Готово, когда:** демо-пайплайн jaffle-shop инкрементально грузит данные из Postgres и строит витрины по расписанию.
+
+### M5. Web UI и дашборды (2–3 нед)
+- Layout: Каталог · SQL-редактор (Monaco, автодополнение по каталогу) · Пайплайны/запуски · Дашборды.
+- Рендер дашбордов из YAML: `kpi`, `line`, `bar`, `area`, `pie`, `table`, `markdown`; фильтры; кэш.
+- Светлая/тёмная тема, брендинг Platybus.
+- Сборка web встраивается в wheel (`server` раздаёт статику).
+- **Готово, когда:** `platybus up --lite && platybus open` показывает демо-дашборд с живыми данными.
+
+### M6. Развёртывание одной командой (1–2 нед)
+- Dockerfile (multi-stage: web build → python slim), образ в GHCR.
+- `platybus up` генерирует `compose.yml` из шаблона: `seaweedfs`, `postgres` (каталог), `platybus` (server+scheduler); healthchecks, volumes, авто-создание бакета.
+- `platybus status | logs | down [--volumes]`.
+- **Готово, когда:** на чистой машине с Docker `uv tool install platybus && platybus init x && cd x && platybus up` → рабочий UI < 2 мин.
+
+### M7. Полировка для портфолио (1–2 нед)
+- Документация mkdocs-material + GitHub Pages, quickstart, гайды по коннекторам.
+- Демо-GIF/видео в README, бейджи (CI, coverage, PyPI, license).
+- Бенчмарк (TPC-H SF1 через DuckDB `tpch`) и секция «сколько ресурсов ест».
+- Релиз `v0.1.0` на PyPI, CHANGELOG, conventional commits, release-please.
+
+### M8. Stretch goals (по желанию)
+- **MCP-сервер** `platybus mcp`: LLM-агенты смотрят каталог и выполняют read-only SQL.
+- Базовая аутентификация (токены) и read-only роли.
+- Lineage-граф моделей в UI (из DAG + sqlglot column-level lineage).
+- Iceberg как второй `TableFormat` (pyiceberg / DuckDB iceberg).
+- Postgres wire-протокол или Arrow Flight SQL для внешних BI (Metabase, Superset).
+- Python-шаги в пайплайнах, интеграция с `dlt` для SaaS-источников.
+- Helm-чарт для Kubernetes.
+
+**Итого MVP (M0–M6): ~11–16 недель.**
+
+---
+
+## 7. Качество и инженерные практики
+
+- Тестовая пирамида: unit (без сети/Docker) → integration (testcontainers, маркер `integration`) → e2e (Playwright против `up --lite`).
+- Покрытие ≥ 80% для `config`, `connectors`, `etl`.
+- mypy strict, ruff (включая `S` security-правила), никаких секретов в логах.
+- ADR для каждого архитектурного решения (`docs/adr/NNNN-*.md`).
+- Conventional Commits, одна фича — одна ветка/PR, CHANGELOG автоматически.
+
+---
+
+## 8. Риски и как их снижать
+
+| Риск | Снижение |
+|---|---|
+| DuckLake молодой, API меняется | Интерфейс `TableFormat`, пин версии DuckDB, интеграционные тесты на каталог |
+| DuckDB — одна машина | Это осознанный скоуп; документировать лимиты, M8 — внешние движки через коннекторы |
+| Windows/macOS отличия (пути, Docker) | CI-матрица на 3 ОС для unit-тестов, `pathlib` везде |
+| Scope creep | Строгие «Готово, когда» у каждого milestone; stretch — только после v0.1.0 |
+| Секреты в `connections.yml` | Только `${ENV}`, `.env` в `.gitignore`, маскирование в логах и API |
+
+---
+
+## 9. Что покажет проект в портфолио
+
+- Проектирование системы из нескольких слоёв с чёткими интерфейсами.
+- Современный data-стек: lakehouse, Parquet, DuckDB, S3, инкрементальный ETL.
+- Продуктовое мышление: DX «одной командой», всё-как-код, документация.
+- Fullstack: Python API + React UI, Docker, CI/CD, публикация пакета.

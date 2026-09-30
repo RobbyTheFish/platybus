@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 88 620 270" role="img" aria-label="Platybus — compact data platform">
+  <title>Platybus</title>
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9A6534"/>
+      <stop offset="1" stop-color="#6E4322"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#17583B"/>
+      <stop offset="1" stop-color="#1F7A50"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Tail = PCB paddle with a parallel data bus ending in an edge connector -->
+  <path d="M350,132 C400,118 470,124 520,132 L600,132 L600,208 L520,208 C470,216 400,222 350,206 Z"
+        fill="url(#board)" stroke="#0F3D29" stroke-width="3"/>
+  <g stroke="#E8B130" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M360,146 L470,146 L480,142 L556,142"/>
+    <path d="M360,158 L470,158 L480,156 L556,156"/>
+    <path d="M360,170 L556,170"/>
+    <path d="M360,182 L470,182 L480,184 L556,184"/>
+    <path d="M360,194 L470,194 L480,198 L556,198"/>
+  </g>
+  <!-- vias -->
+  <g fill="#0F3D29" stroke="#E8B130" stroke-width="2.5">
+    <circle cx="420" cy="146" r="4.5"/>
+    <circle cx="445" cy="170" r="4.5"/>
+    <circle cx="405" cy="194" r="4.5"/>
+  </g>
+  <!-- gold fingers -->
+  <g fill="#F2C14E" stroke="#B7851C" stroke-width="1.5">
+    <rect x="556" y="138" width="36" height="8" rx="2"/>
+    <rect x="556" y="152" width="36" height="8" rx="2"/>
+    <rect x="556" y="166" width="36" height="8" rx="2"/>
+    <rect x="556" y="180" width="36" height="8" rx="2"/>
+    <rect x="556" y="194" width="36" height="8" rx="2"/>
+  </g>
+  <!-- data packets flowing along the bus -->
+  <g fill="#38E1FF">
+    <circle cx="380" cy="146" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" repeatCount="indefinite"/></circle>
+    <circle cx="430" cy="158" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-0.7s" repeatCount="indefinite"/></circle>
+    <circle cx="500" cy="170" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-1.3s" repeatCount="indefinite"/></circle>
+    <circle cx="400" cy="182" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-0.3s" repeatCount="indefinite"/></circle>
+    <circle cx="470" cy="194" r="3.5"><animate attributeName="cx" values="365;552" dur="1.8s" begin="-1.0s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- feet -->
+  <g fill="#39434B">
+    <path d="M168,200 L156,228 L166,224 L173,232 L180,224 L190,228 L182,200 Z"/>
+    <path d="M300,204 L290,230 L300,226 L307,234 L314,226 L324,230 L316,204 Z"/>
+  </g>
+
+  <!-- body -->
+  <path d="M140,150 C165,100 300,92 362,124 C392,140 392,188 362,202 C300,228 190,226 140,200 Z"
+        fill="url(#fur)" stroke="#4A2C14" stroke-width="3"/>
+  <path d="M175,205 C230,220 300,218 350,200" fill="none" stroke="#B98556" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- head -->
+  <ellipse cx="130" cy="163" rx="46" ry="39" fill="url(#fur)" stroke="#4A2C14" stroke-width="3"/>
+
+  <!-- bill -->
+  <path d="M98,146 C66,134 26,138 16,156 C8,172 30,186 62,184 C80,183 96,181 106,178 Z"
+        fill="#39434B" stroke="#1F262B" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="34" cy="154" rx="4" ry="2.5" fill="#1F262B"/>
+  <path d="M26,170 C50,174 80,174 100,170" fill="none" stroke="#1F262B" stroke-width="2" opacity="0.6"/>
+
+  <!-- eye -->
+  <circle cx="126" cy="150" r="7" fill="#1A1A1A"/>
+  <circle cx="128.5" cy="147.5" r="2.2" fill="#FFFFFF"/>
+  <text x="310" y="312" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="-1"><tspan fill="#8A5A2E">Platy</tspan><tspan fill="#E0A526">bus</tspan></text>
+  <text x="310" y="346" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#7C8A93" letter-spacing="3">S3 · LAKEHOUSE · ETL · DASHBOARDS</text>
+</svg>
