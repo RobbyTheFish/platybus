@@ -99,7 +99,10 @@ def test_full_mode_end_to_end(stack_project: Path, image: str) -> None:
     assert data["mode"] == "full"
     by_name = {s["service"]: s for s in data["services"]}
     assert set(by_name) == {"platybus", "postgres", "seaweedfs", "seaweedfs-init"}
-    assert all(s["ok"] for s in by_name.values()), by_name
+    # The Docker healthcheck of `platybus` may not have run yet (HTTP health already passed).
+    assert by_name["platybus"]["state"] == "running"
+    assert by_name["platybus"]["health"] in ("healthy", "starting")
+    assert all(s["ok"] for name, s in by_name.items() if name != "platybus"), by_name
 
     # The CLI routes through the running server (server.json) into the container.
     _sql("create table raw.t as select 1 as a")

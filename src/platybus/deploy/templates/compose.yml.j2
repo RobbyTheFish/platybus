@@ -108,7 +108,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
-      start_period: 10s
+      start_period: 30s
+      start_interval: 1s
     restart: unless-stopped
 {%- if builtin_storage or builtin_catalog %}
 
