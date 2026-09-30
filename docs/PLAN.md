@@ -215,11 +215,11 @@ platybus/
 Каждый milestone заканчивается зелёным CI и обновлённым README.
 
 ### M0. Фундамент (1 нед)
-- [ ] `pyproject.toml` (uv, hatchling), `src/`-layout, ruff/mypy/pytest, pre-commit.
-- [ ] GitHub Actions: lint → typecheck → unit tests (Linux/macOS/Windows).
-- [ ] Typer-скелет: `platybus --version`, `platybus init` (копирует шаблон).
-- [ ] Pydantic-модели `platybus.yml` / `connections.yml`, `${ENV}`-интерполяция, JSON Schema (`platybus dev schema`).
-- [ ] Базовые контракты: `platybus.errors` (`PlatybusError` и наследники), `platybus.config.secrets.mask()`, structlog-логирование.
+- [x] `pyproject.toml` (uv, hatchling), `src/`-layout, ruff/mypy/pytest, pre-commit.
+- [x] GitHub Actions: lint → typecheck → unit tests (Linux/macOS/Windows).
+- [x] Typer-скелет: `platybus --version`, `platybus init` (копирует шаблон).
+- [x] Pydantic-модели `platybus.yml` / `connections.yml`, `${ENV}`-интерполяция, JSON Schema (`platybus dev schema`).
+- [x] Базовые контракты: `platybus.errors` (`PlatybusError` и наследники), `platybus.config.secrets.mask()`, structlog-логирование.
 - **Готово, когда:** `uv tool install .` → `platybus init demo` создаёт валидный проект.
 
 ### M1. Хранилище и каталог (1–2 нед)

@@ -1,0 +1,24 @@
+title: Sales
+description: Demo dashboard built from marts.sales_daily.
+refresh: 5m
+filters:
+  - { name: period, type: daterange, default: all_time }
+widgets:
+  - type: kpi
+    title: Revenue
+    sql: select sum(revenue) as value from marts.sales_daily where day between :period_from and :period_to
+  - type: kpi
+    title: Orders
+    sql: select sum(orders) as value from marts.sales_daily where day between :period_from and :period_to
+  - type: line
+    title: Daily revenue
+    sql: select day, revenue from marts.sales_daily where day between :period_from and :period_to order by day
+    x: day
+    y: revenue
+  - type: table
+    title: Orders by customer
+    sql: |
+      select customer, count(*) as orders, sum(amount) as revenue
+      from staging.stg_orders
+      group by 1
+      order by revenue desc

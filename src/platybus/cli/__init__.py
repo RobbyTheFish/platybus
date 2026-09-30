@@ -1,0 +1,74 @@
+"""Typer application: ``platybus <command>``.
+
+Commands stay thin: parse arguments, call a service, render the result.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+import typer
+from typer import _click
+from typer.core import TyperGroup
+
+from platybus import __version__
+from platybus.cli import dev
+from platybus.cli._output import console, report_error, state
+from platybus.cli.init import init
+from platybus.errors import PlatybusError
+from platybus.log import configure_logging
+
+
+class _PlatybusGroup(TyperGroup):
+    """Root group that turns :class:`PlatybusError` into a readable message + exit code."""
+
+    def invoke(self, ctx: _click.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except PlatybusError as exc:
+            raise report_error(exc) from None
+
+
+app = typer.Typer(
+    name="platybus",
+    cls=_PlatybusGroup,
+    help="A compact data platform: S3 storage, lakehouse tables, ETL and dashboards.",
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+
+
+def _version(value: bool) -> None:
+    if value:
+        console.print(f"platybus {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def root(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version", "-V", callback=_version, is_eager=True, help="Show version and exit."
+        ),
+    ] = False,
+    debug: Annotated[
+        bool, typer.Option("--debug", help="Verbose logs and tracebacks on errors.")
+    ] = False,
+) -> None:
+    """Platybus command line."""
+    state.debug = debug
+    configure_logging("DEBUG" if debug else None)
+
+
+app.command("init")(init)
+app.add_typer(dev.app, name="dev")
+
+
+def main() -> None:
+    """Console-script entry point."""
+    app()
+
+
+__all__ = ["app", "main"]

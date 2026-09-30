@@ -9,8 +9,8 @@ in PLAN.md §6 and do not build features from later milestones unless asked.
 
 ## Current state
 
-Pre-M0: the repo contains only docs, skills and the logo — no code, no `pyproject.toml`,
-no CI yet. Commands below become available as M0 lands. The next task is M0 (PLAN.md §6).
+M0 is done: package skeleton, config models, `platybus init`, `platybus dev schema`, CI.
+Check PLAN.md §6 for the next unticked milestone.
 Track progress by ticking `[x]` items in PLAN.md §6 in the same commit that completes them.
 
 ## Prerequisites

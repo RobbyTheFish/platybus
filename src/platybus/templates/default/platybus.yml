@@ -1,0 +1,28 @@
+# Platybus project settings. Every key is optional except `name`.
+# JSON Schema for editor completion: `platybus dev schema --out .platybus/schemas`
+version: 1
+name: __PROJECT_NAME__
+
+server:
+  host: 127.0.0.1
+  port: 8765
+  # token: ${PLATYBUS_TOKEN}      # require a bearer token for the API
+
+# Built-in storage and catalog are used when these are empty:
+#   lite (`platybus up --lite`): .platybus/data + SQLite catalog
+#   full (`platybus up`):        SeaweedFS (S3) + Postgres catalog
+storage:
+  url:            # e.g. s3://my-bucket/lake?endpoint=https://s3.example.com&region=eu-1
+catalog:
+  url:            # e.g. postgres://lake:${CATALOG_PASSWORD}@db:5432/lake
+
+engine:
+  query_timeout: 60      # seconds
+  max_rows: 10000        # rows returned by interactive queries
+
+scheduler:
+  enabled: true
+  timezone: UTC
+
+vars:
+  currency: USD

@@ -1,0 +1,10 @@
+name: demo
+description: Load the demo seeds and build the sales mart.
+schedule: "0 * * * *"          # hourly; remove to run only on demand
+seeds: [orders]                # seeds/orders.csv -> raw.orders
+transform:
+  select: ["staging.*", "marts.*"]
+checks:
+  - model: marts.sales_daily
+    not_null: [day, revenue]
+    unique: [day]

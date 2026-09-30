@@ -1,0 +1,98 @@
+[project]
+name = "platybus"
+dynamic = ["version"]
+description = "A compact data platform in one command: S3 object storage, lakehouse tables, ETL and dashboards."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yaroslav Ozerov" }]
+requires-python = ">=3.12"
+keywords = ["data-platform", "lakehouse", "duckdb", "ducklake", "etl", "dashboards", "s3"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Typing :: Typed",
+]
+dependencies = [
+    "typer>=0.15",
+    "rich>=13.9",
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+    "structlog>=24.4",
+    # DuckLake is young: keep DuckDB pinned to a minor line (ADR 0001).
+    "duckdb>=1.5,<1.6",
+    "pytz>=2024.1",
+    "pyarrow>=18",
+]
+
+[project.urls]
+Homepage = "https://github.com/yaroslav-ozerov/platybus"
+Documentation = "https://github.com/yaroslav-ozerov/platybus/tree/main/docs"
+
+[project.scripts]
+platybus = "platybus.cli:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "types-PyYAML>=6.0",
+    "pre-commit>=4.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/platybus/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/platybus"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/platybus", "tests", "README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH", "T20", "N", "C4"]
+ignore = [
+    "S608", # SQL is built from quoted identifiers via the engine helper
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["platybus"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow.*", "duckdb.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs Docker (testcontainers)",
+    "e2e: end-to-end tests against a running server",
+]
+
+[tool.coverage.run]
+source = ["platybus"]
+branch = true

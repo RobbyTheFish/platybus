@@ -1,0 +1,54 @@
+"""Shared CLI rendering helpers (Rich console, JSON output, error reporting)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Sequence
+from typing import Any
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from platybus.errors import PlatybusError
+
+console = Console()
+err_console = Console(stderr=True)
+
+
+class CliState:
+    """Global flags parsed by the root callback."""
+
+    debug: bool = False
+
+
+state = CliState()
+
+
+def print_json(data: Any) -> None:
+    """Write machine-readable JSON to stdout (no Rich markup)."""
+    sys.stdout.write(json.dumps(data, indent=2, default=str, ensure_ascii=False) + "\n")
+
+
+def render_table(
+    columns: Sequence[str], rows: Sequence[Sequence[Any]], *, title: str | None = None
+) -> None:
+    table = Table(title=title, header_style="bold cyan", show_lines=False)
+    for col in columns:
+        table.add_column(col, overflow="fold")
+    for row in rows:
+        table.add_row(*("NULL" if v is None else str(v) for v in row))
+    console.print(table)
+
+
+def fail(message: str, code: int = 1) -> typer.Exit:
+    """Print an error and return an Exit to raise: ``raise fail("...")``."""
+    err_console.print(f"[bold red]error:[/] {message}", highlight=False)
+    return typer.Exit(code)
+
+
+def report_error(exc: PlatybusError) -> typer.Exit:
+    if state.debug:
+        err_console.print_exception()
+    return fail(exc.message, exc.exit_code)
