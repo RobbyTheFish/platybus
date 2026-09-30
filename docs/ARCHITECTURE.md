@@ -36,6 +36,7 @@ catalog are either local (lite) or separate containers (full).
 | Use | laptop, demos, tests, CI | single VM, "prod-like" |
 
 Both modes expose the same API and behave identically from the user's point of view.
+Details (ports, volumes, credentials, external S3/Postgres): [deployment.md](deployment.md).
 
 ## Key protocols (sketch)
 

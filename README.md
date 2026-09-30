@@ -20,7 +20,12 @@ platybus init my-lake && cd my-lake
 platybus up --lite          # no Docker: local storage + SQLite catalog
 # or
 platybus up                 # docker compose: SeaweedFS (S3) + Postgres catalog + Platybus
+platybus status             # services, URL (http://127.0.0.1:8765)
+platybus down               # stop; --volumes also deletes the data
 ```
+
+Deployment details (ports, volumes, credentials, external S3/Postgres):
+[docs/deployment.md](docs/deployment.md).
 
 ## Features (planned)
 

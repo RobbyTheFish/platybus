@@ -261,9 +261,9 @@ platybus/
 - **Готово, когда:** `platybus up --lite && platybus open` показывает демо-дашборд с живыми данными.
 
 ### M6. Развёртывание одной командой (1–2 нед)
-- [ ] Dockerfile (multi-stage: web build → python slim), образ в GHCR.
-- [ ] `platybus up` генерирует `compose.yml` из шаблона: `seaweedfs`, `postgres` (каталог), `platybus` (server+scheduler); healthchecks, volumes, авто-создание бакета.
-- [ ] `platybus status | logs | down [--volumes]`.
+- [x] Dockerfile (multi-stage: web build → python slim), образ в GHCR.
+- [x] `platybus up` генерирует `compose.yml` из шаблона: `seaweedfs`, `postgres` (каталог), `platybus` (server+scheduler); healthchecks, volumes, авто-создание бакета.
+- [x] `platybus status | logs | down [--volumes]`.
 - **Готово, когда:** на чистой машине с Docker `uv tool install platybus && platybus init x && cd x && platybus up` → рабочий UI < 2 мин.
 
 ### M7. Полировка для портфолио (1–2 нед)

@@ -26,25 +26,48 @@ platybus init my-lake
 
 ## `platybus up`
 
-Start the platform: API, scheduler and web UI (default port 8765).
+Start the platform: API, scheduler and web UI (default port 8765). Without `--lite` starts
+full mode with docker compose (SeaweedFS, Postgres, Platybus); see
+[deployment.md](deployment.md).
 
 | Option | Description |
 |---|---|
 | `--lite` | No Docker: one process, `.platybus/data` + SQLite catalog |
 | `--host`, `--port/-p` | Bind address and port (default from `platybus.yml`) |
 | `--detach/-d` | Lite mode: run in the background, logs in `.platybus/logs/server.log` |
+| `--image IMAGE` | Full mode: Platybus image (default `$PLATYBUS_IMAGE`, else the GHCR image of this version) |
+| `--build` | Full mode: build `docker/Dockerfile` from the source checkout |
 
 ```bash
 platybus up --lite -d
+platybus up --port 8800
 ```
 
-## `platybus down`
+## `platybus down [--volumes]`
 
-Stop the platform started by `up`. `--volumes` (full mode) also deletes data volumes.
+Stop the platform started by `up`. `--volumes` (full mode) also **deletes** the data
+volumes (lake files and catalog).
 
 ## `platybus status [--json]`
 
-Whether the platform is running, its mode and URL.
+Whether the platform is running, its mode and URL; in full mode also a table of compose
+services (`running (healthy)`, `completed`, `exited (1)`, …). `--json` prints
+`{project, running, mode, url, pid, services: [{service, state, health, exit_code, ports, ok}]}`.
+
+## `platybus logs [SERVICE]`
+
+Show logs. Full mode: `docker compose logs` of `platybus`, `seaweedfs`, `seaweedfs-init`,
+`postgres` (all when `SERVICE` is omitted), credentials redacted. Lite mode: the tail of
+`.platybus/logs/server.log` (written by `up --lite -d`).
+
+| Option | Description |
+|---|---|
+| `--tail/-n N` | Number of lines (default 100) |
+| `--follow/-f` | Keep streaming (Ctrl+C to stop) |
+
+```bash
+platybus logs platybus -n 50 -f
+```
 
 ## `platybus open [--print]`
 
