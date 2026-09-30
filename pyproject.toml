@@ -53,6 +53,7 @@ dev = [
     "types-PyYAML>=6.0",
     "pre-commit>=4.0",
     "httpx>=0.28",
+    "testcontainers>=4.8",
 ]
 
 [build-system]
