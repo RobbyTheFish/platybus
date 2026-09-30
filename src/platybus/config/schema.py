@@ -7,12 +7,14 @@ from typing import Any
 from pydantic import BaseModel
 
 from platybus.config.connections import ConnectionsFile
+from platybus.config.pipelines import PipelineSpec
 from platybus.config.project import PlatybusConfig
 
 #: file stem -> model; extended as new spec types land (pipelines, dashboards).
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "platybus": PlatybusConfig,
     "connections": ConnectionsFile,
+    "pipeline": PipelineSpec,
 }
 
 
