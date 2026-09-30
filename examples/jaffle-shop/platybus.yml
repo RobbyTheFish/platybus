@@ -1,0 +1,16 @@
+# Jaffle Shop — the classic dbt demo, as a Platybus project.
+# Run it:  platybus up --lite   (in another terminal: platybus run jaffle)
+version: 1
+name: jaffle-shop
+
+server:
+  host: 127.0.0.1
+  port: 8765
+
+scheduler:
+  enabled: true
+  timezone: UTC
+
+vars:
+  # Order statuses that do not count as revenue in marts.orders_daily.
+  excluded_statuses: ["returned", "return_pending"]

@@ -65,8 +65,12 @@ path = "src/platybus/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/platybus"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# Demo projects for `platybus init --example NAME` (found in the repo checkout in dev).
+"examples" = "platybus/examples"
+
 [tool.hatch.build.targets.sdist]
-include = ["src/platybus", "tests", "README.md", "LICENSE"]
+include = ["src/platybus", "examples", "tests", "README.md", "LICENSE"]
 
 [tool.ruff]
 line-length = 100
@@ -89,7 +93,7 @@ mypy_path = "src"
 packages = ["platybus"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow.*", "duckdb.*"]
+module = ["pyarrow.*", "duckdb.*", "apscheduler.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

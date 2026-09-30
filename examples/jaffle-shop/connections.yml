@@ -1,0 +1,6 @@
+# Connections by URL. Secrets come from the environment or .env, never from this file.
+#
+# The optional pipeline pipelines/jaffle_pg.yml loads the shop tables incrementally
+# from Postgres. To use it, uncomment the line below and set PG_PASSWORD in .env:
+#
+# shop: postgres://jaffle:${PG_PASSWORD}@localhost:5432/jaffle_shop

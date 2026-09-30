@@ -45,9 +45,20 @@ def _resource_dir(*parts: str) -> Traversable:
     return node
 
 
+def _examples_dir() -> Traversable | None:
+    """Bundled examples: ``platybus/examples`` in a wheel, ``<repo>/examples`` in a checkout."""
+    bundled = _resource_dir("examples")
+    if bundled.is_dir():
+        return bundled
+    checkout = Path(__file__).resolve().parents[2] / "examples"
+    if checkout.is_dir():
+        return checkout
+    return None
+
+
 def available_examples() -> list[str]:
-    examples = _resource_dir("examples")
-    if not examples.is_dir():
+    examples = _examples_dir()
+    if examples is None:
         return []
     return sorted(p.name for p in examples.iterdir() if p.is_dir() and p.name not in _SKIP)
 
@@ -55,8 +66,11 @@ def available_examples() -> list[str]:
 def _source_root(example: str | None) -> Traversable:
     if example is None:
         return _resource_dir("templates", DEFAULT_TEMPLATE)
-    candidate = _resource_dir("examples", example)
-    if not candidate.is_dir():
+    examples = _examples_dir()
+    if not example or "/" in example or "\\" in example or example.startswith("."):
+        raise InvalidRequestError(f"invalid example name '{example}'")
+    candidate = examples / example if examples is not None else None
+    if candidate is None or not candidate.is_dir():
         known = ", ".join(available_examples()) or "none"
         raise NotFoundError(f"unknown example '{example}' (available: {known})")
     return candidate

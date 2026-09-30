@@ -1,0 +1,37 @@
+# Optional: the same marts, but loading the shop tables incrementally from Postgres.
+#
+# Needs the `shop` connection in connections.yml and tables with an `updated_at`
+# column (customers, orders, payments with the jaffle-shop columns). Each run copies
+# only rows with updated_at greater than the stored watermark and upserts them by id.
+# Enable the schedule once the connection works:  platybus run jaffle_pg
+name: jaffle_pg
+description: Incremental extract of the jaffle-shop tables from Postgres (needs the shop connection).
+# schedule: "*/15 * * * *"
+
+extract:
+  - from: shop
+    query: select id, first_name, last_name, updated_at from public.customers
+    into: raw.customers
+    mode: incremental
+    cursor: updated_at
+    key: id
+  - from: shop
+    query: select id, user_id, order_date, status, updated_at from public.orders
+    into: raw.orders
+    mode: incremental
+    cursor: updated_at
+    key: id
+  - from: shop
+    query: select id, order_id, payment_method, amount, updated_at from public.payments
+    into: raw.payments
+    mode: incremental
+    cursor: updated_at
+    key: id
+
+transform:
+  select: ["staging.*", "marts.*"]
+
+checks:
+  - model: marts.orders
+    not_null: [order_id, amount]
+    unique: [order_id]
