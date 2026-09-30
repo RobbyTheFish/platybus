@@ -21,6 +21,10 @@ from platybus.config.secrets import mask, redact
         ),
         ("SECRET_ACCESS_KEY='xyz'", "SECRET_ACCESS_KEY='***'"),
         ("", ""),
+        # regression: URLs without a netloc must keep their slashes
+        ("sqlite:///data/legacy.sqlite", "sqlite:///data/legacy.sqlite"),
+        ("sqlite:///x.db?password=p", "sqlite:///x.db?password=***"),
+        ("https://h/a.csv?b=1&c=%20", "https://h/a.csv?b=1&c=%20"),
     ],
 )
 def test_mask(raw: str, expected: str) -> None:

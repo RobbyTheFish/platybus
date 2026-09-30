@@ -57,10 +57,16 @@ def _mask_url(url: str) -> str:
     query = parts.query
     if query:
         pairs = parse_qsl(query, keep_blank_values=True)
-        query = urlencode(
-            [(k, MASK if k.lower() in SENSITIVE_KEYS else v) for k, v in pairs], safe="*/:"
-        )
-    return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+        if any(k.lower() in SENSITIVE_KEYS for k, _ in pairs):
+            query = urlencode(
+                [(k, MASK if k.lower() in SENSITIVE_KEYS else v) for k, v in pairs], safe="*/:"
+            )
+    if netloc == parts.netloc and query == parts.query:
+        return url  # nothing to mask: keep the URL byte-for-byte (e.g. sqlite:///rel.db)
+    masked = urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+    if url.startswith(f"{parts.scheme}://") and not masked.startswith(f"{parts.scheme}://"):
+        masked = masked.replace(f"{parts.scheme}:", f"{parts.scheme}://", 1)
+    return masked
 
 
 def mask(value: str | None) -> str:
