@@ -153,6 +153,8 @@ def test_select_override(engine: Engine, project: Project) -> None:
     run = run_pipeline(engine, project, "demo", select=["stg_orders"])
     assert [s.name for s in run.steps if s.kind == "model"] == ["staging.stg_orders"]
     assert run.select == ["stg_orders"]
+    assert run.ok, run.error  # checks on marts.sales_daily (not built) are skipped
+    assert not [s for s in run.steps if s.kind == "check"]
 
 
 def test_incremental_model_and_materialization_changes(
