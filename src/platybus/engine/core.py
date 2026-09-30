@@ -77,8 +77,11 @@ class Engine:
         *,
         config: EngineConfig | None = None,
         secrets: Sequence[str] = (),
+        project: Project | None = None,
     ) -> None:
         self.runtime = runtime
+        #: Project whose ``connections.yml`` is used for lazy attachment (optional).
+        self.project = project
         self.table_format = table_format
         self.store = store
         self.config = config or EngineConfig()  # type: ignore[call-arg]
@@ -115,6 +118,7 @@ class Engine:
             store,
             config=project.config.engine,
             secrets=project.secret_values(),
+            project=project,
         )
 
     def close(self) -> None:
@@ -168,6 +172,46 @@ class Engine:
                 f"cannot attach connection '{connector.name}' ({connector.url.masked}): "
                 f"{redact(str(exc), [*self._secrets, *connector.url.secrets()])}"
             ) from None
+
+    def attach_referenced(self, sql: str) -> list[str]:
+        """Attach the connections from ``connections.yml`` that ``sql`` refers to.
+
+        ``select * from shop.public.orders`` attaches connection ``shop``;
+        ``read_parquet('s3://partner/x.parquet')`` creates the secret of the connection
+        for bucket ``partner``. Returns the attached names. Attach failures raise
+        :class:`ConnectorError` when the reference is certain; when the SQL could not be
+        parsed (heuristic detection) they are logged and the query proceeds.
+        """
+        if self.project is None:
+            return []
+        from platybus.connectors.manage import current_connections
+        from platybus.connectors.refs import referenced_connections
+        from platybus.connectors.registry import connector_for
+
+        try:
+            connections = current_connections(self.project)
+        except PlatybusError as exc:
+            log.warning("connections.yml unreadable; using the loaded copy", error=exc.message)
+            connections = dict(self.project.connections)
+        names, exact = referenced_connections(
+            connections, sql, exclude=frozenset({self.lake, "memory", "system", "temp"})
+        )
+        attached: list[str] = []
+        for name in names:
+            try:
+                connector = connector_for(
+                    name, connections[name], self.project.environ, self.project.root
+                )
+                self.attach_connector(connector)
+            except PlatybusError as exc:
+                if not exact:
+                    log.warning("lazy attach skipped", connection=name, error=exc.message)
+                    continue
+                if isinstance(exc, ConnectorError):
+                    raise
+                raise ConnectorError(f"connection '{name}': {exc.message}") from None
+            attached.append(name)
+        return attached
 
     # ------------------------------------------------------------------ pool
     def _new_connection(self) -> duckdb.DuckDBPyConnection:
@@ -241,6 +285,7 @@ class Engine:
                 "only SELECT/EXPLAIN statements are allowed here "
                 f"(got {', '.join(sorted(set(types) - READ_ONLY_TYPES))})"
             )
+        self.attach_referenced(sql)
         limit = max_rows if max_rows is not None else self.config.max_rows
         budget = timeout if timeout is not None else self.config.query_timeout
         qid = query_id or uuid.uuid4().hex
@@ -261,6 +306,8 @@ class Engine:
             timer.daemon = True
             timer.start()
             try:
+                if running.cancelled:
+                    raise QueryCancelledError("query was cancelled")
                 if params is None:
                     con.execute(sql)
                 else:
@@ -311,6 +358,7 @@ class Engine:
 
     def run(self, sql: str, params: Params = None) -> None:
         """Execute statements without fetching results or limits (ETL, DDL)."""
+        self.attach_referenced(sql)
         with self.connection() as con:
             try:
                 if params is None:
@@ -328,7 +376,20 @@ class Engine:
                 return False
             running.cancelled = True
             running.con.interrupt()
-            return True
+        # An interrupt that arrives just before DuckDB starts executing is lost:
+        # repeat it briefly while the query is still registered.
+        threading.Thread(
+            target=self._keep_interrupting, args=(query_id, running), daemon=True
+        ).start()
+        return True
+
+    def _keep_interrupting(self, query_id: str, running: _Running) -> None:
+        for _ in range(40):
+            time.sleep(0.05)
+            with self._lock:
+                if self._running.get(query_id) is not running:
+                    return
+                running.con.interrupt()
 
     def running_queries(self) -> list[str]:
         with self._lock:

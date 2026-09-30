@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from platybus.server.routers import catalog, dashboards, health, models, pipelines, runs, sql
+from platybus.server.routers import (
+    catalog,
+    connections,
+    dashboards,
+    health,
+    models,
+    pipelines,
+    runs,
+    sql,
+)
 
 ROUTERS: list[APIRouter] = [
     health.router,
@@ -14,4 +23,5 @@ ROUTERS: list[APIRouter] = [
     pipelines.router,
     runs.router,
     models.router,
+    connections.router,
 ]
