@@ -11,7 +11,7 @@ from typing import Protocol
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from platybus import __version__
@@ -154,4 +154,18 @@ def create_app(
                 return FileResponse(candidate)
             return FileResponse(static / "index.html")
 
+    else:
+
+        @app.get("/", include_in_schema=False)
+        async def _no_ui() -> HTMLResponse:
+            return HTMLResponse(_NO_UI_HTML)
+
     return app
+
+
+_NO_UI_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>Platybus</title></head>
+<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem">
+<h1>Platybus API is running</h1>
+<p>The web UI is not built into this installation. Build it with
+<code>cd web &amp;&amp; npm ci &amp;&amp; npm run build</code>, or use the API directly:
+<a href="/api/docs">/api/docs</a>.</p></body></html>"""

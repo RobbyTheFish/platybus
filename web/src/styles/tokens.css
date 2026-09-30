@@ -1,0 +1,109 @@
+/*
+ * Design tokens. Components use only these variables (never raw colors).
+ * Chart colors follow a CVD-validated categorical order; the dark column is the
+ * same hues stepped for the dark surface.
+ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f6f6f3;
+  --surface: #fcfcfb;
+  --surface-2: #f0efec;
+  --surface-3: #e7e6e1;
+  --border: rgba(11, 11, 11, 0.1);
+  --border-strong: rgba(11, 11, 11, 0.18);
+
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --text-muted: #6f6d67;
+
+  --accent: #2a78d6;
+  --accent-hover: #256abf;
+  --accent-soft: rgba(42, 120, 214, 0.12);
+  --accent-text: #1c5cab;
+  --on-accent: #ffffff;
+
+  --good: #0ca30c;
+  --good-text: #006300;
+  --warning: #fab219;
+  --warning-text: #8a5a00;
+  --critical: #d03b3b;
+  --critical-text: #b42f2f;
+  --critical-soft: rgba(208, 59, 59, 0.1);
+
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #4a3aa7;
+  --chart-8: #e34948;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-label: #898781;
+
+  --code-bg: #f0efec;
+  --skeleton: #ebeae5;
+  --skeleton-shine: #f5f4f1;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.05), 0 1px 1px rgba(11, 11, 11, 0.03);
+  --shadow-pop: 0 8px 24px rgba(11, 11, 11, 0.14);
+  --scrim: rgba(11, 11, 11, 0.4);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-2: #232322;
+  --surface-3: #2c2c2a;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --text: #ffffff;
+  --text-2: #c3c2b7;
+  --text-muted: #9a988f;
+
+  --accent: #3987e5;
+  --accent-hover: #5598e7;
+  --accent-soft: rgba(57, 135, 229, 0.18);
+  --accent-text: #86b6ef;
+  --on-accent: #ffffff;
+
+  --good: #0ca30c;
+  --good-text: #3fcf3f;
+  --warning: #fab219;
+  --warning-text: #fab219;
+  --critical: #d03b3b;
+  --critical-text: #ef7a7a;
+  --critical-soft: rgba(208, 59, 59, 0.18);
+
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-7: #9085e9;
+  --chart-8: #e66767;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #383835;
+  --chart-label: #898781;
+
+  --code-bg: #232322;
+  --skeleton: #262625;
+  --skeleton-shine: #303030;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.6);
+}
+
+:root {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --sidebar-width: 224px;
+}

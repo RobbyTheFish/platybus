@@ -14,6 +14,8 @@ htmlcov/
 # Node
 web/node_modules/
 web/dist/
+src/platybus/server/static/
+web/*.tsbuildinfo
 
 # Platybus local state and demos
 .platybus/

@@ -41,6 +41,31 @@ shop: postgres://analyst:${PG_PASSWORD}@db.local:5432/shop
 partner: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
 ```
 
+## Web UI
+
+`platybus up --lite` serves the UI at <http://localhost:8765>: **Dashboards** (YAML + SQL,
+filters, auto-refresh), **Catalog** (schemas, tables, columns, snapshots, data preview),
+**SQL editor** (Monaco with catalog autocompletion, cancel, CSV/Parquet export, history),
+**Pipelines & runs** and **Connections** — in light and dark themes.
+
+```yaml
+# dashboards/sales.yml
+title: Sales
+refresh: 5m
+filters:
+  - { name: period, type: daterange, default: last_30_days }
+widgets:
+  - { type: kpi, title: Revenue, format: currency,
+      sql: "select sum(revenue) from marts.sales_daily where day between :period_from and :period_to" }
+  - { type: line, title: Daily revenue, x: day, y: revenue,
+      sql: "select day, revenue from marts.sales_daily where day between :period_from and :period_to order by day" }
+```
+
+Widget types: `kpi`, `line`, `bar`, `area`, `pie`, `table`, `markdown` — see
+[docs/dashboards.md](docs/dashboards.md). UI development: `cd web && npm ci && npm run dev`
+(Vite proxies `/api` to a running server; set `PLATYBUS_API` to change the target);
+`npm run build` writes the bundle into `src/platybus/server/static/`, which the wheel ships.
+
 ## Architecture
 
 ```

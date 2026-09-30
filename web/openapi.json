@@ -1,0 +1,2677 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platybus API",
+    "description": "Lakehouse SQL, catalog, pipelines and dashboards.",
+    "version": "0.1.0.dev0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Health",
+        "description": "Liveness and basic deployment facts.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sql": {
+      "post": {
+        "tags": [
+          "sql"
+        ],
+        "summary": "Run Sql",
+        "description": "Execute SQL against the lake with a row limit and timeout.",
+        "operationId": "run_sql_api_sql_post",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv",
+                "parquet"
+              ],
+              "type": "string",
+              "description": "Result format.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "Result format."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SqlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON by default; CSV or Parquet with ?format=",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SqlResponse"
+                }
+              },
+              "text/csv": {},
+              "application/vnd.apache.parquet": {}
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queries/{query_id}:cancel": {
+      "post": {
+        "tags": [
+          "sql"
+        ],
+        "summary": "Cancel Query",
+        "description": "Interrupt a running query started with the same ``query_id``.",
+        "operationId": "cancel_query_api_queries__query_id__cancel_post",
+        "parameters": [
+          {
+            "name": "query_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Query Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/schemas": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Schemas",
+        "description": "Schemas in the lake with their table counts.",
+        "operationId": "schemas_api_catalog_schemas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SchemaModel"
+                  },
+                  "type": "array",
+                  "title": "Response Schemas Api Catalog Schemas Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/tables": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Tables",
+        "description": "Tables and views in the lake.",
+        "operationId": "tables_api_catalog_tables_get",
+        "parameters": [
+          {
+            "name": "schema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only tables of this schema.",
+              "title": "Schema"
+            },
+            "description": "Only tables of this schema."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableModel"
+                  },
+                  "title": "Response Tables Api Catalog Tables Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/tables/{schema}/{table}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Table Detail",
+        "description": "One table with its columns.",
+        "operationId": "table_detail_api_catalog_tables__schema___table__get",
+        "parameters": [
+          {
+            "name": "schema",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Schema"
+            }
+          },
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Table"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/snapshots": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Snapshots",
+        "description": "Lake snapshots (newest first), for time travel with ``AT (VERSION => n)``.",
+        "operationId": "snapshots_api_catalog_snapshots_get",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "schema.table to filter by.",
+              "title": "Table"
+            },
+            "description": "schema.table to filter by."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotModel"
+                  },
+                  "title": "Response Snapshots Api Catalog Snapshots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "List Dashboards",
+        "description": "Dashboards in ``dashboards/``; invalid files are listed with an ``error``.",
+        "operationId": "list_dashboards_api_dashboards_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardSummaryModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Dashboards Api Dashboards Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Get Dashboard",
+        "description": "Full dashboard spec with every widget's SQL.",
+        "operationId": "get_dashboard_api_dashboards__dashboard_id__get",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Query Widget",
+        "description": "Run a widget's query with filter values; results are cached per lake snapshot.",
+        "operationId": "query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          },
+          {
+            "name": "widget_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Widget Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetQueryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetQueryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Filter Options",
+        "description": "Choices of a select filter (static options or the ``options_sql`` result).",
+        "operationId": "filter_options_api_dashboards__dashboard_id__filters__name__options_get",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AreaWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12.",
+            "default": 6
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X",
+            "description": "Column for the x axis (default: first column)."
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y",
+            "description": "Column(s) plotted as series (default: all other columns)."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series",
+            "description": "Column whose distinct values become separate series (long \u2192 wide pivot); requires a single y column."
+          },
+          "type": {
+            "type": "string",
+            "const": "area",
+            "title": "Type",
+            "default": "area"
+          },
+          "stack": {
+            "type": "boolean",
+            "title": "Stack",
+            "description": "Stack series on top of each other.",
+            "default": false
+          },
+          "smooth": {
+            "type": "boolean",
+            "title": "Smooth",
+            "description": "Draw smoothed lines.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AreaWidget",
+        "description": "Filled line chart."
+      },
+      "BarWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12.",
+            "default": 6
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X",
+            "description": "Column for the x axis (default: first column)."
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y",
+            "description": "Column(s) plotted as series (default: all other columns)."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series",
+            "description": "Column whose distinct values become separate series (long \u2192 wide pivot); requires a single y column."
+          },
+          "type": {
+            "type": "string",
+            "const": "bar",
+            "title": "Type",
+            "default": "bar"
+          },
+          "stack": {
+            "type": "boolean",
+            "title": "Stack",
+            "description": "Stack series on top of each other.",
+            "default": false
+          },
+          "horizontal": {
+            "type": "boolean",
+            "title": "Horizontal",
+            "description": "Draw horizontal bars (categories on y).",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BarWidget",
+        "description": "Bar chart."
+      },
+      "CancelResponse": {
+        "properties": {
+          "query_id": {
+            "type": "string",
+            "title": "Query Id"
+          },
+          "cancelled": {
+            "type": "boolean",
+            "title": "Cancelled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query_id",
+          "cancelled"
+        ],
+        "title": "CancelResponse"
+      },
+      "ColumnInfoModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "nullable": {
+            "type": "boolean",
+            "title": "Nullable"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "nullable",
+          "position",
+          "comment"
+        ],
+        "title": "ColumnInfoModel"
+      },
+      "ColumnModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "ColumnModel"
+      },
+      "DashboardDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "refresh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh",
+            "description": "Refresh interval as written, e.g. 5m."
+          },
+          "refresh_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Seconds"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/FilterSpec"
+            },
+            "type": "array",
+            "title": "Filters"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardWidgetModel"
+            },
+            "type": "array",
+            "title": "Widgets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "refresh_seconds",
+          "filters",
+          "widgets"
+        ],
+        "title": "DashboardDetail"
+      },
+      "DashboardSummaryModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "File stem of dashboards/<id>.yml."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "widget_count": {
+            "type": "integer",
+            "title": "Widget Count"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Validation error if the file is invalid."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "widget_count"
+        ],
+        "title": "DashboardSummaryModel"
+      },
+      "DashboardWidgetModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "kpi | line | bar | area | pie | table | markdown"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width",
+            "description": "Grid columns out of 12."
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query text (sql_file content resolved)."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File"
+          },
+          "queryable": {
+            "type": "boolean",
+            "title": "Queryable",
+            "description": "False for markdown widgets."
+          },
+          "spec": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiWidget"
+              },
+              {
+                "$ref": "#/components/schemas/LineWidget"
+              },
+              {
+                "$ref": "#/components/schemas/BarWidget"
+              },
+              {
+                "$ref": "#/components/schemas/AreaWidget"
+              },
+              {
+                "$ref": "#/components/schemas/PieWidget"
+              },
+              {
+                "$ref": "#/components/schemas/TableWidget"
+              },
+              {
+                "$ref": "#/components/schemas/MarkdownWidget"
+              }
+            ],
+            "title": "Spec",
+            "description": "The widget as written in YAML (ids resolved).",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "area": "#/components/schemas/AreaWidget",
+                "bar": "#/components/schemas/BarWidget",
+                "kpi": "#/components/schemas/KpiWidget",
+                "line": "#/components/schemas/LineWidget",
+                "markdown": "#/components/schemas/MarkdownWidget",
+                "pie": "#/components/schemas/PieWidget",
+                "table": "#/components/schemas/TableWidget"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "description",
+          "width",
+          "height",
+          "queryable",
+          "spec"
+        ],
+        "title": "DashboardWidgetModel"
+      },
+      "DateRange": {
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "title": "From",
+            "description": "First day (inclusive)."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "title": "To",
+            "description": "Last day (inclusive)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "DateRange",
+        "description": "An explicit, inclusive date range."
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable machine-readable error code."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable message (secrets masked)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "FilterDefault": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "all_time",
+              "today",
+              "last_7_days",
+              "last_30_days",
+              "last_90_days",
+              "last_365_days",
+              "this_month",
+              "this_year"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          {
+            "$ref": "#/components/schemas/FilterScalar"
+          }
+        ]
+      },
+      "FilterInput": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "FilterOptionsResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "options"
+        ],
+        "title": "FilterOptionsResponse"
+      },
+      "FilterScalar": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "FilterSpec": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "title": "Name",
+            "description": "Parameter name used in SQL as :name."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "daterange",
+              "select",
+              "text",
+              "number"
+            ],
+            "title": "Type",
+            "description": "Input kind shown in the filter bar."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Label in the UI (default: the name)."
+          },
+          "default": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilterDefault"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Initial value. daterange: a preset (all_time, today, last_7_days, last_30_days, last_90_days, last_365_days, this_month, this_year) or {from, to}; empty = all_time. Other types: empty = no value (the parameter is NULL)."
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FilterScalar"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options",
+            "description": "Static choices of a select filter."
+          },
+          "options_sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options Sql",
+            "description": "Read-only query whose first column provides the choices of a select filter (distinct values, in query order)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "FilterSpec",
+        "description": "A dashboard filter, bound into widget SQL as ``:name``.\n\nA ``daterange`` filter named ``period`` provides ``:period_from`` and ``:period_to``."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "'ok' when the engine is attached."
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "'lite' or 'full'."
+          },
+          "catalog": {
+            "type": "string",
+            "title": "Catalog",
+            "description": "Catalog backend: sqlite or postgres."
+          },
+          "storage": {
+            "type": "string",
+            "title": "Storage",
+            "description": "Object store root URI."
+          },
+          "auth": {
+            "type": "boolean",
+            "title": "Auth",
+            "description": "Whether the API requires a bearer token."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "project",
+          "mode",
+          "catalog",
+          "storage",
+          "auth"
+        ],
+        "title": "HealthResponse"
+      },
+      "JsonScalar": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "JsonValue": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/JsonScalar"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "array"
+          },
+          {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "KpiWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12.",
+            "default": 3
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "type": {
+            "type": "string",
+            "const": "kpi",
+            "title": "Type",
+            "default": "kpi"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Column with the value (default: first column)."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "number",
+              "currency",
+              "percent"
+            ],
+            "title": "Format",
+            "description": "Number formatting; percent expects a ratio (0.25 = 25%).",
+            "default": "number"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO currency code for format: currency.",
+            "default": "USD"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals",
+            "description": "Fixed number of decimals (default: automatic)."
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefix",
+            "description": "Text before the value."
+          },
+          "suffix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suffix",
+            "description": "Text after the value."
+          },
+          "compare": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compare",
+            "description": "Column with a reference value; the UI shows the relative change."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KpiWidget",
+        "description": "A single big number, optionally compared with a previous value."
+      },
+      "LineWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12.",
+            "default": 6
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X",
+            "description": "Column for the x axis (default: first column)."
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y",
+            "description": "Column(s) plotted as series (default: all other columns)."
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series",
+            "description": "Column whose distinct values become separate series (long \u2192 wide pivot); requires a single y column."
+          },
+          "type": {
+            "type": "string",
+            "const": "line",
+            "title": "Type",
+            "default": "line"
+          },
+          "smooth": {
+            "type": "boolean",
+            "title": "Smooth",
+            "description": "Draw smoothed lines.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LineWidget",
+        "description": "Line chart, typically over time."
+      },
+      "MarkdownWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12 (collapses to full width on small screens).",
+            "default": 12
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "type": {
+            "type": "string",
+            "const": "markdown",
+            "title": "Type",
+            "default": "markdown"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "Markdown text (rendered sanitized, no raw HTML)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "MarkdownWidget",
+        "description": "Static Markdown text (not queryable)."
+      },
+      "PieWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12.",
+            "default": 6
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "type": {
+            "type": "string",
+            "const": "pie",
+            "title": "Type",
+            "default": "pie"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Column with slice names (default: first)."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Column with slice sizes (default: second)."
+          },
+          "donut": {
+            "type": "boolean",
+            "title": "Donut",
+            "description": "Draw as a donut (ring) instead of a full pie.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PieWidget",
+        "description": "Pie / donut chart of parts of a whole."
+      },
+      "SchemaModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "table_count": {
+            "type": "integer",
+            "title": "Table Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "table_count"
+        ],
+        "title": "SchemaModel"
+      },
+      "SnapshotModel": {
+        "properties": {
+          "snapshot_id": {
+            "type": "integer",
+            "title": "Snapshot Id"
+          },
+          "snapshot_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Snapshot Time"
+          },
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          },
+          "changes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Changes"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "commit_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "snapshot_time",
+          "schema_version",
+          "changes",
+          "author",
+          "commit_message"
+        ],
+        "title": "SnapshotModel"
+      },
+      "SqlRequest": {
+        "properties": {
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Sql",
+            "description": "SQL to execute against the lake."
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonScalar"
+                },
+                "type": "object"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/JsonScalar"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params",
+            "description": "Positional (?) or named ($name) parameters."
+          },
+          "max_rows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rows",
+            "description": "Row limit."
+          },
+          "timeout": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3600.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout",
+            "description": "Timeout in seconds."
+          },
+          "query_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Id",
+            "description": "Client-chosen id, used to cancel the query."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "title": "SqlRequest"
+      },
+      "SqlResponse": {
+        "properties": {
+          "query_id": {
+            "type": "string",
+            "title": "Query Id"
+          },
+          "statement_type": {
+            "type": "string",
+            "title": "Statement Type"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnModel"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "True when more rows existed than max_rows."
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "title": "Elapsed Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query_id",
+          "statement_type",
+          "columns",
+          "rows",
+          "row_count",
+          "truncated",
+          "elapsed_ms"
+        ],
+        "title": "SqlResponse"
+      },
+      "TableDetail": {
+        "properties": {
+          "schema": {
+            "type": "string",
+            "title": "Schema"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "'table' or 'view'."
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnInfoModel"
+            },
+            "type": "array",
+            "title": "Columns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema",
+          "name",
+          "kind",
+          "row_count",
+          "comment",
+          "columns"
+        ],
+        "title": "TableDetail"
+      },
+      "TableModel": {
+        "properties": {
+          "schema": {
+            "type": "string",
+            "title": "Schema"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "'table' or 'view'."
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema",
+          "name",
+          "kind",
+          "row_count",
+          "comment"
+        ],
+        "title": "TableModel"
+      },
+      "TableWidget": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Stable id used in the API (default: slug of the title, or widget_<n>)."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Heading of the widget card."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Help text shown under the title."
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Grid columns out of 12 (collapses to full width on small screens).",
+            "default": 12
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Body height in pixels (default depends on the widget type)."
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql",
+            "description": "Query; filters are available as :name parameters."
+          },
+          "sql_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql File",
+            "description": "Path of a .sql file relative to the project root (e.g. queries/top_customers.sql). Use instead of sql."
+          },
+          "type": {
+            "type": "string",
+            "const": "table",
+            "title": "Type",
+            "default": "table"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns",
+            "description": "Columns to show, in this order (default: all)."
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "description": "Rows per page.",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TableWidget",
+        "description": "Paginated result table."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WidgetQueryRequest": {
+        "properties": {
+          "filters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FilterInput"
+            },
+            "type": "object",
+            "title": "Filters",
+            "description": "Filter values by name: a scalar, a daterange preset or {from, to}. Missing filters use their default."
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "description": "Bypass the result cache.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "WidgetQueryRequest"
+      },
+      "WidgetQueryResponse": {
+        "properties": {
+          "widget_id": {
+            "type": "string",
+            "title": "Widget Id"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnModel"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "True when the engine row limit cut the result."
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "description": "Served from the result cache."
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "title": "Elapsed Ms",
+            "description": "Query time of the (original) execution."
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id",
+            "description": "Lake snapshot the result was read at."
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params",
+            "description": "Parameters bound into the query (resolved filter values)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "widget_id",
+          "columns",
+          "rows",
+          "row_count",
+          "truncated",
+          "cached",
+          "elapsed_ms",
+          "snapshot_id",
+          "params"
+        ],
+        "title": "WidgetQueryResponse"
+      }
+    }
+  }
+}

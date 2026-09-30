@@ -232,7 +232,7 @@ platybus/
 ### M2. Движок и API (1–2 нед)
 - [x] Пул DuckDB-соединений, таймауты, лимит строк, отмена, результат в Arrow → JSON/CSV/Parquet.
 - [x] FastAPI: `/api/sql`, `/api/catalog` (схемы/таблицы/колонки/снапшоты), `/api/health`.
-- [ ] `platybus up --lite` поднимает сервер; `platybus dev openapi` → `web/src/api` (openapi-typescript).
+- [x] `platybus up --lite` поднимает сервер; `platybus dev openapi` → `web/src/api` (openapi-typescript).
 - **Готово, когда:** `curl -X POST /api/sql` возвращает данные; каталог браузится через API.
 
 ### M3. Коннекторы по URL (2 нед)
@@ -254,10 +254,10 @@ platybus/
 - **Готово, когда:** демо-пайплайн jaffle-shop инкрементально грузит данные из Postgres и строит витрины по расписанию.
 
 ### M5. Web UI и дашборды (2–3 нед)
-- [ ] Layout: Каталог · SQL-редактор (Monaco, автодополнение по каталогу) · Пайплайны/запуски · Дашборды.
-- [ ] Рендер дашбордов из YAML: `kpi`, `line`, `bar`, `area`, `pie`, `table`, `markdown`; фильтры; кэш.
-- [ ] Светлая/тёмная тема, брендинг Platybus.
-- [ ] Сборка web встраивается в wheel (`server` раздаёт статику).
+- [x] Layout: Каталог · SQL-редактор (Monaco, автодополнение по каталогу) · Пайплайны/запуски · Дашборды.
+- [x] Рендер дашбордов из YAML: `kpi`, `line`, `bar`, `area`, `pie`, `table`, `markdown`; фильтры; кэш.
+- [x] Светлая/тёмная тема, брендинг Platybus.
+- [x] Сборка web встраивается в wheel (`server` раздаёт статику).
 - **Готово, когда:** `platybus up --lite && platybus open` показывает демо-дашборд с живыми данными.
 
 ### M6. Развёртывание одной командой (1–2 нед)
