@@ -92,7 +92,7 @@ function Snapshots({ schema, table }: { schema: string; table: string }) {
                   <tr key={s.snapshot_id}>
                     <td className="num">{s.snapshot_id}</td>
                     <td>{formatDateTime(s.snapshot_time)}</td>
-                    <td className="small">
+                    <td className="small wrap">
                       {Object.entries(s.changes)
                         .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v.join(", ")}`)
                         .join("; ")}

@@ -628,6 +628,11 @@ select.input {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.data-grid td.wrap {
+  white-space: normal;
+  min-width: 180px;
+  max-width: 420px;
+}
 .data-grid .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
