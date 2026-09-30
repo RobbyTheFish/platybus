@@ -1,4 +1,4 @@
-"""``platybus up | down | status | open | server`` — start and inspect the platform."""
+"""``platybus up | down | status | logs | open | server`` — start and inspect the platform."""
 
 from __future__ import annotations
 
@@ -8,11 +8,12 @@ from typing import Annotated
 
 import typer
 
-from platybus.cli._output import console, fail, print_json
+from platybus.cli._output import console, fail, print_json, render_table
 from platybus.config import load_project
 from platybus.config.runtime import Mode
 from platybus.deploy.lite import start_detached, stop_lite
 from platybus.deploy.state import read_state, running_server
+from platybus.errors import PlatybusError
 
 
 def up(
@@ -24,8 +25,20 @@ def up(
     detach: Annotated[
         bool, typer.Option("--detach", "-d", help="Run in the background (lite mode).")
     ] = False,
+    image: Annotated[
+        str | None,
+        typer.Option(
+            "--image", help="Full mode: Platybus image (default $PLATYBUS_IMAGE or GHCR)."
+        ),
+    ] = None,
+    build: Annotated[
+        bool,
+        typer.Option("--build", help="Full mode: build the image from this source checkout."),
+    ] = False,
 ) -> None:
     """Start the platform (API, scheduler and web UI).
+
+    Without --lite starts full mode with docker compose (SeaweedFS, Postgres, Platybus).
 
     Example: platybus up --lite
     """
@@ -35,9 +48,12 @@ def up(
     if not lite:
         from platybus.deploy import full
 
-        state = full.up(project, host=bind_host, port=bind_port)
-        console.print(f"[green]Platybus is running[/] at {state.url}")
+        state = full.up(project, host=bind_host, port=bind_port, image=image, build=build)
+        console.print(f"[green]Platybus is running[/] at {state.url} (full mode)")
+        console.print("Status: platybus status | logs: platybus logs | stop: platybus down")
         return
+    if image or build:
+        raise fail("--image and --build apply to full mode only (drop --lite)")
     if detach:
         state = start_detached(project, bind_host, bind_port)
         console.print(f"[green]Platybus (lite) is running[/] at {state.url} (pid {state.pid})")
@@ -58,41 +74,49 @@ def up(
 
 def down(
     volumes: Annotated[
-        bool, typer.Option("--volumes", help="Full mode: also delete data volumes.")
+        bool,
+        typer.Option("--volumes", help="Full mode: also DELETE data volumes (lake + catalog)."),
     ] = False,
 ) -> None:
     """Stop the platform started with `platybus up`.
 
     Example: platybus down
     """
+    from platybus.deploy import full
+
     project = load_project()
     state = read_state(project)
+    if (state is not None and state.mode == "full") or full.is_deployed(project):
+        full.down(project, volumes=volumes)
+        console.print("[green]stopped[/]" + (" (volumes deleted)" if volumes else ""))
+        return
     if state is None:
         console.print("platybus is not running")
         return
-    if state.mode == "full":
-        from platybus.deploy import full
-
-        full.down(project, volumes=volumes)
-    else:
-        stop_lite(project)
+    stop_lite(project)
     console.print("[green]stopped[/]")
 
 
 def status(
     as_json: Annotated[bool, typer.Option("--json", help="Print status as JSON.")] = False,
 ) -> None:
-    """Show whether the platform is running and where.
+    """Show whether the platform is running, where, and (full mode) its services.
 
     Example: platybus status --json
     """
+    from platybus.deploy import full
+
     project = load_project()
     state = running_server(project)
-    services: list[str] = []
-    if state is not None and state.mode == "full":
-        from platybus.deploy import full
-
-        services = full.services_status(project)
+    services: list[full.ServiceStatus] = []
+    services_error: str | None = None
+    if (state is not None and state.mode == "full") or (
+        state is None and full.is_deployed(project)
+    ):
+        try:
+            services = full.services_status(project)
+        except PlatybusError as exc:
+            services_error = exc.message
     if as_json:
         print_json(
             {
@@ -101,16 +125,53 @@ def status(
                 "mode": state.mode if state else None,
                 "url": state.url if state else None,
                 "pid": state.pid if state else None,
-                "services": services,
+                "services": [s.to_dict() for s in services],
             }
         )
         return
     if state is None:
-        console.print(f"[yellow]{project.name}: not running[/] (start with `platybus up --lite`)")
-        return
-    console.print(f"[green]{project.name}: running[/] ({state.mode}) at {state.url}")
-    for svc in services:
-        console.print(f"  {svc}")
+        console.print(f"[yellow]{project.name}: not running[/] (start with `platybus up`)")
+    else:
+        console.print(f"[green]{project.name}: running[/] ({state.mode}) at {state.url}")
+    if services:
+        render_table(
+            ["service", "status", "ports"],
+            [(s.service, s.describe(), ", ".join(s.ports)) for s in services],
+        )
+    if services_error:
+        console.print(f"[yellow]services unavailable:[/] {services_error}", highlight=False)
+
+
+def logs(
+    service: Annotated[
+        str | None, typer.Argument(help="Full mode: platybus, seaweedfs, postgres, …")
+    ] = None,
+    tail: Annotated[int, typer.Option("--tail", "-n", min=0, help="Lines to show.")] = 100,
+    follow: Annotated[bool, typer.Option("--follow", "-f", help="Keep streaming.")] = False,
+) -> None:
+    """Show server logs (full mode: docker compose logs; lite: .platybus/logs/server.log).
+
+    Example: platybus logs platybus --tail 50 -f
+    """
+    from platybus.deploy import full
+    from platybus.deploy.lite import tail_log
+
+    project = load_project()
+    state = read_state(project)
+    use_full = (state is not None and state.mode == "full") or (
+        state is None and full.is_deployed(project)
+    )
+    if use_full:
+        lines = full.logs(project, service=service, tail=tail, follow=follow)
+    elif service is not None and service != "platybus":
+        raise fail("lite mode has a single service; omit SERVICE")
+    else:
+        lines = tail_log(project, lines=tail, follow=follow)
+    try:
+        for line in lines:
+            typer.echo(line)
+    except KeyboardInterrupt:
+        raise typer.Exit(0) from None
 
 
 def open_ui(
@@ -123,7 +184,7 @@ def open_ui(
     project = load_project()
     state = running_server(project)
     if state is None:
-        raise fail("platybus is not running (start it with `platybus up --lite`)")
+        raise fail("platybus is not running (start it with `platybus up`)")
     console.print(state.url)
     if not no_browser:
         webbrowser.open(state.url)

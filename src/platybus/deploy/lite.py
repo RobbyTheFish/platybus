@@ -7,6 +7,8 @@ import signal
 import subprocess
 import sys
 import time
+from collections import deque
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from platybus.config.loader import Project
@@ -17,11 +19,38 @@ from platybus.deploy.state import (
     read_state,
     running_server,
 )
-from platybus.errors import AlreadyExistsError, DeployError
+from platybus.errors import AlreadyExistsError, DeployError, NotFoundError
 
 
 def log_path(project: Project) -> Path:
     return project.state_dir / "logs" / "server.log"
+
+
+def tail_log(
+    project: Project,
+    *,
+    lines: int = 100,
+    follow: bool = False,
+    poll: float = 0.5,
+    should_stop: Callable[[], bool] | None = None,
+) -> Iterator[str]:
+    """Yield the last ``lines`` lines of the lite server log, then new lines if ``follow``.
+
+    ``should_stop`` ends following (tests); otherwise following runs until interrupted.
+    """
+    path = log_path(project)
+    if not path.is_file():
+        raise NotFoundError(
+            f"no server log at {path} (logs are written by `platybus up --lite --detach`)"
+        )
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
+        yield from deque((line.rstrip("\n") for line in handle), maxlen=max(lines, 0))
+        while follow and not (should_stop and should_stop()):
+            line = handle.readline()
+            if line:
+                yield line.rstrip("\n")
+            else:
+                time.sleep(poll)
 
 
 def server_command(project: Project, host: str, port: int, mode: str = "lite") -> list[str]:
