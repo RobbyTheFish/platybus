@@ -1,0 +1,74 @@
+# Customer analytics. The table query lives in a separate file (sql_file).
+title: Customers
+description: Acquisition and lifetime value from marts.customers.
+refresh: 10m
+
+filters:
+  - name: first_order
+    type: daterange
+    label: First order
+    default: all_time
+  - name: min_orders
+    type: number
+    label: Min. orders
+    default: 1
+
+widgets:
+  - type: kpi
+    title: Customers
+    sql: |
+      select count(*) from marts.customers
+      where first_order between :first_order_from and :first_order_to
+        and number_of_orders >= :min_orders
+
+  - type: kpi
+    title: Avg. lifetime value
+    format: currency
+    sql: |
+      select avg(lifetime_value) from marts.customers
+      where first_order between :first_order_from and :first_order_to
+        and number_of_orders >= :min_orders
+
+  - type: kpi
+    title: Avg. orders per customer
+    decimals: 1
+    sql: |
+      select avg(number_of_orders) from marts.customers
+      where first_order between :first_order_from and :first_order_to
+        and number_of_orders >= :min_orders
+
+  - type: kpi
+    title: Repeat customers
+    format: percent
+    sql: |
+      select avg(case when number_of_orders > 1 then 1.0 else 0.0 end) from marts.customers
+      where first_order between :first_order_from and :first_order_to
+
+  - type: bar
+    title: New customers per month
+    x: month
+    y: customers
+    sql: |
+      select date_trunc('month', first_order)::date as month, count(*) as customers
+      from marts.customers
+      where first_order between :first_order_from and :first_order_to
+      group by 1
+      order by 1
+
+  - type: pie
+    title: Customers by number of orders
+    label: orders
+    value: customers
+    sql: |
+      select case when number_of_orders >= 4 then '4+' else number_of_orders::varchar end
+               as orders,
+             count(*) as customers
+      from marts.customers
+      where number_of_orders >= :min_orders
+      group by 1
+      order by 1
+
+  - type: table
+    title: Top customers
+    page_size: 15
+    sql_file: dashboards/queries/top_customers.sql
