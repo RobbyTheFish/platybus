@@ -15,6 +15,8 @@ from platybus import __version__
 from platybus.cli import dev
 from platybus.cli._output import console, report_error, state
 from platybus.cli.init import init
+from platybus.cli.lifecycle import down, open_ui, server, status, up
+from platybus.cli.sql import sql
 from platybus.errors import PlatybusError
 from platybus.log import configure_logging
 
@@ -63,6 +65,12 @@ def root(
 
 
 app.command("init")(init)
+app.command("up")(up)
+app.command("down")(down)
+app.command("status")(status)
+app.command("open")(open_ui)
+app.command("sql")(sql)
+app.command("server", hidden=True)(server)
 app.add_typer(dev.app, name="dev")
 
 

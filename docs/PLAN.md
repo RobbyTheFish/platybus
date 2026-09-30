@@ -223,15 +223,15 @@ platybus/
 - **Готово, когда:** `uv tool install .` → `platybus init demo` создаёт валидный проект.
 
 ### M1. Хранилище и каталог (1–2 нед)
-- [ ] `ObjectStore`-интерфейс, реализации `LocalStore` и `S3Store`.
-- [ ] DuckLake: attach каталога (SQLite/Postgres) с `DATA_PATH` на store.
-- [ ] `platybus sql "..."` в lite-режиме: create table / insert / select / time travel.
-- [ ] `platybus_meta` схема: служебные таблицы (runs, watermarks).
+- [x] `ObjectStore`-интерфейс, реализации `LocalStore` и `S3Store`.
+- [x] DuckLake: attach каталога (SQLite/Postgres) с `DATA_PATH` на store.
+- [x] `platybus sql "..."` в lite-режиме: create table / insert / select / time travel.
+- [x] `platybus_meta` схема: служебные таблицы (runs, watermarks).
 - **Готово, когда:** в lite-режиме таблица создаётся, данные лежат Parquet-ом в `.platybus/data`, `AT (VERSION => n)` работает.
 
 ### M2. Движок и API (1–2 нед)
-- [ ] Пул DuckDB-соединений, таймауты, лимит строк, отмена, результат в Arrow → JSON/CSV/Parquet.
-- [ ] FastAPI: `/api/sql`, `/api/catalog` (схемы/таблицы/колонки/снапшоты), `/api/health`.
+- [x] Пул DuckDB-соединений, таймауты, лимит строк, отмена, результат в Arrow → JSON/CSV/Parquet.
+- [x] FastAPI: `/api/sql`, `/api/catalog` (схемы/таблицы/колонки/снапшоты), `/api/health`.
 - [ ] `platybus up --lite` поднимает сервер; `platybus dev openapi` → `web/src/api` (openapi-typescript).
 - **Готово, когда:** `curl -X POST /api/sql` возвращает данные; каталог браузится через API.
 

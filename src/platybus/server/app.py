@@ -1,0 +1,157 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import hmac
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
+from importlib import resources
+from pathlib import Path
+from typing import Protocol
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from platybus import __version__
+from platybus.config.loader import Project
+from platybus.config.runtime import Mode, resolve_runtime
+from platybus.config.secrets import mask
+from platybus.engine import Engine
+from platybus.errors import PlatybusError
+from platybus.log import get_logger
+from platybus.server.context import AppContext
+from platybus.server.routers import ROUTERS
+
+log = get_logger(__name__)
+
+
+class Service(Protocol):
+    """A background service owned by the server (e.g. the scheduler)."""
+
+    def stop(self) -> None: ...
+
+
+#: Factories started with the app: ``(ctx) -> Service | None``; results stored in
+#: ``ctx.services[name]``. Modules register themselves here (see scheduler).
+ServiceFactory = Callable[[AppContext], Service | None]
+SERVICE_FACTORIES: dict[str, ServiceFactory] = {}
+
+_PUBLIC_PATHS = ("/api/health", "/api/openapi.json", "/api/docs")
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
+
+
+def _static_dir() -> Path | None:
+    """Built web UI bundled in the wheel (``platybus/server/static``)."""
+    static = resources.files("platybus.server") / "static"
+    index = static / "index.html"
+    if index.is_file():
+        return Path(str(static))
+    return None
+
+
+def create_app(
+    project: Project,
+    mode: Mode | None = None,
+    *,
+    engine: Engine | None = None,
+    services: Sequence[str] | None = None,
+) -> FastAPI:
+    """Build the API app for ``project``.
+
+    ``engine`` may be injected (tests); otherwise it is opened on startup and closed on
+    shutdown. ``services`` selects which :data:`SERVICE_FACTORIES` to start (default: all).
+    """
+    runtime = resolve_runtime(project, mode)
+    token = project.config.server.token
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        own_engine = engine is None
+        eng = engine or Engine.open(project, runtime.mode)
+        ctx = AppContext(project=project, runtime=runtime, engine=eng)
+        app.state.ctx = ctx
+        wanted = SERVICE_FACTORIES if services is None else services
+        for name in wanted:
+            factory = SERVICE_FACTORIES.get(name)
+            if factory is None:
+                continue
+            service = factory(ctx)
+            if service is not None:
+                ctx.services[name] = service
+        log.info("server started", project=project.name, mode=runtime.mode)
+        try:
+            yield
+        finally:
+            for name, service in reversed(list(ctx.services.items())):
+                try:
+                    service.stop()
+                except Exception:  # pragma: no cover - best effort shutdown
+                    log.exception("service stop failed", service=name)
+            if own_engine:
+                eng.close()
+
+    app = FastAPI(
+        title="Platybus API",
+        version=__version__,
+        description="Lakehouse SQL, catalog, pipelines and dashboards.",
+        lifespan=lifespan,
+        openapi_url="/api/openapi.json",
+        docs_url="/api/docs",
+        redoc_url=None,
+    )
+
+    @app.exception_handler(PlatybusError)
+    async def _platybus_error(_: Request, exc: PlatybusError) -> JSONResponse:
+        return _error(exc.status_code, exc.code, mask(exc.message))
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        parts = []
+        for err in exc.errors():
+            loc = ".".join(str(p) for p in err.get("loc", ()) if p != "body")
+            parts.append(f"{loc}: {err.get('msg')}" if loc else str(err.get("msg")))
+        return _error(422, "validation_error", "; ".join(parts) or "invalid request")
+
+    @app.exception_handler(Exception)
+    async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
+        log.exception("unhandled error")
+        return _error(500, "internal_error", "internal server error (see server logs)")
+
+    if token:
+
+        @app.middleware("http")
+        async def _auth(
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            path = request.url.path
+            if path.startswith("/api/") and not path.startswith(_PUBLIC_PATHS):
+                header = request.headers.get("authorization", "")
+                supplied = header.removeprefix("Bearer ").strip()
+                if not supplied or not hmac.compare_digest(supplied, token):
+                    return _error(401, "unauthorized", "missing or invalid bearer token")
+            return await call_next(request)
+
+    for router in ROUTERS:
+        app.include_router(router)
+
+    static = _static_dir()
+    if static is not None:
+        assets = static / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False, response_model=None)
+        async def _spa(path: str) -> Response:
+            if path.startswith("api/"):
+                return _error(404, "not_found", f"no API route /{path}")
+            candidate = (static / path).resolve()
+            if path and candidate.is_file() and candidate.is_relative_to(static.resolve()):
+                return FileResponse(candidate)
+            return FileResponse(static / "index.html")
+
+    return app

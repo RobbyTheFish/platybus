@@ -1,0 +1,243 @@
+"""DuckLake table format: Parquet data in the object store, metadata in SQLite/Postgres."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Mapping
+from urllib.parse import parse_qsl, unquote, urlsplit
+
+import duckdb
+
+from platybus.catalog.base import Snapshot
+from platybus.catalog.meta import META_SCHEMA, META_TABLES
+from platybus.config.runtime import LAKE_PREFIX
+from platybus.config.secrets import mask, redact
+from platybus.errors import CatalogError, ConfigError
+from platybus.log import get_logger
+from platybus.sqlutil import quote_ident, quote_literal
+from platybus.storage import ObjectStore
+
+log = get_logger(__name__)
+
+#: Conventional schemas created in every lake.
+DEFAULT_SCHEMAS = ("raw", "staging", "marts", META_SCHEMA)
+
+_ext_lock = threading.Lock()
+
+
+def load_extension(con: duckdb.DuckDBPyConnection, name: str) -> None:
+    """LOAD a DuckDB extension, installing it on first use."""
+    with _ext_lock:
+        try:
+            con.execute(f"LOAD {name}")
+        except duckdb.Error:
+            try:
+                con.execute(f"INSTALL {name}")
+                con.execute(f"LOAD {name}")
+            except duckdb.Error as exc:
+                raise CatalogError(
+                    f"cannot install DuckDB extension '{name}': {exc}. "
+                    "Extensions are downloaded once; check network access."
+                ) from exc
+
+
+def _libpq_value(value: str) -> str:
+    if value and all(c.isalnum() or c in "._-/" for c in value):
+        return value
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def postgres_url_to_dsn(url: str) -> str:
+    """``postgres://u:p@h:5432/db?sslmode=require`` → libpq keyword/value DSN."""
+    parts = urlsplit(url)
+    pairs: list[tuple[str, str]] = []
+    if parts.path.strip("/"):
+        pairs.append(("dbname", unquote(parts.path.strip("/"))))
+    if parts.hostname:
+        pairs.append(("host", parts.hostname))
+    if parts.port:
+        pairs.append(("port", str(parts.port)))
+    if parts.username:
+        pairs.append(("user", unquote(parts.username)))
+    if parts.password:
+        pairs.append(("password", unquote(parts.password)))
+    pairs.extend(parse_qsl(parts.query))
+    return " ".join(f"{k}={_libpq_value(v)}" for k, v in pairs)
+
+
+def sqlite_url_to_path(url: str) -> str:
+    """``sqlite:///C:/x/cat.sqlite`` or ``sqlite:////abs/cat.sqlite`` → filesystem path."""
+    path = unquote(url.split(":", 1)[1])
+    if path.startswith("///"):
+        path = path[3:]
+    elif path.startswith("//"):
+        path = path[2:]
+    return path
+
+
+class DuckLakeFormat:
+    """Attach a DuckLake catalog with its ``DATA_PATH`` on the object store."""
+
+    def __init__(
+        self,
+        catalog_url: str,
+        store: ObjectStore,
+        *,
+        name: str = "lake",
+        environ: Mapping[str, str] | None = None,
+    ) -> None:
+        self.catalog_url = catalog_url
+        self.store = store
+        self.name = name
+        self.environ = dict(environ or {})
+        scheme = catalog_url.split(":", 1)[0].lower()
+        if scheme == "sqlite":
+            self.backend = "sqlite"
+        elif scheme in ("postgres", "postgresql"):
+            self.backend = "postgres"
+        else:
+            raise ConfigError(
+                f"unsupported catalog URL {mask(catalog_url)!r} (expected sqlite:/// or postgres://)"
+            )
+
+    def __repr__(self) -> str:
+        return f"DuckLakeFormat({mask(self.catalog_url)!r}, store={self.store.uri!r})"
+
+    @property
+    def data_path(self) -> str:
+        return self.store.location(LAKE_PREFIX)
+
+    def _metadata_target(self) -> str:
+        if self.backend == "sqlite":
+            from pathlib import Path
+
+            path = Path(sqlite_url_to_path(self.catalog_url))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            return f"sqlite:{path.as_posix()}"
+        return f"postgres:{postgres_url_to_dsn(self.catalog_url)}"
+
+    def configure_storage(self, con: duckdb.DuckDBPyConnection) -> None:
+        s3 = self.store.s3
+        if s3 is None:
+            return
+        load_extension(con, "httpfs")
+        options = [
+            "TYPE s3",
+            f"REGION {quote_literal(s3.region)}",
+            f"URL_STYLE {quote_literal(s3.url_style)}",
+            f"USE_SSL {'true' if s3.use_ssl else 'false'}",
+            f"SCOPE {quote_literal(f's3://{s3.bucket}')}",
+        ]
+        if s3.endpoint_host:
+            options.append(f"ENDPOINT {quote_literal(s3.endpoint_host)}")
+        if s3.key_id and s3.secret:
+            options.append(f"KEY_ID {quote_literal(s3.key_id)}")
+            options.append(f"SECRET {quote_literal(s3.secret)}")
+            if s3.session_token:
+                options.append(f"SESSION_TOKEN {quote_literal(s3.session_token)}")
+        secret_name = quote_ident(f"platybus_store_{self.name}")
+        con.execute(f"CREATE OR REPLACE SECRET {secret_name} ({', '.join(options)})")
+
+    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+        load_extension(con, "ducklake")
+        load_extension(con, self.backend)
+        self.configure_storage(con)
+        target = quote_literal("ducklake:" + self._metadata_target())
+        # Inlining is disabled so table data always lands as Parquet in the store.
+        sql = (
+            f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} "
+            f"(DATA_PATH {quote_literal(self.data_path)}, DATA_INLINING_ROW_LIMIT 0)"
+        )
+        try:
+            con.execute(sql)
+        except duckdb.Error as exc:
+            secrets = [v for v in (self.store.s3.secret if self.store.s3 else None,) if v]
+            raise CatalogError(
+                f"cannot attach lake catalog {mask(self.catalog_url)}: "
+                f"{redact(str(exc), [*secrets, *self._password()])}"
+            ) from exc
+        log.debug("lake attached", catalog=mask(self.catalog_url), data_path=self.data_path)
+
+    def _password(self) -> list[str]:
+        pw = urlsplit(self.catalog_url).password
+        return [unquote(pw)] if pw else []
+
+    def bootstrap(self, con: duckdb.DuckDBPyConnection) -> None:
+        lake = quote_ident(self.name)
+        existing = {
+            row[0]
+            for row in con.execute(
+                "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ?", [self.name]
+            ).fetchall()
+        }
+        for schema in DEFAULT_SCHEMAS:
+            if schema not in existing:
+                self._tolerate_race(
+                    con, f"CREATE SCHEMA IF NOT EXISTS {lake}.{quote_ident(schema)}"
+                )
+        tables = {
+            row[0]
+            for row in con.execute(
+                "SELECT table_name FROM duckdb_tables() WHERE database_name = ? "
+                "AND schema_name = ?",
+                [self.name, META_SCHEMA],
+            ).fetchall()
+        }
+        for table, columns in META_TABLES.items():
+            if table in tables:
+                continue
+            cols = ", ".join(f"{quote_ident(c)} {t}" for c, t in columns)
+            self._tolerate_race(
+                con,
+                f"CREATE TABLE IF NOT EXISTS {lake}.{quote_ident(META_SCHEMA)}."
+                f"{quote_ident(table)} ({cols})",
+            )
+
+    @staticmethod
+    def _tolerate_race(con: duckdb.DuckDBPyConnection, sql: str) -> None:
+        """Run DDL that may race with another process doing the same (conflict = fine)."""
+        try:
+            con.execute(sql)
+        except duckdb.Error as exc:
+            text = str(exc).lower()
+            if "already exists" not in text and "conflict" not in text:
+                raise CatalogError(f"lake bootstrap failed: {exc}") from exc
+
+    def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
+        rows = con.execute(
+            "SELECT snapshot_id, snapshot_time, schema_version, changes, author, commit_message "
+            "FROM ducklake_snapshots(?) ORDER BY snapshot_id DESC",
+            [self.name],
+        ).fetchall()
+        result = [
+            Snapshot(
+                snapshot_id=int(r[0]),
+                snapshot_time=r[1],
+                schema_version=int(r[2]),
+                changes={str(k): [str(x) for x in v] for k, v in (r[3] or {}).items()},
+                author=r[4],
+                commit_message=r[5],
+            )
+            for r in rows
+        ]
+        if table is None:
+            return result
+        schema, _, name = table.rpartition(".")
+        schema = schema or "main"
+        # "tables_created" lists qualified names, data changes list numeric table ids.
+        wanted = {f"{schema}.{name}", *self._table_ids(con, schema, name)}
+        return [s for s in result if any(wanted & set(v) for v in s.changes.values())]
+
+    def _table_ids(self, con: duckdb.DuckDBPyConnection, schema: str, name: str) -> set[str]:
+        """All table ids a table has had (ids change when a table is re-created)."""
+        meta = quote_ident(f"__ducklake_metadata_{self.name}")
+        try:
+            rows = con.execute(
+                f"SELECT t.table_id FROM {meta}.ducklake_table t "
+                f"JOIN {meta}.ducklake_schema s USING (schema_id) "
+                "WHERE t.table_name = ? AND s.schema_name = ?",
+                [name, schema],
+            ).fetchall()
+        except duckdb.Error:
+            return set()
+        return {str(r[0]) for r in rows}

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from platybus.config import Project, load_project
+from platybus.engine import Engine
 from platybus.scaffold import create_project
 
 
@@ -23,3 +24,10 @@ def project_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
 @pytest.fixture
 def project(project_dir: Path) -> Project:
     return load_project(project_dir)
+
+
+@pytest.fixture
+def engine(project: Project) -> Iterator[Engine]:
+    """Lite-mode engine on the fixture project's lake."""
+    with Engine.open(project) as eng:
+        yield eng

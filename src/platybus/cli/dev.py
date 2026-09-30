@@ -34,3 +34,22 @@ def schema(
         target = out / f"{name}.schema.json"
         target.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
         console.print(f"wrote {target}")
+
+
+@app.command("openapi")
+def openapi(
+    out: Annotated[Path | None, typer.Option("--out", help="Write to this file.")] = None,
+) -> None:
+    """Export the OpenAPI document of the HTTP API (for the TS client in web/).
+
+    Example: platybus dev openapi --out web/openapi.json
+    """
+    from platybus.server.openapi import openapi_document
+
+    doc = openapi_document()
+    if out is None:
+        print_json(doc)
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    console.print(f"wrote {out}")

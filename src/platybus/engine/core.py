@@ -1,0 +1,329 @@
+"""DuckDB engine: one database instance, a pool of connections, limits and cancellation.
+
+Every DuckDB access in Platybus goes through :class:`Engine`. Other modules either call
+:meth:`Engine.execute` (interactive queries with limits) or borrow a raw connection with
+:meth:`Engine.connection` (ETL statements, introspection).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import queue
+import threading
+import time
+import uuid
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from typing import Any, Self
+
+import duckdb
+import pyarrow as pa
+
+from platybus.catalog import Snapshot, TableFormat, open_table_format
+from platybus.config.loader import Project
+from platybus.config.project import EngineConfig
+from platybus.config.runtime import Mode, Runtime, resolve_runtime
+from platybus.config.secrets import redact
+from platybus.engine.result import Column, QueryResult
+from platybus.errors import (
+    InvalidRequestError,
+    PlatybusError,
+    QueryCancelledError,
+    QueryError,
+    QueryTimeoutError,
+)
+from platybus.log import get_logger
+from platybus.sqlutil import quote_ident
+from platybus.storage import ObjectStore
+
+log = get_logger(__name__)
+
+Params = Sequence[Any] | Mapping[str, Any] | None
+ConnectionHook = Callable[[duckdb.DuckDBPyConnection], None]
+
+#: Statement types allowed in read-only mode (dashboards, MCP, read-only tokens).
+READ_ONLY_TYPES = frozenset({"SELECT", "EXPLAIN"})
+
+
+def statement_types(sql: str) -> list[str]:
+    """DuckDB statement types in ``sql`` (e.g. ``["SELECT", "INSERT"]``)."""
+    try:
+        statements = duckdb.extract_statements(sql)
+    except duckdb.Error as exc:
+        raise QueryError(str(exc)) from exc
+    return [str(s.type).rsplit(".", 1)[-1] for s in statements]
+
+
+class _Running:
+    __slots__ = ("cancelled", "con", "timed_out")
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self.con = con
+        self.cancelled = False
+        self.timed_out = False
+
+
+class Engine:
+    """Pooled DuckDB access to the lake."""
+
+    def __init__(
+        self,
+        runtime: Runtime,
+        table_format: TableFormat,
+        store: ObjectStore,
+        *,
+        config: EngineConfig | None = None,
+        secrets: Sequence[str] = (),
+    ) -> None:
+        self.runtime = runtime
+        self.table_format = table_format
+        self.store = store
+        self.config = config or EngineConfig()  # type: ignore[call-arg]
+        self._secrets = list(secrets)
+        db_config: dict[str, Any] = {}
+        if self.config.threads:
+            db_config["threads"] = self.config.threads
+        if self.config.memory_limit:
+            db_config["memory_limit"] = self.config.memory_limit
+        self._db = duckdb.connect(":memory:", config=db_config)
+        self._db.execute("SET TimeZone = 'UTC'")
+        self._lock = threading.Lock()
+        self._pool: queue.LifoQueue[duckdb.DuckDBPyConnection] = queue.LifoQueue()
+        self._created = 0
+        self._running: dict[str, _Running] = {}
+        self._hooks_done: set[str] = set()
+        self._closed = False
+        try:
+            table_format.attach(self._db)
+            table_format.bootstrap(self._db)
+        except BaseException:
+            self._db.close()
+            raise
+
+    # ------------------------------------------------------------------ lifecycle
+    @classmethod
+    def open(cls, project: Project, mode: Mode | None = None) -> Engine:
+        """Open the lake of ``project`` (lite defaults unless configured otherwise)."""
+        runtime = resolve_runtime(project, mode)
+        table_format, store = open_table_format(runtime, project.environ)
+        return cls(
+            runtime,
+            table_format,
+            store,
+            config=project.config.engine,
+            secrets=project.secret_values(),
+        )
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            for running in self._running.values():
+                running.cancelled = True
+                running.con.interrupt()
+        while True:
+            try:
+                self._pool.get_nowait().close()
+            except queue.Empty:
+                break
+        self._db.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    @property
+    def lake(self) -> str:
+        return self.table_format.name
+
+    # ------------------------------------------------------------------ hooks
+    def ensure_hook(self, key: str, hook: ConnectionHook) -> None:
+        """Run ``hook`` once on the database (e.g. ATTACH an external source).
+
+        Attachments made on the root connection are visible to every pooled connection.
+        """
+        with self._lock:
+            if key in self._hooks_done:
+                return
+            hook(self._db)
+            self._hooks_done.add(key)
+
+    def forget_hook(self, key: str) -> None:
+        with self._lock:
+            self._hooks_done.discard(key)
+
+    # ------------------------------------------------------------------ pool
+    def _new_connection(self) -> duckdb.DuckDBPyConnection:
+        con = self._db.cursor()
+        con.execute(f"USE {quote_ident(self.lake)}")
+        con.execute("SET TimeZone = 'UTC'")
+        return con
+
+    def _acquire(self) -> duckdb.DuckDBPyConnection:
+        if self._closed:
+            raise PlatybusError("engine is closed")
+        try:
+            return self._pool.get_nowait()
+        except queue.Empty:
+            pass
+        with self._lock:
+            if self._created < self.config.pool_size:
+                self._created += 1
+                return self._new_connection()
+        try:
+            return self._pool.get(timeout=self.config.query_timeout)
+        except queue.Empty:
+            raise QueryTimeoutError("all engine connections are busy; try again later") from None
+
+    def _release(self, con: duckdb.DuckDBPyConnection) -> None:
+        if self._closed:
+            con.close()
+            return
+        with contextlib.suppress(duckdb.Error):  # no open transaction: the normal case
+            con.execute("ROLLBACK")
+        try:
+            con.execute(f"USE {quote_ident(self.lake)}")
+        except duckdb.Error:
+            con.close()
+            with self._lock:
+                self._created -= 1
+            return
+        self._pool.put(con)
+
+    @contextmanager
+    def connection(self) -> Iterator[duckdb.DuckDBPyConnection]:
+        """Borrow a pooled connection (``USE lake`` already applied)."""
+        con = self._acquire()
+        try:
+            yield con
+        finally:
+            self._release(con)
+
+    # ------------------------------------------------------------------ queries
+    def _error(self, exc: BaseException) -> str:
+        return redact(str(exc), self._secrets)
+
+    def execute(
+        self,
+        sql: str,
+        params: Params = None,
+        *,
+        timeout: float | None = None,
+        max_rows: int | None = None,
+        read_only: bool = False,
+        query_id: str | None = None,
+    ) -> QueryResult:
+        """Run ``sql`` with a timeout and row limit; returns an Arrow-backed result."""
+        if not sql.strip():
+            raise InvalidRequestError("empty SQL")
+        types = statement_types(sql)
+        if not types:
+            raise InvalidRequestError("empty SQL")
+        if read_only and any(t not in READ_ONLY_TYPES for t in types):
+            raise InvalidRequestError(
+                "only SELECT/EXPLAIN statements are allowed here "
+                f"(got {', '.join(sorted(set(types) - READ_ONLY_TYPES))})"
+            )
+        limit = max_rows if max_rows is not None else self.config.max_rows
+        budget = timeout if timeout is not None else self.config.query_timeout
+        qid = query_id or uuid.uuid4().hex
+        started = time.perf_counter()
+
+        with self.connection() as con:
+            running = _Running(con)
+            with self._lock:
+                if qid in self._running:
+                    raise InvalidRequestError(f"query id {qid!r} is already running")
+                self._running[qid] = running
+
+            def _on_timeout() -> None:
+                running.timed_out = True
+                con.interrupt()
+
+            timer = threading.Timer(budget, _on_timeout)
+            timer.daemon = True
+            timer.start()
+            try:
+                if params is None:
+                    con.execute(sql)
+                else:
+                    con.execute(sql, params)
+                description = con.description
+                table, truncated = self._fetch(con, limit)
+            except duckdb.Error as exc:
+                if running.timed_out:
+                    raise QueryTimeoutError(f"query exceeded the {budget:g}s timeout") from None
+                if running.cancelled:
+                    raise QueryCancelledError("query was cancelled") from None
+                raise QueryError(self._error(exc)) from None
+            finally:
+                timer.cancel()
+                with self._lock:
+                    self._running.pop(qid, None)
+
+        elapsed = (time.perf_counter() - started) * 1000
+        columns = [Column(str(d[0]), str(d[1])) for d in description or []]
+        log.debug("query", query_id=qid, rows=table.num_rows, ms=round(elapsed, 1))
+        return QueryResult(
+            query_id=qid,
+            columns=columns,
+            table=table,
+            truncated=truncated,
+            elapsed_ms=round(elapsed, 3),
+            statement_type=types[-1],
+        )
+
+    @staticmethod
+    def _fetch(con: duckdb.DuckDBPyConnection, limit: int) -> tuple[pa.Table, bool]:
+        if con.description is None:
+            return pa.table({}), False
+        reader = con.to_arrow_reader(batch_size=min(max(limit + 1, 1), 100_000))
+        batches: list[pa.RecordBatch] = []
+        total = 0
+        truncated = False
+        for batch in reader:
+            if total + batch.num_rows > limit:
+                batches.append(batch.slice(0, limit - total))
+                truncated = True
+                break
+            batches.append(batch)
+            total += batch.num_rows
+        if not batches:
+            return reader.schema.empty_table(), False
+        return pa.Table.from_batches(batches, schema=reader.schema), truncated
+
+    def run(self, sql: str, params: Params = None) -> None:
+        """Execute statements without fetching results or limits (ETL, DDL)."""
+        with self.connection() as con:
+            try:
+                if params is None:
+                    con.execute(sql)
+                else:
+                    con.execute(sql, params)
+            except duckdb.Error as exc:
+                raise QueryError(self._error(exc)) from None
+
+    def cancel(self, query_id: str) -> bool:
+        """Interrupt a running query. Returns ``False`` if it is not running."""
+        with self._lock:
+            running = self._running.get(query_id)
+            if running is None:
+                return False
+            running.cancelled = True
+            running.con.interrupt()
+            return True
+
+    def running_queries(self) -> list[str]:
+        with self._lock:
+            return list(self._running)
+
+    # ------------------------------------------------------------------ catalog
+    def snapshots(self, table: str | None = None) -> list[Snapshot]:
+        with self.connection() as con:
+            try:
+                return self.table_format.snapshots(con, table)
+            except duckdb.Error as exc:
+                raise QueryError(self._error(exc)) from None

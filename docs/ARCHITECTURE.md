@@ -18,7 +18,9 @@ catalog are either local (lite) or separate containers (full).
 | `dashboards` | Dashboard spec → parametrized queries, result cache | `engine` |
 | `server` | FastAPI routers — thin: validate, call services, serialize | everything above |
 | `cli` | Typer commands — thin: parse args, call services, render with Rich | everything above |
-| `deploy` | lite supervisor, compose file rendering, health checks | `config` |
+| `client` | CLI-facing facade: HTTP API of a running server, or an in-process engine ([ADR 0003](adr/0003-cli-routes-through-running-server.md)) | `engine`, `deploy.state` |
+| `sqlutil` | Identifier/literal quoting (leaf module, re-exported by `engine`) | — |
+| `deploy` | lite supervisor, compose file rendering, health checks, `server.json` discovery | `config` |
 
 **Rules:** `server` and `cli` contain no business logic. Lower layers never import
 `server`/`cli`. Everything that touches DuckDB goes through `engine`.
