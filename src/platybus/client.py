@@ -14,9 +14,11 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
+from urllib.parse import quote
 
 from platybus import errors
 from platybus.config.loader import Project
+from platybus.connectors.base import ConnectionCheck
 from platybus.deploy.state import running_server
 from platybus.engine import Engine
 from platybus.engine.serialize import to_json_rows
@@ -55,6 +57,10 @@ class PlatybusClient(Protocol):
         """Raw API call (remote) — local clients raise ``NotImplementedError``."""
         ...
 
+    def test_connection(self, name: str) -> ConnectionCheck:
+        """Run the cheap reachability check of connection ``name``."""
+        ...
+
 
 class LocalClient:
     target = "local"
@@ -83,6 +89,11 @@ class LocalClient:
 
     def request(self, method: str, path: str, body: Any = None) -> Any:
         raise NotImplementedError("local client has no HTTP API")
+
+    def test_connection(self, name: str) -> ConnectionCheck:
+        from platybus.connectors.manage import test_connection
+
+        return test_connection(self.project, self.engine, name)
 
 
 def _error_class(code: str) -> type[errors.PlatybusError]:
@@ -156,6 +167,15 @@ class RemoteClient:
             rows=data["rows"],
             truncated=data["truncated"],
             elapsed_ms=data["elapsed_ms"],
+        )
+
+    def test_connection(self, name: str) -> ConnectionCheck:
+        data = self.request("POST", f"/api/connections/{quote(name, safe='')}:test")
+        return ConnectionCheck(
+            ok=bool(data["ok"]),
+            message=str(data["message"]),
+            latency_ms=float(data.get("latency_ms") or 0.0),
+            details={str(k): str(v) for k, v in (data.get("details") or {}).items()},
         )
 
 

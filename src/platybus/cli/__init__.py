@@ -12,7 +12,7 @@ from typer import _click
 from typer.core import TyperGroup
 
 from platybus import __version__
-from platybus.cli import dev
+from platybus.cli import connect, dev
 from platybus.cli._output import console, report_error, state
 from platybus.cli.init import init
 from platybus.cli.lifecycle import down, open_ui, server, status, up
@@ -71,6 +71,7 @@ app.command("status")(status)
 app.command("open")(open_ui)
 app.command("sql")(sql)
 app.command("server", hidden=True)(server)
+app.add_typer(connect.app, name="connect")
 app.add_typer(dev.app, name="dev")
 
 
