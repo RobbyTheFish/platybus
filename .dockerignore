@@ -1,0 +1,24 @@
+# Keep the build context small: only what docker/Dockerfile copies.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+!web/
+
+# Build outputs and local state
+**/__pycache__/
+**/*.py[cod]
+**/.platybus/
+**/.tmp/
+src/platybus/server/static/
+web/node_modules/
+web/dist/
+web/coverage/
+web/playwright-report/
+web/test-results/
+
+# Secrets
+**/.env
+**/.env.*

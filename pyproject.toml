@@ -64,6 +64,8 @@ path = "src/platybus/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/platybus"]
+# Built web UI (gitignored, produced by `npm run build` in web/) ships in the wheel.
+artifacts = ["src/platybus/server/static/**"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src/platybus", "tests", "README.md", "LICENSE"]
