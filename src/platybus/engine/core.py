@@ -8,6 +8,7 @@ Every DuckDB access in Platybus goes through :class:`Engine`. Other modules eith
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import queue
 import threading
 import time
@@ -24,8 +25,10 @@ from platybus.config.loader import Project
 from platybus.config.project import EngineConfig
 from platybus.config.runtime import Mode, Runtime, resolve_runtime
 from platybus.config.secrets import redact
+from platybus.connectors.base import Connector
 from platybus.engine.result import Column, QueryResult
 from platybus.errors import (
+    ConnectorError,
     InvalidRequestError,
     PlatybusError,
     QueryCancelledError,
@@ -154,6 +157,17 @@ class Engine:
     def forget_hook(self, key: str) -> None:
         with self._lock:
             self._hooks_done.discard(key)
+
+    def attach_connector(self, connector: Connector) -> None:
+        """Attach an external source once per engine (visible to all pooled connections)."""
+        key = f"connector:{connector.name}:{hashlib.sha256(connector.url.raw.encode()).hexdigest()}"
+        try:
+            self.ensure_hook(key, connector.attach)
+        except duckdb.Error as exc:
+            raise ConnectorError(
+                f"cannot attach connection '{connector.name}' ({connector.url.masked}): "
+                f"{redact(str(exc), [*self._secrets, *connector.url.secrets()])}"
+            ) from None
 
     # ------------------------------------------------------------------ pool
     def _new_connection(self) -> duckdb.DuckDBPyConnection:
