@@ -74,6 +74,8 @@ artifacts = ["src/platybus/server/static/**"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src/platybus", "examples", "tests", "README.md", "LICENSE"]
+# `uv build` builds the wheel from the sdist, so the gitignored UI bundle must be in it too.
+artifacts = ["src/platybus/server/static/**"]
 
 [tool.ruff]
 line-length = 100

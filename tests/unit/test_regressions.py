@@ -33,3 +33,16 @@ def test_lite_catalog_uses_wal(project: Project, engine: Engine) -> None:
         assert con.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
     finally:
         con.close()
+
+
+def test_ui_bundle_is_packaged_in_sdist_and_wheel() -> None:
+    """`uv build` makes the wheel from the sdist: both must list the gitignored UI bundle."""
+    import tomllib
+    from pathlib import Path
+
+    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    targets = tomllib.loads(pyproject.read_text(encoding="utf-8"))["tool"]["hatch"]["build"][
+        "targets"
+    ]
+    for target in ("sdist", "wheel"):
+        assert "src/platybus/server/static/**" in targets[target].get("artifacts", []), target
