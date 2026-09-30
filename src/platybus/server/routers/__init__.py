@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from platybus.server.routers import catalog, health, sql
+from platybus.server.routers import catalog, health, models, pipelines, runs, sql
 
 ROUTERS: list[APIRouter] = [
     health.router,
     sql.router,
     catalog.router,
+    pipelines.router,
+    runs.router,
+    models.router,
 ]

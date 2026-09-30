@@ -38,6 +38,15 @@ class Service(Protocol):
 ServiceFactory = Callable[[AppContext], Service | None]
 SERVICE_FACTORIES: dict[str, ServiceFactory] = {}
 
+
+def _pipeline_service(ctx: AppContext) -> Service | None:
+    from platybus.scheduler import create_pipeline_service
+
+    return create_pipeline_service(ctx.engine, ctx.project)
+
+
+SERVICE_FACTORIES["scheduler"] = _pipeline_service
+
 _PUBLIC_PATHS = ("/api/health", "/api/openapi.json", "/api/docs")
 
 
