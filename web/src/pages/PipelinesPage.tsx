@@ -295,7 +295,7 @@ export function RunDetailPage() {
                             </td>
                             <td className="muted">{s.kind}</td>
                             <td className="mono">{s.name}</td>
-                            <td className="num">{s.rows === null ? "—" : formatNumber(s.rows)}</td>
+                            <td className="num">{s.rows == null ? "—" : formatNumber(s.rows)}</td>
                             <td className="num">{formatMs(s.duration_ms)}</td>
                             <td className="small">{s.message ?? ""}</td>
                           </tr>

@@ -224,6 +224,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pipelines
+         * @description Pipelines in ``pipelines/`` with schedule, next and last run.
+         */
+        get: operations["list_pipelines_api_pipelines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipelines/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pipeline
+         * @description One pipeline with its parsed spec and the models it builds.
+         */
+        get: operations["get_pipeline_api_pipelines__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipelines/{name}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Pipeline
+         * @description Queue a run; poll ``GET /api/runs/{run_id}`` for progress.
+         */
+        post: operations["run_pipeline_api_pipelines__name__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description Run history, newest first.
+         */
+        get: operations["list_runs_api_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description One run with per-step statistics and its log.
+         */
+        get: operations["get_run_api_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description SQL models in ``models/`` in execution order.
+         */
+        get: operations["list_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{schema}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model
+         * @description One model with raw and compiled SQL.
+         */
+        get: operations["get_model_api_models__schema___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connections
+         * @description Connections defined in ``connections.yml``.
+         */
+        get: operations["list_connections_api_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{name}:test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Connection
+         * @description Cheap reachability check; failures are reported with ``ok: false`` (not an error).
+         */
+        post: operations["test_connection_api_connections__name__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{name}/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Objects
+         * @description Tables of a database connection or object keys of a store connection.
+         */
+        get: operations["list_objects_api_connections__name__objects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Connection
+         * @description One connection.
+         */
+        get: operations["get_connection_api_connections__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -402,6 +622,58 @@ export interface components {
             name: string;
             /** Type */
             type: string;
+        };
+        /** ConnectionCheckModel */
+        ConnectionCheckModel: {
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Message
+             * @description Result or error message (secrets masked).
+             */
+            message: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Details */
+            details?: {
+                [key: string]: string;
+            };
+        };
+        /** ConnectionModel */
+        ConnectionModel: {
+            /** Name */
+            name: string;
+            /**
+             * Scheme
+             * @description URL scheme, e.g. postgres, s3, https.
+             */
+            scheme: string;
+            /**
+             * Url
+             * @description Connection URL with secrets masked (${ENV} kept).
+             */
+            url: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Strategy
+             * @description 'attach' (DuckDB reads natively) or 'read' (Python client).
+             */
+            strategy?: string | null;
+        };
+        /** ConnectionObjectsModel */
+        ConnectionObjectsModel: {
+            /** Name */
+            name: string;
+            /** Prefix */
+            prefix: string;
+            /**
+             * Objects
+             * @description Tables (schema.table) for databases, object keys for stores.
+             */
+            objects: string[];
         };
         /** DashboardDetail */
         DashboardDetail: {
@@ -797,6 +1069,74 @@ export interface components {
              */
             content: string;
         };
+        /** ModelDetail */
+        ModelDetail: {
+            /** Name */
+            name: string;
+            /** Schema */
+            schema: string;
+            /**
+             * Materialized
+             * @enum {string}
+             */
+            materialized: "view" | "table" | "incremental";
+            /**
+             * Depends On
+             * @description Upstream models as schema.name.
+             */
+            depends_on: string[];
+            /** Path */
+            path: string;
+            /** Tags */
+            tags: string[];
+            /** Unique Key */
+            unique_key?: string[];
+            /**
+             * Sources
+             * @description source() tables.
+             */
+            sources?: string[];
+            /**
+             * Sql
+             * @description Raw model SQL (Jinja).
+             */
+            sql: string;
+            /**
+             * Compiled Sql
+             * @description Rendered DuckDB SQL.
+             */
+            compiled_sql?: string | null;
+            /** Compile Error */
+            compile_error?: string | null;
+        };
+        /** ModelSummary */
+        ModelSummary: {
+            /** Name */
+            name: string;
+            /** Schema */
+            schema: string;
+            /**
+             * Materialized
+             * @enum {string}
+             */
+            materialized: "view" | "table" | "incremental";
+            /**
+             * Depends On
+             * @description Upstream models as schema.name.
+             */
+            depends_on: string[];
+            /** Path */
+            path: string;
+            /** Tags */
+            tags: string[];
+            /** Unique Key */
+            unique_key?: string[];
+            /**
+             * Sources
+             * @description source() tables.
+             */
+            sources?: string[];
+        };
         /**
          * PieWidget
          * @description Pie / donut chart of parts of a whole.
@@ -859,6 +1199,201 @@ export interface components {
              * @default true
              */
             donut: boolean;
+        };
+        /** PipelineDetail */
+        PipelineDetail: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Schedule
+             * @description Cron expression.
+             */
+            schedule?: string | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            last_run: components["schemas"]["RunSummary"] | null;
+            steps: components["schemas"]["StepCounts"];
+            /**
+             * Path
+             * @description Pipeline file relative to the project root.
+             */
+            path: string;
+            /**
+             * Error
+             * @description Why the spec is invalid (if it is).
+             */
+            error?: string | null;
+            /**
+             * Spec
+             * @description The parsed pipeline YAML.
+             */
+            spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Models */
+            models: components["schemas"]["ModelSummary"][];
+        };
+        /** PipelineSummary */
+        PipelineSummary: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Schedule
+             * @description Cron expression.
+             */
+            schedule?: string | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            last_run: components["schemas"]["RunSummary"] | null;
+            steps: components["schemas"]["StepCounts"];
+            /**
+             * Path
+             * @description Pipeline file relative to the project root.
+             */
+            path: string;
+            /**
+             * Error
+             * @description Why the spec is invalid (if it is).
+             */
+            error?: string | null;
+        };
+        /** RunDetail */
+        RunDetail: {
+            /** Run Id */
+            run_id: string;
+            /** Pipeline */
+            pipeline: string;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "manual" | "schedule" | "api" | "cli";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "success" | "failed";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Error
+             * @description Error message (secrets masked).
+             */
+            error?: string | null;
+            /**
+             * Select
+             * @description Model selectors of this run.
+             */
+            select?: string[] | null;
+            /**
+             * Full Refresh
+             * @default false
+             */
+            full_refresh: boolean;
+            /** Steps */
+            steps: components["schemas"]["RunStep"][];
+            /** Log */
+            log: string;
+        };
+        /** RunQueued */
+        RunQueued: {
+            /** Run Id */
+            run_id: string;
+            /** Pipeline */
+            pipeline: string;
+            /**
+             * Status
+             * @default queued
+             * @constant
+             */
+            status: "queued";
+        };
+        /** RunRequest */
+        RunRequest: {
+            /**
+             * Select
+             * @description Model selectors overriding the pipeline's transform.select.
+             */
+            select?: string[] | null;
+            /**
+             * Full Refresh
+             * @description Rebuild incremental models/extracts.
+             * @default false
+             */
+            full_refresh: boolean;
+            /**
+             * Trigger
+             * @description Recorded in run history.
+             * @default manual
+             * @enum {string}
+             */
+            trigger: "manual" | "api" | "cli";
+        };
+        /** RunStep */
+        RunStep: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed" | "extract" | "model" | "check";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "failed" | "skipped" | "warn";
+            /**
+             * Rows
+             * @description Rows written; failing rows for checks.
+             */
+            rows?: number | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Message */
+            message: string | null;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /** Run Id */
+            run_id: string;
+            /** Pipeline */
+            pipeline: string;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "manual" | "schedule" | "api" | "cli";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "success" | "failed";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /**
+             * Error
+             * @description Error message (secrets masked).
+             */
+            error?: string | null;
         };
         /** SchemaModel */
         SchemaModel: {
@@ -936,6 +1471,17 @@ export interface components {
             truncated: boolean;
             /** Elapsed Ms */
             elapsed_ms: number;
+        };
+        /** StepCounts */
+        StepCounts: {
+            /** Seeds */
+            seeds: number;
+            /** Extract */
+            extract: number;
+            /** Models */
+            models: number;
+            /** Checks */
+            checks: number;
         };
         /** TableDetail */
         TableDetail: {
@@ -1507,6 +2053,425 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pipelines_api_pipelines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineSummary"][];
+                };
+            };
+        };
+    };
+    get_pipeline_api_pipelines__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_pipeline_api_pipelines__name__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The pipeline is already running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_runs_get: {
+        parameters: {
+            query?: {
+                /** @description Only runs of this pipeline. */
+                pipeline?: string | null;
+                /** @description Filter by status. */
+                status?: ("queued" | "running" | "success" | "failed") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models_api_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_model_api_models__schema___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schema: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connections_api_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionModel"][];
+                };
+            };
+        };
+    };
+    test_connection_api_connections__name__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCheckModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_objects_api_connections__name__objects_get: {
+        parameters: {
+            query?: {
+                /** @description Only names starting with this prefix. */
+                prefix?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionObjectsModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_connection_api_connections__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionModel"];
                 };
             };
             /** @description Not Found */

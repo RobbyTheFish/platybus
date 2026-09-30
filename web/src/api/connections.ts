@@ -1,19 +1,11 @@
 /**
- * Hand-written types for the connections API (milestone M3).
- * Replace with generated aliases once the M3 router is in `openapi.json`.
+ * Types for the connections API, aliased from the generated OpenAPI schema
+ * (`npm run gen:api`).
  */
+import type { components } from "./schema";
 
-export interface ConnectionSummary {
-  name: string;
-  scheme: string;
-  /** URL with secrets masked by the server. */
-  url: string;
-  description: string | null;
-}
+type S = components["schemas"];
 
-export interface ConnectionTestResult {
-  ok: boolean;
-  message: string;
-  latency_ms: number;
-  details: Record<string, unknown>;
-}
+export type ConnectionSummary = S["ConnectionModel"];
+export type ConnectionTestResult = S["ConnectionCheckModel"];
+export type ConnectionObjects = S["ConnectionObjectsModel"];

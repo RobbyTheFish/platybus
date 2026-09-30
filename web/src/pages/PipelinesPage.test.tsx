@@ -22,6 +22,7 @@ const run: RunSummary = {
 const pipelines: PipelineSummary[] = [
   {
     name: "jaffle",
+    path: "pipelines/jaffle.yml",
     description: "Demo pipeline",
     schedule: "0 * * * *",
     next_run_at: null,
@@ -81,6 +82,7 @@ describe("pipelines UI", () => {
   it("shows run steps and log", async () => {
     const detail: RunDetail = {
       ...run,
+      full_refresh: false,
       steps: [
         { name: "marts.orders", kind: "model", status: "success", rows: 1200, duration_ms: 40, message: null },
         { name: "unique(day)", kind: "check", status: "failed", rows: null, duration_ms: 3, message: "2 duplicates" },
