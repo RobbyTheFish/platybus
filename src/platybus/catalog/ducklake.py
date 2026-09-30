@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 from collections.abc import Mapping
+from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 import duckdb
@@ -75,6 +77,23 @@ def sqlite_url_to_path(url: str) -> str:
     return path
 
 
+def enable_sqlite_wal(path: Path) -> None:
+    """Put a SQLite catalog in WAL mode (persistent in the file).
+
+    In the default rollback-journal mode a reader (e.g. the UI polling run history)
+    blocks DuckLake commits and vice versa ("database is locked"); WAL lets readers and
+    the single writer proceed concurrently.
+    """
+    try:
+        con = sqlite3.connect(path)
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+        finally:
+            con.close()
+    except sqlite3.Error as exc:  # pragma: no cover - read-only FS and similar
+        log.warning("cannot enable WAL on catalog", path=str(path), error=str(exc))
+
+
 class DuckLakeFormat:
     """Attach a DuckLake catalog with its ``DATA_PATH`` on the object store."""
 
@@ -109,10 +128,9 @@ class DuckLakeFormat:
 
     def _metadata_target(self) -> str:
         if self.backend == "sqlite":
-            from pathlib import Path
-
             path = Path(sqlite_url_to_path(self.catalog_url))
             path.parent.mkdir(parents=True, exist_ok=True)
+            enable_sqlite_wal(path)
             return f"sqlite:{path.as_posix()}"
         return f"postgres:{postgres_url_to_dsn(self.catalog_url)}"
 
