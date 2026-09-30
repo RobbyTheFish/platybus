@@ -306,6 +306,8 @@ class Engine:
             timer.daemon = True
             timer.start()
             try:
+                if running.cancelled:
+                    raise QueryCancelledError("query was cancelled")
                 if params is None:
                     con.execute(sql)
                 else:
@@ -374,7 +376,20 @@ class Engine:
                 return False
             running.cancelled = True
             running.con.interrupt()
-            return True
+        # An interrupt that arrives just before DuckDB starts executing is lost:
+        # repeat it briefly while the query is still registered.
+        threading.Thread(
+            target=self._keep_interrupting, args=(query_id, running), daemon=True
+        ).start()
+        return True
+
+    def _keep_interrupting(self, query_id: str, running: _Running) -> None:
+        for _ in range(40):
+            time.sleep(0.05)
+            with self._lock:
+                if self._running.get(query_id) is not running:
+                    return
+                running.con.interrupt()
 
     def running_queries(self) -> list[str]:
         with self._lock:
