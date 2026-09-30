@@ -36,6 +36,21 @@ shop: postgres://analyst:${PG_PASSWORD}@db.local:5432/shop
 partner: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
 ```
 
+```bash
+platybus connect add shop 'postgres://analyst:${PG_PASSWORD}@db.local:5432/shop'
+platybus sql "select count(*) from shop.public.orders"
+```
+
+| Connector | URL | Docs |
+|---|---|---|
+| PostgreSQL | `postgres://user:${PG_PASSWORD}@host:5432/db` | [postgres](docs/connectors/postgres.md) |
+| MySQL / MariaDB | `mysql://user:${MYSQL_PASSWORD}@host:3306/db` | [mysql](docs/connectors/mysql.md) |
+| SQLite | `sqlite:///data/app.sqlite` | [sqlite](docs/connectors/sqlite.md) |
+| S3-compatible | `s3://bucket/prefix?endpoint=…&key_id=${…}&secret=${…}` | [s3](docs/connectors/s3.md) |
+| Google Cloud Storage | `gs://bucket/prefix?key_id=${…}&secret=${…}` | [gs](docs/connectors/gs.md) |
+| HTTP(S) files | `https://example.com/data.csv` | [https](docs/connectors/https.md) |
+| Local files | `file:///abs/dir`, `file://./relative` | [file](docs/connectors/file.md) |
+
 ## Architecture
 
 ```

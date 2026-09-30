@@ -69,6 +69,53 @@ Run SQL against the lake. Tables are addressed as `schema.table` (`raw`, `stagin
 platybus sql "select * from marts.sales_daily order by day" -o csv > sales.csv
 ```
 
+Tables of database connections are addressed as `<connection>.<schema>.<table>`; the
+connection is attached (read-only) on first use. Paths under an `s3://`/`gs://`
+connection's bucket are authenticated automatically:
+
+```bash
+platybus sql "select * from shop.public.orders limit 5"
+platybus sql "select count(*) from read_parquet('s3://partner-bucket/exports/*.parquet')"
+```
+
+## `platybus connect`
+
+Manage `connections.yml`. URLs keep `${ENV}` placeholders exactly as typed (quote them
+in the shell); output always masks secrets. Edits preserve comments and other entries.
+Supported schemes and options: [docs/connectors](connectors/).
+
+### `platybus connect add NAME URL`
+
+| Option | Description |
+|---|---|
+| `NAME` | Lowercase identifier; also the SQL catalog alias (`lake`, `main`, `memory`, `system`, `temp` are reserved) |
+| `URL` | e.g. `postgres://analyst:${PG_PASSWORD}@db:5432/shop` |
+| `--description/-d TEXT` | Free-text description |
+| `--force` | Replace an existing connection |
+| `--test/--no-test` | Check the connection after saving (default: on) |
+| `--local` | Run the check in-process even if a server is running |
+| `--json` | Print the result (masked URL, warnings, check) as JSON |
+
+Unknown schemes and unsupported URL options are rejected (exit 1). Warnings are printed
+for unset `${ENV}` variables and literal secrets in the URL.
+
+```bash
+platybus connect add shop 'postgres://analyst:${PG_PASSWORD}@db.local:5432/shop'
+```
+
+### `platybus connect list [--json]`
+
+Name, scheme, masked URL and description of every connection.
+
+### `platybus connect test [NAME] [--json] [--local]`
+
+Cheap reachability check of one or all connections (through the running server if any).
+Exit code `2` if any check fails; secrets are redacted from error messages.
+
+### `platybus connect rm NAME [--json]`
+
+Remove a connection from `connections.yml` (comments elsewhere in the file are kept).
+
 ## `platybus dev schema`
 
 Export JSON Schema for `platybus.yml`, `connections.yml` and spec files. Without `--out`

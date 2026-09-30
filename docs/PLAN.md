@@ -236,11 +236,11 @@ platybus/
 - **Готово, когда:** `curl -X POST /api/sql` возвращает данные; каталог браузится через API.
 
 ### M3. Коннекторы по URL (2 нед)
-- [ ] `Connector` протокол: `test()`, `list_objects()`, `read(query|path) -> RecordBatchReader`, `attach(duckdb)`.
-- [ ] Реестр схем, `ParsedUrl` (query-параметры → опции), `ConnectorDependencyError`, маскирование секретов в логах.
-- [ ] Реализации: `postgres`, `mysql`, `sqlite`, `s3`/`gs` (через httpfs + secrets), `https` (csv/parquet/json), `file`.
-- [ ] `platybus connect add|list|test|rm`.
-- [ ] Интеграционные тесты через testcontainers (Postgres, MySQL, SeaweedFS).
+- [x] `Connector` протокол: `test()`, `list_objects()`, `read(query|path) -> RecordBatchReader`, `attach(duckdb)`.
+- [x] Реестр схем, `ParsedUrl` (query-параметры → опции), `ConnectorDependencyError`, маскирование секретов в логах.
+- [x] Реализации: `postgres`, `mysql`, `sqlite`, `s3`/`gs` (через httpfs + secrets), `https` (csv/parquet/json), `file`.
+- [x] `platybus connect add|list|test|rm`.
+- [x] Интеграционные тесты через testcontainers (Postgres, MySQL, SeaweedFS).
 - **Готово, когда:** внешние Postgres и S3 подключаются одной строкой и читаются через `platybus sql`.
 
 ### M4. ETL (2–3 нед)
