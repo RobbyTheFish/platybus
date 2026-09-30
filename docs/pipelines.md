@@ -106,7 +106,8 @@ ignores watermarks and replaces the target.
 `transform.select` / `exclude` use the [selection syntax](models.md#selection); without
 `select` every model is built; without a `transform` section no models are built.
 `platybus run NAME --select ...` overrides `select` (and `exclude`) for one run and then
-only runs checks on the models it built (plus checks on plain tables and custom SQL).
+only runs checks on the models it built (checks on plain tables always run; custom SQL
+checks run when every model they `ref()` was built).
 `full_refresh: true` (or `--full-refresh`) rebuilds incremental models.
 
 ## Checks

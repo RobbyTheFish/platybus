@@ -126,7 +126,7 @@ class _Run:
                 steps.append(_Step(model.id, "model", self._model_action(models, model)))
             built = {m.id for m in selected}
             for check in expand_checks(self.spec.checks):
-                if only_selected_checks and check.model and not _checks_built(models, check, built):
+                if only_selected_checks and not _checks_built(models, check, built):
                     continue
                 steps.append(_Step(check.name, "check", self._check_action(models, check)))
         return steps
@@ -231,11 +231,13 @@ class _Run:
 
 
 def _checks_built(models: ModelSet, check: CheckDef, built: set[str]) -> bool:
-    """Whether ``check`` targets a model built in this run (or a plain table)."""
+    """Whether every model ``check`` reads was built in this run (plain tables always are)."""
     try:
+        if check.sql is not None:
+            return all(m.id in built for m in models.sql_refs(check.sql, where=check.name))
         return models.resolve(check.model or "").id in built
     except PlatybusError:
-        return True  # not a model (e.g. raw.orders): always checked
+        return True  # not a model (e.g. raw.orders) or a broken ref: let the check report it
 
 
 class _StepFailedError(PlatybusError):

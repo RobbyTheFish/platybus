@@ -356,6 +356,16 @@ class ModelSet:
         rendered, _ = render_template(stub, self.variables, _ref, lake=lake)
         return clean_sql(rendered)
 
+    def sql_refs(self, sql: str, *, where: str) -> list[Model]:
+        """Models referenced with ``ref()`` by a free-standing SQL snippet."""
+        stub = Model(
+            name="check", schema=DEFAULT_SCHEMA, path=Path(where), rel_path=where, raw_sql=sql
+        )
+        _, renderer = render_template(
+            stub, self.variables, lambda t: t, lake="lake", strict_vars=False
+        )
+        return [self.resolve(r, stub) for r in renderer.refs]
+
 
 def project_vars(project: Project, overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
     return {**project.config.vars, **(overrides or {})}

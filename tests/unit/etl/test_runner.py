@@ -149,12 +149,27 @@ def test_model_config_error_fails_run(engine: Engine, project: Project, write: W
     assert run.error is not None and "models/marts/bad.sql" in run.error
 
 
-def test_select_override(engine: Engine, project: Project) -> None:
+def test_select_override(engine: Engine, project: Project, write: Writer) -> None:
+    write(
+        "pipelines/demo.yml",
+        """
+        name: demo
+        seeds: [orders]
+        transform: {select: ["staging.*", "marts.*"]}
+        checks:
+          - model: marts.sales_daily
+            unique: [day]
+          - name: needs_mart
+            sql: select * from {{ ref('sales_daily') }} where revenue < 0
+          - name: raw_only
+            sql: select * from {{ source('raw', 'orders') }} where id is null
+        """,
+    )
     run = run_pipeline(engine, project, "demo", select=["stg_orders"])
     assert [s.name for s in run.steps if s.kind == "model"] == ["staging.stg_orders"]
     assert run.select == ["stg_orders"]
     assert run.ok, run.error  # checks on marts.sales_daily (not built) are skipped
-    assert not [s for s in run.steps if s.kind == "check"]
+    assert [s.name for s in run.steps if s.kind == "check"] == ["raw_only"]
 
 
 def test_incremental_model_and_materialization_changes(
