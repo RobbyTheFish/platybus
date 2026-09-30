@@ -8,11 +8,14 @@ opened in-process (lite defaults).
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any, Protocol
 
 from platybus import errors
@@ -22,6 +25,21 @@ from platybus.engine import Engine
 from platybus.engine.serialize import to_json_rows
 
 Params = Sequence[Any] | Mapping[str, Any] | None
+#: Called with each finished step (API ``RunStep`` shape) while a pipeline runs.
+StepHandler = Callable[[dict[str, Any]], None]
+#: Seconds between ``GET /api/runs/{id}`` polls of a remote run.
+POLL_INTERVAL = 0.5
+
+
+def jsonable(value: Any) -> Any:
+    """Datetimes → ISO strings, recursively (the shapes the HTTP API returns)."""
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: jsonable(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [jsonable(v) for v in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -55,6 +73,31 @@ class PlatybusClient(Protocol):
         """Raw API call (remote) — local clients raise ``NotImplementedError``."""
         ...
 
+    def list_pipelines(self) -> list[dict[str, Any]]:
+        """``GET /api/pipelines`` shapes."""
+        ...
+
+    def run_pipeline(
+        self,
+        name: str,
+        *,
+        select: Sequence[str] | None = None,
+        full_refresh: bool = False,
+        on_step: StepHandler | None = None,
+    ) -> dict[str, Any]:
+        """Run a pipeline to completion; returns the ``GET /api/runs/{id}`` shape."""
+        ...
+
+    def list_runs(
+        self, *, pipeline: str | None = None, status: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]: ...
+
+    def get_run(self, run_id: str) -> dict[str, Any]: ...
+
+    def get_model(self, ref: str) -> dict[str, Any]:
+        """Model detail (with compiled SQL) by ``schema.name`` or unique name."""
+        ...
+
 
 class LocalClient:
     target = "local"
@@ -83,6 +126,62 @@ class LocalClient:
 
     def request(self, method: str, path: str, body: Any = None) -> Any:
         raise NotImplementedError("local client has no HTTP API")
+
+    def list_pipelines(self) -> list[dict[str, Any]]:
+        from platybus.etl import service
+
+        rows = service.list_pipeline_summaries(
+            self.engine, self.project, service.cron_next_run(self.project)
+        )
+        return [jsonable(r) for r in rows]
+
+    def run_pipeline(
+        self,
+        name: str,
+        *,
+        select: Sequence[str] | None = None,
+        full_refresh: bool = False,
+        on_step: StepHandler | None = None,
+    ) -> dict[str, Any]:
+        from platybus.etl import service
+        from platybus.etl.history import RunResult, StepResult
+        from platybus.etl.runner import run_pipeline
+
+        def _progress(_: RunResult, step: StepResult) -> None:
+            if on_step is not None:
+                on_step(jsonable(step.to_dict()))
+
+        run = run_pipeline(
+            self.engine,
+            self.project,
+            name,
+            select=select,
+            full_refresh=full_refresh,
+            trigger="cli",
+            on_step=_progress,
+        )
+        detail: dict[str, Any] = jsonable(service.run_detail(run))
+        return detail
+
+    def list_runs(
+        self, *, pipeline: str | None = None, status: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        from platybus.etl import history, service
+
+        runs = history.list_runs(self.engine, pipeline=pipeline, status=status, limit=limit)
+        return [jsonable(service.run_summary(r)) for r in runs]
+
+    def get_run(self, run_id: str) -> dict[str, Any]:
+        from platybus.etl import history, service
+
+        detail: dict[str, Any] = jsonable(service.run_detail(history.get_run(self.engine, run_id)))
+        return detail
+
+    def get_model(self, ref: str) -> dict[str, Any]:
+        from platybus.etl import service
+
+        detail: dict[str, Any] = jsonable(service.model_detail(self.engine, self.project, ref))
+        return detail
 
 
 def _error_class(code: str) -> type[errors.PlatybusError]:
@@ -157,6 +256,71 @@ class RemoteClient:
             truncated=data["truncated"],
             elapsed_ms=data["elapsed_ms"],
         )
+
+    @staticmethod
+    def _quote(part: str) -> str:
+        return urllib.parse.quote(part, safe="")
+
+    def list_pipelines(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self.request("GET", "/api/pipelines")
+        return result
+
+    def run_pipeline(
+        self,
+        name: str,
+        *,
+        select: Sequence[str] | None = None,
+        full_refresh: bool = False,
+        on_step: StepHandler | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"full_refresh": full_refresh, "trigger": "cli"}
+        if select:
+            body["select"] = list(select)
+        queued = self.request("POST", f"/api/pipelines/{self._quote(name)}:run", body)
+        run_id = str(queued["run_id"])
+        reported = 0
+        while True:
+            run = self.get_run(run_id)
+            finished = run["status"] in ("success", "failed")
+            steps: list[dict[str, Any]] = run.get("steps", [])
+            # Steps are pre-listed as "skipped" and filled in order as they finish.
+            while reported < len(steps) and (finished or steps[reported]["status"] != "skipped"):
+                if on_step is not None:
+                    on_step(steps[reported])
+                reported += 1
+            if finished:
+                return run
+            time.sleep(POLL_INTERVAL)
+
+    def list_runs(
+        self, *, pipeline: str | None = None, status: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        query: dict[str, str] = {"limit": str(limit)}
+        if pipeline:
+            query["pipeline"] = pipeline
+        if status:
+            query["status"] = status
+        result: list[dict[str, Any]] = self.request(
+            "GET", f"/api/runs?{urllib.parse.urlencode(query)}"
+        )
+        return result
+
+    def get_run(self, run_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self.request("GET", f"/api/runs/{self._quote(run_id)}")
+        return result
+
+    def get_model(self, ref: str) -> dict[str, Any]:
+        if "." not in ref:
+            matches = [m for m in self.request("GET", "/api/models") if m["name"] == ref]
+            if len(matches) != 1:
+                what = "is ambiguous" if matches else "not found"
+                raise errors.NotFoundError(f"model '{ref}' {what}")
+            ref = f"{matches[0]['schema']}.{ref}"
+        schema, _, name = ref.partition(".")
+        result: dict[str, Any] = self.request(
+            "GET", f"/api/models/{self._quote(schema)}/{self._quote(name)}"
+        )
+        return result
 
 
 @contextmanager

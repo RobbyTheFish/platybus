@@ -16,6 +16,7 @@ from platybus.cli import dev
 from platybus.cli._output import console, report_error, state
 from platybus.cli.init import init
 from platybus.cli.lifecycle import down, open_ui, server, status, up
+from platybus.cli.pipelines import compile_model, pipelines, run, runs_app
 from platybus.cli.sql import sql
 from platybus.errors import PlatybusError
 from platybus.log import configure_logging
@@ -70,6 +71,10 @@ app.command("down")(down)
 app.command("status")(status)
 app.command("open")(open_ui)
 app.command("sql")(sql)
+app.command("run")(run)
+app.add_typer(runs_app, name="runs")
+app.command("pipelines")(pipelines)
+app.command("compile")(compile_model)
 app.command("server", hidden=True)(server)
 app.add_typer(dev.app, name="dev")
 
