@@ -172,6 +172,9 @@ class BaseConnector:
 
     scheme: ClassVar[tuple[str, ...]] = ()
     strategy: ClassVar[Strategy] = "attach"
+    #: True when :meth:`attach` exposes the source as a DuckDB catalog named after the
+    #: connection (``select * from <name>.schema.table``); used for lazy attachment.
+    attaches_catalog: ClassVar[bool] = False
 
     def __init__(self, name: str, url: ParsedUrl) -> None:
         self.name = name
