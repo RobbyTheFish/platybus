@@ -16,6 +16,8 @@ from platybus.errors import ConfigError, NotFoundError, ProjectNotFoundError
 
 PROJECT_FILE = "platybus.yml"
 CONNECTIONS_FILE = "connections.yml"
+#: Plugin selection and settings written by the UI; overrides ``plugins:`` in platybus.yml.
+PLUGINS_FILE = "plugins.yml"
 STATE_DIR = ".platybus"
 
 M = TypeVar("M", bound=BaseModel)
@@ -129,6 +131,15 @@ def load_project(start: Path | None = None) -> Project:
     raw = read_yaml(root / PROJECT_FILE)
     if not isinstance(raw, dict):
         raise ConfigError(f"{PROJECT_FILE}: expected a mapping at the top level")
+    overrides = root / PLUGINS_FILE
+    if overrides.is_file():
+        extra = read_yaml(overrides) or {}
+        if not isinstance(extra, dict):
+            raise ConfigError(f"{PLUGINS_FILE}: expected a mapping at the top level")
+        base = raw.get("plugins") or {}
+        merged = {**base, **extra}
+        merged["settings"] = {**(base.get("settings") or {}), **(extra.get("settings") or {})}
+        raw = {**raw, "plugins": merged}
     config = validate_model(
         PlatybusConfig, interpolate_tree(raw, environ, where=PROJECT_FILE), source=PROJECT_FILE
     )

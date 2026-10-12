@@ -86,3 +86,79 @@ def interpolate_tree(data: Any, environ: Mapping[str, str], *, where: str = "con
     if isinstance(data, dict):
         return {k: interpolate_tree(v, environ, where=where) for k, v in data.items()}
     return data
+
+
+def interpolate_url(url: str, environ: Mapping[str, str], *, where: str = "config") -> str:
+    """Substitute ``${VAR}`` in a connection URL, percent-encoding values where needed.
+
+    Values placed in the userinfo (``user:password@``) or in the query string are
+    percent-encoded, so a password such as ``p@ss/w0rd`` cannot change how the URL
+    parses. Values anywhere else (host, path, or a variable holding the whole URL) are
+    inserted verbatim.
+    """
+    from urllib.parse import quote
+
+    # Locate URL parts on a copy where placeholders cannot contain delimiters.
+    shape = _VAR_RE.sub(lambda m: "x" * len(m.group(0)), url)
+    start = shape.find("://")
+    if start < 0:
+        return interpolate(url, environ, where=where)
+    start += 3
+    tail = re.search(r"[/?#]", shape[start:])
+    authority_end = start + tail.start() if tail else len(shape)
+    at = shape.rfind("@", start, authority_end)
+    query = shape.find("?", authority_end)
+
+    def _sub(match: re.Match[str]) -> str:
+        escaped, name, default = match.group(1), match.group(2), match.group(3)
+        if escaped:
+            return match.group(0)[1:]
+        value = environ.get(name)
+        if not value:
+            if default is None:
+                raise ConfigError(
+                    f"{where}: environment variable ${{{name}}} is not set "
+                    f"(set it in the environment or in .env)"
+                )
+            value = default
+        pos = match.start()
+        in_userinfo = at >= 0 and start <= pos < at
+        in_query = query >= 0 and pos > query
+        return quote(value, safe="") if in_userinfo or in_query else value
+
+    return _VAR_RE.sub(_sub, url)
+
+
+def set_dotenv_value(path: Path, key: str, value: str) -> None:
+    """Insert or replace ``KEY=value`` in a ``.env`` file (created private if missing).
+
+    This is where secrets typed into the UI are kept: the file is gitignored and only
+    referenced from YAML as ``${KEY}``.
+    """
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+        raise ConfigError(f"invalid environment variable name {key!r}")
+    if "\n" in value or "\r" in value:
+        raise ConfigError("secret values cannot contain line breaks")
+    if not re.search(r"[\s#'\"]", value):
+        rendered = value
+    elif '"' not in value:
+        rendered = f'"{value}"'
+    elif "'" not in value:
+        rendered = f"'{value}'"
+    else:
+        raise ConfigError("secret values cannot contain both single and double quotes")
+    line = f"{key}={rendered}"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    pattern = re.compile(rf"^\s*(?:export\s+)?{re.escape(key)}\s*=")
+    for index, existing in enumerate(lines):
+        if pattern.match(existing):
+            lines[index] = line
+            break
+    else:
+        lines.append(line)
+    created = not path.exists()
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if created and os.name != "nt":
+        tmp.chmod(0o600)
+    tmp.replace(path)

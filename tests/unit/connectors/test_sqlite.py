@@ -8,9 +8,9 @@ import pytest
 
 from platybus.config import Project
 from platybus.connectors import CursorFilter, ReadRequest, create_connector
-from platybus.connectors.sqlite import SQLiteConnector, qualify_tables
 from platybus.engine import Engine
 from platybus.errors import ConfigError, ConnectorError, QueryError
+from platybus_sqlite.connector import SQLiteConnector, qualify_tables
 
 
 def _url(path: Path) -> str:

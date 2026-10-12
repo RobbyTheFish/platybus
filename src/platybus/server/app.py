@@ -22,7 +22,7 @@ from platybus.engine import Engine
 from platybus.errors import PlatybusError
 from platybus.log import get_logger
 from platybus.server.context import AppContext
-from platybus.server.routers import ROUTERS
+from platybus.server.routers import all_routers
 
 log = get_logger(__name__)
 
@@ -145,7 +145,7 @@ def create_app(
                     return _error(401, "unauthorized", "missing or invalid bearer token")
             return await call_next(request)
 
-    for router in ROUTERS:
+    for router in all_routers():
         app.include_router(router)
 
     static = _static_dir()

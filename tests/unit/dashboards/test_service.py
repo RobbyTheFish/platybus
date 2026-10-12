@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 
 from platybus.config import Project
-from platybus.config.dashboards import DashboardSpec
-from platybus.dashboards import DashboardService, TTLCache
-from platybus.dashboards.shaping import shape
 from platybus.engine import Column, Engine
 from platybus.errors import ConfigError, InvalidRequestError, NotFoundError, QueryError
+from platybus_dashboards import DashboardService, TTLCache
+from platybus_dashboards.shaping import shape
+from platybus_dashboards.spec import DashboardSpec
 
 
 def write(project: Project, name: str, text: str) -> Path:

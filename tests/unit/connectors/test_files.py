@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from platybus.connectors import CursorFilter, ReadRequest, create_connector
-from platybus.connectors.file import FileConnector
-from platybus.connectors.http import HttpConnector
-from platybus.connectors.s3 import GCSConnector, S3Connector
 from platybus.engine import Engine
 from platybus.errors import ConfigError
+from platybus_files.file import FileConnector
+from platybus_files.http import HttpConnector
+from platybus_files.s3 import GCSConnector, S3Connector
 
 S3 = (
     "s3://partner/exports?endpoint=http://localhost:8333&region=eu-1"

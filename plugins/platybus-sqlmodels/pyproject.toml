@@ -1,0 +1,20 @@
+[project]
+name = "platybus-sqlmodels"
+version = "0.1.0.dev0"
+description = "Platybus plugin: lightweight SQL + Jinja model engine (ref, source, config, incremental)."
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["platybus"]
+
+[project.entry-points."platybus.plugins"]
+sql = "platybus_sqlmodels:plugin"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/platybus_sqlmodels"]
+
+[tool.uv.sources]
+platybus = { workspace = true }

@@ -1,4 +1,4 @@
-"""Pipeline runner: seeds → extracts → models → checks, with run history.
+"""Pipeline runner: seeds → extracts → models (transform plugin) → checks, with run history.
 
 See docs/ARCHITECTURE.md, "Request flow: pipeline run". Watermarks are committed only
 after every step succeeded, so a failed run re-extracts the same window next time.
@@ -23,11 +23,12 @@ from platybus.etl import history
 from platybus.etl.checks import CheckDef, expand_checks, run_check
 from platybus.etl.extract import run_extract
 from platybus.etl.history import RunResult, StepKind, StepResult, utcnow
-from platybus.etl.materialize import build_model, load_seed
-from platybus.etl.models import Model, ModelSet, load_models
+from platybus.etl.seeds import load_seed
 from platybus.etl.specs import load_pipeline
 from platybus.etl.watermarks import Watermark, commit_watermarks
 from platybus.log import get_logger
+from platybus.plugins.registry import load_transform
+from platybus.plugins.transform import ModelInfo, TransformPlan, TransformProject
 
 log = get_logger(__name__)
 
@@ -70,8 +71,8 @@ class _Step:
 
 
 def select_models(
-    spec: PipelineSpec, models: ModelSet, select: Sequence[str] | None = None
-) -> list[Model]:
+    spec: PipelineSpec, models: TransformProject, select: Sequence[str] | None = None
+) -> list[ModelInfo]:
     """Models a run builds: ``select`` overrides the pipeline's ``transform`` section."""
     if select:
         return models.select(list(select))
@@ -101,6 +102,7 @@ class _Run:
         self.connector_factory = connector_factory
         self.secrets = project.secret_values()
         self.watermarks: list[Watermark] = []
+        self.transform_plan: TransformPlan | None = None
 
     def safe(self, text: str) -> str:
         return redact(text, self.secrets)
@@ -110,7 +112,11 @@ class _Run:
 
     # -------------------------------------------------------------- plan
     def plan(
-        self, models: ModelSet | None, selected: list[Model], *, only_selected_checks: bool = False
+        self,
+        models: TransformProject | None,
+        selected: list[ModelInfo],
+        *,
+        only_selected_checks: bool = False,
     ) -> list[_Step]:
         """Steps in execution order; with an explicit ``--select`` checks on models that
         are not built in this run are left out."""
@@ -122,9 +128,16 @@ class _Run:
                 _Step(f"extract {extract.step_name}", "extract", self._extract_action(extract))
             )
         if models is not None:
-            for model in selected:
-                steps.append(_Step(model.id, "model", self._model_action(models, model)))
-            built = {m.id for m in selected}
+            self.transform_plan = models.plan(
+                self.engine,
+                selected,
+                full_refresh=self.full_refresh,
+                secrets=self.secrets,
+                log=self.run.add_log,
+            )
+            for planned in self.transform_plan.steps:
+                steps.append(_Step(planned.name, planned.kind, planned.action))
+            built = self.transform_plan.built
             for check in expand_checks(self.spec.checks):
                 if only_selected_checks and not _checks_built(models, check, built):
                     continue
@@ -160,16 +173,7 @@ class _Run:
 
         return action
 
-    def _model_action(self, models: ModelSet, model: Model) -> _Action:
-        def action() -> tuple[int | None, str | None, str]:
-            out = build_model(
-                self.engine, models, model, full_refresh=self.full_refresh, secrets=self.secrets
-            )
-            return out.rows, out.message, "success"
-
-        return action
-
-    def _check_action(self, models: ModelSet, check: CheckDef) -> _Action:
+    def _check_action(self, models: TransformProject, check: CheckDef) -> _Action:
         def action() -> tuple[int | None, str | None, str]:
             result = run_check(self.engine, models, check, self.secrets)
             return result.failing_rows, result.message, result.status
@@ -230,14 +234,15 @@ class _Run:
             )
 
 
-def _checks_built(models: ModelSet, check: CheckDef, built: set[str]) -> bool:
+def _checks_built(models: TransformProject, check: CheckDef, built: set[str]) -> bool:
     """Whether every model ``check`` reads was built in this run (plain tables always are)."""
     try:
         if check.sql is not None:
-            return all(m.id in built for m in models.sql_refs(check.sql, where=check.name))
-        return models.resolve(check.model or "").id in built
+            return all(i in built for i in models.sql_model_ids(check.sql, where=check.name))
+        model_id = models.model_id(check.model or "")
+        return model_id is None or model_id in built
     except PlatybusError:
-        return True  # not a model (e.g. raw.orders) or a broken ref: let the check report it
+        return True  # a broken ref: let the check report it
 
 
 class _StepFailedError(PlatybusError):
@@ -334,7 +339,7 @@ def _run_reserved(
         log.info("pipeline started", pipeline=spec.name, run_id=run.run_id, trigger=trigger)
         try:
             needs_models = bool(select) or spec.transform is not None or bool(spec.checks)
-            models = load_models(project, spec.vars) if needs_models else None
+            models = load_transform(project, dict(spec.vars)) if needs_models else None
             selected = select_models(spec, models, select) if models is not None else []
             worker.execute(worker.plan(models, selected, only_selected_checks=bool(select)))
             commit_watermarks(engine, worker.watermarks)
@@ -351,6 +356,12 @@ def _run_reserved(
                 run.add_log("error", run.error)
             if worker.watermarks:
                 run.add_log("info", "watermarks not advanced (run failed)")
+        finally:
+            if worker.transform_plan is not None:
+                try:
+                    worker.transform_plan.close()
+                except Exception:  # pragma: no cover - cleanup must not mask the run result
+                    log.exception("transform plan cleanup failed")
         run.finished_at = utcnow()
         run.add_log("info", f"run finished: {run.status} in {(run.duration_ms or 0) / 1000:.2f}s")
         log.info("pipeline finished", pipeline=spec.name, run_id=run.run_id, status=run.status)

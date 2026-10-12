@@ -5,14 +5,14 @@ from typing import Any
 
 import pytest
 
-from platybus.config.dashboards import DashboardSpec, DateRange
-from platybus.dashboards.params import (
+from platybus.errors import InvalidRequestError
+from platybus_dashboards.params import (
     ALL_TIME,
     bind_params,
     resolve_daterange,
     resolve_filters,
 )
-from platybus.errors import InvalidRequestError
+from platybus_dashboards.spec import DashboardSpec, DateRange
 
 KNOWN = {"period_from", "period_to", "status", "n"}
 

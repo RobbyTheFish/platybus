@@ -4,8 +4,8 @@ import pytest
 
 from platybus.config import Project
 from platybus.errors import ConfigError, NotFoundError
-from platybus.etl.dag import find_cycle, select, topological_order
-from platybus.etl.models import load_models
+from platybus_sqlmodels.dag import find_cycle, select, topological_order
+from platybus_sqlmodels.models import load_models
 from tests.unit.etl.conftest import Writer
 
 

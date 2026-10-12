@@ -31,10 +31,10 @@ from platybus.connectors.base import Connector, CursorFilter, ReadRequest
 from platybus.connectors.registry import resolve_connector
 from platybus.engine import Engine
 from platybus.errors import ConfigError, NotFoundError, PipelineError, PlatybusError
-from platybus.etl.materialize import merge_statement
 from platybus.etl.sql import (
     drop_if_kind,
     ensure_schema,
+    merge_statement,
     object_kind,
     qualified,
     scalar,

@@ -104,3 +104,12 @@ def statement_timeout(con: duckdb.DuckDBPyConnection, seconds: float | None) -> 
 def pipeline_error(prefix: str, exc: BaseException, secrets: Iterable[str]) -> PipelineError:
     """Wrap a driver error with secrets redacted."""
     return PipelineError(f"{prefix}: {redact(str(exc), secrets)}")
+
+
+def merge_statement(target: str, source_sql: str, keys: list[str]) -> str:
+    """``MERGE INTO`` upsert of ``source_sql`` into ``target`` on ``keys``."""
+    on = " AND ".join(f"tgt.{quote_ident(k)} = src.{quote_ident(k)}" for k in keys)
+    return (
+        f"MERGE INTO {target} AS tgt USING (\n{source_sql}\n) AS src ON ({on}) "
+        "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+    )

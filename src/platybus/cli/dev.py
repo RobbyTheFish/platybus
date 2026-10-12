@@ -25,7 +25,15 @@ def schema(
 
     Example: platybus dev schema --out schemas
     """
-    schemas = json_schemas()
+    from platybus.plugins.registry import load_plugins
+
+    extra = {
+        name: model
+        for loaded in load_plugins().values()
+        if loaded.plugin is not None
+        for name, model in loaded.plugin.schemas.items()
+    }
+    schemas = json_schemas(extra)
     if out is None:
         print_json(schemas)
         return

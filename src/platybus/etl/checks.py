@@ -16,8 +16,8 @@ from platybus.config.pipelines import CheckSpec, Severity
 from platybus.engine import Engine
 from platybus.engine.serialize import json_value
 from platybus.errors import ConfigError
-from platybus.etl.models import ModelSet
 from platybus.etl.sql import column_list, pipeline_error, qualified, scalar
+from platybus.plugins.transform import TransformProject
 from platybus.sqlutil import quote_ident, quote_literal
 
 SAMPLE_ROWS = 5
@@ -91,14 +91,11 @@ def expand_checks(specs: Iterable[CheckSpec]) -> list[CheckDef]:
     return result
 
 
-def _relation(models: ModelSet, lake: str, ref: str) -> str:
+def _relation(models: TransformProject, lake: str, ref: str) -> str:
     """A check target: a model (``name`` / ``schema.name``) or any ``schema.table``."""
-    try:
-        model = models.resolve(ref)
-        return qualified(lake, model.schema, model.name)
-    except ConfigError as exc:
-        if "ambiguous" in exc.message:
-            raise
+    model_id = models.model_id(ref)
+    if model_id is not None:
+        ref = model_id
     schema, dot, table = ref.rpartition(".")
     if not dot:
         raise ConfigError(f"check target '{ref}' is not a model; use schema.table for tables")
@@ -111,7 +108,7 @@ def _literal(value: Any) -> str:
     return quote_literal(str(value))
 
 
-def failing_rows_sql(check: CheckDef, models: ModelSet, lake: str) -> str:
+def failing_rows_sql(check: CheckDef, models: TransformProject, lake: str) -> str:
     """The query returning the failing rows of ``check``."""
     if check.sql is not None:
         return models.render_sql(check.sql, lake=lake, where=f"check {check.name}")
@@ -135,7 +132,7 @@ def failing_rows_sql(check: CheckDef, models: ModelSet, lake: str) -> str:
 
 
 def run_check(
-    engine: Engine, models: ModelSet, check: CheckDef, secrets: Iterable[str] = ()
+    engine: Engine, models: TransformProject, check: CheckDef, secrets: Iterable[str] = ()
 ) -> CheckResult:
     query = failing_rows_sql(check, models, engine.lake)
     with engine.connection() as con:

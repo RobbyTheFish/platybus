@@ -8,13 +8,13 @@ from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
 from platybus import __version__
-from platybus.server.routers import ROUTERS
+from platybus.server.routers import all_routers
 
 
 def openapi_document() -> dict[str, Any]:
     """OpenAPI schema of all API routers (no project or engine needed)."""
     app = FastAPI(title="Platybus API", version=__version__)
-    for router in ROUTERS:
+    for router in all_routers():
         app.include_router(router)
     doc: dict[str, Any] = get_openapi(
         title="Platybus API",

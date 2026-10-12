@@ -19,7 +19,7 @@ from typing import Annotated, Any
 from pydantic import Field, RootModel, field_validator, model_validator
 
 from platybus.config.base import StrictModel
-from platybus.config.env import interpolate
+from platybus.config.env import interpolate_url
 from platybus.config.project import IDENT_PATTERN
 from platybus.config.secrets import mask
 
@@ -46,8 +46,8 @@ class ConnectionConfig(StrictModel):
         return mask(self.url)
 
     def resolve_url(self, environ: Mapping[str, str], *, name: str = "connection") -> str:
-        """URL with ``${ENV}`` references substituted."""
-        return interpolate(self.url, environ, where=f"connections.yml: {name}")
+        """URL with ``${ENV}`` references substituted (credentials percent-encoded)."""
+        return interpolate_url(self.url, environ, where=f"connections.yml: {name}")
 
 
 ConnectionName = Annotated[str, Field(pattern=IDENT_PATTERN, max_length=63)]

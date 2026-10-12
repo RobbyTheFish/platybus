@@ -5,7 +5,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from platybus.config.dashboards import (
+from platybus.config.schema import json_schemas
+from platybus_dashboards import plugin
+from platybus_dashboards.spec import (
     AreaWidget,
     BarWidget,
     DashboardSpec,
@@ -18,7 +20,6 @@ from platybus.config.dashboards import (
     parse_duration,
     slugify,
 )
-from platybus.config.schema import json_schemas
 
 
 def spec(**data: Any) -> DashboardSpec:
@@ -180,6 +181,6 @@ def test_slugify() -> None:
 
 
 def test_json_schema_includes_dashboard() -> None:
-    schema = json_schemas()["dashboard"]
+    schema = json_schemas(plugin.schemas)["dashboard"]
     assert schema["title"] == "DashboardSpec"
     assert "widgets" in schema["properties"]

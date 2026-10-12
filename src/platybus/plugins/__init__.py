@@ -1,0 +1,65 @@
+"""Plugin system: contracts and discovery (connectors, transform engines, dashboards)."""
+
+from platybus.plugins.base import (
+    ConnectorSpec,
+    FormField,
+    LoadedPlugin,
+    Plugin,
+    PluginKind,
+    validate_settings,
+)
+from platybus.plugins.dashboards import DashboardEntry, DashboardProvider, ProviderContext
+from platybus.plugins.registry import (
+    active_transform_name,
+    connector_spec,
+    connector_specs,
+    dashboard_plugins,
+    get_plugin,
+    load_plugins,
+    load_transform,
+    plugins_of,
+    register_plugin,
+    transform_engine,
+    unregister_plugin,
+)
+from platybus.plugins.transform import (
+    ModelDetail,
+    ModelInfo,
+    NoTransform,
+    PlannedStep,
+    StepOutcome,
+    TransformEngine,
+    TransformPlan,
+    TransformProject,
+)
+
+__all__ = [
+    "ConnectorSpec",
+    "DashboardEntry",
+    "DashboardProvider",
+    "FormField",
+    "LoadedPlugin",
+    "ModelDetail",
+    "ModelInfo",
+    "NoTransform",
+    "PlannedStep",
+    "Plugin",
+    "PluginKind",
+    "ProviderContext",
+    "StepOutcome",
+    "TransformEngine",
+    "TransformPlan",
+    "TransformProject",
+    "active_transform_name",
+    "connector_spec",
+    "connector_specs",
+    "dashboard_plugins",
+    "get_plugin",
+    "load_plugins",
+    "load_transform",
+    "plugins_of",
+    "register_plugin",
+    "transform_engine",
+    "unregister_plugin",
+    "validate_settings",
+]

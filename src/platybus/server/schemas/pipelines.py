@@ -54,6 +54,7 @@ class PipelineSummary(BaseModel):
     steps: StepCounts
     path: str = Field(..., description="Pipeline file relative to the project root.")
     error: str | None = Field(None, description="Why the spec is invalid (if it is).")
+    transform: str | None = Field(None, description="Transform plugin that builds the models.")
 
 
 class ModelSummary(BaseModel):

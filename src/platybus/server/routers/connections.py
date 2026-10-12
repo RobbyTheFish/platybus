@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from platybus.config.secrets import mask
 from platybus.connectors import manage
+from platybus.plugins import manage as plugin_manage
 from platybus.server.context import AppContext, get_context
 from platybus.server.schemas.common import ErrorResponse
 from platybus.server.schemas.connections import (
     ConnectionCheckModel,
+    ConnectionCreate,
+    ConnectionCreated,
     ConnectionModel,
     ConnectionObjectsModel,
 )
@@ -31,6 +34,58 @@ def _model(info: manage.ConnectionInfo) -> ConnectionModel:
     )
 
 
+def _check(ctx: AppContext, name: str) -> ConnectionCheckModel:
+    check = manage.test_connection(ctx.project, ctx.engine, name)
+    return ConnectionCheckModel(
+        name=name,
+        ok=check.ok,
+        message=mask(check.message),
+        latency_ms=check.latency_ms,
+        details={k: mask(v) for k, v in check.details.items()},
+    )
+
+
+@router.post(
+    "",
+    response_model=ConnectionCreated,
+    status_code=201,
+    responses={400: {"model": ErrorResponse}, 409: {"model": ErrorResponse}},
+)
+def create_connection(body: ConnectionCreate, ctx: Ctx) -> ConnectionCreated:
+    """Add a connection to connections.yml (from a connector form or a raw URL).
+
+    Secrets typed into a form are written to the project's ``.env`` and only referenced
+    from the URL. An unreachable source is still saved: see ``check``.
+    """
+    if body.url is not None:
+        result = manage.add_connection(
+            ctx.project, body.name, body.url, description=body.description, force=body.replace
+        )
+    else:
+        result = plugin_manage.add_connection_from_form(
+            ctx.project,
+            body.connector or "",
+            body.name,
+            body.values or {},
+            description=body.description,
+            force=body.replace,
+        )
+    return ConnectionCreated(
+        connection=_model(result.info),
+        replaced=result.replaced,
+        warnings=result.warnings,
+        check=_check(ctx, body.name) if body.test else None,
+    )
+
+
+@router.delete("/{name}", status_code=204, responses=_404)
+def delete_connection(name: str, ctx: Ctx) -> Response:
+    """Remove a connection from connections.yml (its secrets stay in .env)."""
+    manage.get_connection(ctx.project, name)
+    manage.remove_connection(ctx.project, name)
+    return Response(status_code=204)
+
+
 @router.get("", response_model=list[ConnectionModel])
 def list_connections(ctx: Ctx) -> list[ConnectionModel]:
     """Connections defined in ``connections.yml``."""
@@ -40,14 +95,7 @@ def list_connections(ctx: Ctx) -> list[ConnectionModel]:
 @router.post("/{name}:test", response_model=ConnectionCheckModel, responses=_404)
 def test_connection(name: str, ctx: Ctx) -> ConnectionCheckModel:
     """Cheap reachability check; failures are reported with ``ok: false`` (not an error)."""
-    check = manage.test_connection(ctx.project, ctx.engine, name)
-    return ConnectionCheckModel(
-        name=name,
-        ok=check.ok,
-        message=mask(check.message),
-        latency_ms=check.latency_ms,
-        details={k: mask(v) for k, v in check.details.items()},
-    )
+    return _check(ctx, name)
 
 
 @router.get(

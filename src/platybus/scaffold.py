@@ -76,6 +76,23 @@ def _source_root(example: str | None) -> Traversable:
     return candidate
 
 
+def _transform_template() -> Traversable | None:
+    """Extra project files of the default transform plugin (e.g. dbt_project.yml)."""
+    from platybus.plugins.registry import DEFAULT_TRANSFORM_ORDER, plugins_of
+
+    installed = {p.name: p for p in plugins_of("transform")}
+    for name in DEFAULT_TRANSFORM_ORDER:
+        plugin = installed.get(name)
+        if plugin is None:
+            continue
+        if plugin.template is None:
+            return None
+        package, folder = plugin.template
+        candidate = resources.files(package) / folder
+        return candidate if candidate.is_dir() else None
+    return None
+
+
 def _copy_tree(src: Traversable, dst: Path, name: str, written: list[Path]) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for item in src.iterdir():
@@ -118,6 +135,10 @@ def create_project(
 
     written: list[Path] = []
     _copy_tree(source, target, project_name, written)
+    if example is None:
+        overlay = _transform_template()
+        if overlay is not None:
+            _copy_tree(overlay, target, project_name, written)
     return ScaffoldResult(
         root=target,
         name=project_name,

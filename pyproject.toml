@@ -37,6 +37,33 @@ dependencies = [
     "apscheduler>=3.10,<4",
 ]
 
+[project.optional-dependencies]
+# The core ships no connectors, transform engines or dashboard providers (ADR 0004).
+dbt = ["platybus-dbt"]
+sql = ["platybus-sqlmodels"]
+dashboards = ["platybus-dashboards"]
+superset = ["platybus-superset"]
+redash = ["platybus-redash"]
+postgres = ["platybus-postgres"]
+clickhouse = ["platybus-clickhouse"]
+mysql = ["platybus-mysql"]
+sqlite = ["platybus-sqlite"]
+files = ["platybus-files"]
+# What `platybus init` projects expect out of the box.
+standard = ["platybus-dbt", "platybus-dashboards", "platybus-postgres", "platybus-files"]
+all = [
+    "platybus-dbt",
+    "platybus-sqlmodels",
+    "platybus-dashboards",
+    "platybus-superset",
+    "platybus-redash",
+    "platybus-postgres",
+    "platybus-clickhouse",
+    "platybus-mysql",
+    "platybus-sqlite",
+    "platybus-files",
+]
+
 [project.urls]
 Homepage = "https://github.com/yaroslav-ozerov/platybus"
 Documentation = "https://github.com/yaroslav-ozerov/platybus/tree/main/docs"
@@ -55,6 +82,21 @@ dev = [
     "httpx>=0.28",
     "testcontainers>=4.8",
 ]
+
+[tool.uv.workspace]
+members = ["plugins/*"]
+
+[tool.uv.sources]
+platybus-dbt = { workspace = true }
+platybus-sqlmodels = { workspace = true }
+platybus-dashboards = { workspace = true }
+platybus-superset = { workspace = true }
+platybus-redash = { workspace = true }
+platybus-postgres = { workspace = true }
+platybus-clickhouse = { workspace = true }
+platybus-mysql = { workspace = true }
+platybus-sqlite = { workspace = true }
+platybus-files = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -80,7 +122,7 @@ artifacts = ["src/platybus/server/static/**"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "plugins/*/src"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH", "T20", "N", "C4"]
@@ -96,13 +138,14 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 packages = ["platybus"]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = ["pyarrow.*", "duckdb.*", "apscheduler.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "plugins"]
 addopts = "-ra --strict-markers"
 markers = [
     "integration: needs Docker (testcontainers)",
@@ -113,5 +156,5 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["platybus"]
+source = ["platybus", "platybus_dashboards", "platybus_sqlmodels", "platybus_postgres", "platybus_mysql", "platybus_sqlite", "platybus_files", "platybus_superset", "platybus_redash", "platybus_dbt", "platybus_clickhouse"]
 branch = true

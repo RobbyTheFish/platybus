@@ -16,10 +16,10 @@ from platybus.errors import ConfigError, NotFoundError, PlatybusError
 from platybus.etl import history
 from platybus.etl.checks import expand_checks
 from platybus.etl.history import RunResult
-from platybus.etl.models import Model, load_models
 from platybus.etl.runner import select_models
 from platybus.etl.specs import PipelineFile, scan_pipelines
-from platybus.etl.sql import object_kind
+from platybus.plugins.registry import active_transform_name, load_transform
+from platybus.plugins.transform import ModelInfo
 
 NextRun = Callable[[str], datetime | None]
 
@@ -71,16 +71,16 @@ def run_detail(run: RunResult) -> dict[str, Any]:
     }
 
 
-def model_summary(model: Model) -> dict[str, Any]:
+def model_summary(model: ModelInfo) -> dict[str, Any]:
     return {
         "name": model.name,
         "schema": model.schema,
         "materialized": model.materialized,
         "depends_on": list(model.depends_on),
-        "path": model.rel_path,
+        "path": model.path,
         "tags": list(model.tags),
         "unique_key": list(model.unique_key),
-        "sources": [f"{s}.{t}" for s, t in model.sources],
+        "sources": list(model.sources),
     }
 
 
@@ -89,13 +89,13 @@ def _pipeline_summary(
     project: Project,
     last: dict[str, RunResult],
     next_run: NextRun | None,
-) -> tuple[dict[str, Any], list[Model]]:
+) -> tuple[dict[str, Any], list[ModelInfo]]:
     spec = item.spec
-    selected: list[Model] = []
+    selected: list[ModelInfo] = []
     error = item.error
     if spec is not None and spec.transform is not None:
         try:
-            selected = select_models(spec, load_models(project, spec.vars))
+            selected = select_models(spec, load_transform(project, dict(spec.vars)))
         except ConfigError as exc:
             error = exc.message
     last_run = last.get(item.name)
@@ -113,6 +113,7 @@ def _pipeline_summary(
         },
         "path": item.path.relative_to(project.root).as_posix(),
         "error": error,
+        "transform": active_transform_name(project),
     }
     return summary, selected
 
@@ -145,25 +146,15 @@ def pipeline_detail(
 
 
 def list_model_summaries(project: Project) -> list[dict[str, Any]]:
-    return [model_summary(m) for m in load_models(project)]
+    return [model_summary(m) for m in load_transform(project).models()]
 
 
 def model_detail(engine: Engine, project: Project, ref: str) -> dict[str, Any]:
     """Model by ``schema.name`` (or unique name) with raw and compiled SQL."""
-    models = load_models(project)
-    model = models.get(ref)
-    incremental = False
-    if model.materialized == "incremental":
-        with engine.connection() as con:
-            incremental = object_kind(con, engine.lake, model.schema, model.name) == "table"
-    try:
-        compiled: str | None = models.compile(model, lake=engine.lake, incremental=incremental)
-        compile_error: str | None = None
-    except PlatybusError as exc:
-        compiled, compile_error = None, exc.message
+    detail = load_transform(project).detail(engine, ref)
     return {
-        **model_summary(model),
-        "sql": model.raw_sql,
-        "compiled_sql": compiled,
-        "compile_error": compile_error,
+        **model_summary(detail.info),
+        "sql": detail.sql,
+        "compiled_sql": detail.compiled_sql,
+        "compile_error": detail.compile_error,
     }

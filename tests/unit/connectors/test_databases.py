@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 
 from platybus.connectors import CursorFilter, ReadRequest, create_connector
-from platybus.connectors.mysql import MySQLConnector
-from platybus.connectors.postgres import PostgresConnector
 from platybus.engine import Engine
 from platybus.errors import ConfigError
+from platybus_mysql.connector import MySQLConnector
+from platybus_postgres.connector import PostgresConnector
 
 PG = "postgres://bob:s3cr%40t@db.example:5433/shop?sslmode=require"
 

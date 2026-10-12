@@ -72,6 +72,25 @@ class SchedulerConfig(StrictModel):
     timezone: str = Field("UTC", description="Time zone for cron expressions.")
 
 
+class PluginsConfig(StrictModel):
+    """Which installed plugins a project uses (see ``platybus plugins``)."""
+
+    transform: str | None = Field(
+        None,
+        description="Transform (ELT) plugin that builds models, e.g. dbt or sql. "
+        "Empty = dbt when installed, otherwise the installed one.",
+    )
+    dashboards: list[str] | None = Field(
+        None,
+        description="Dashboard providers shown in the UI, in order (e.g. [native, superset]). "
+        "Empty = every installed provider.",
+    )
+    settings: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Per-plugin settings keyed by plugin name, e.g. superset: {url: ...}.",
+    )
+
+
 class PlatybusConfig(StrictModel):
     """Root model of ``platybus.yml``."""
 
@@ -84,6 +103,7 @@ class PlatybusConfig(StrictModel):
     catalog: CatalogConfig = Field(default_factory=CatalogConfig)  # type: ignore[arg-type]
     engine: EngineConfig = Field(default_factory=EngineConfig)  # type: ignore[arg-type]
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)  # type: ignore[arg-type]
+    plugins: PluginsConfig = Field(default_factory=PluginsConfig)  # type: ignore[arg-type]
     vars: dict[str, Any] = Field(
         default_factory=dict, description="Project variables available in models as var('x')."
     )

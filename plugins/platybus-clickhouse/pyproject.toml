@@ -1,0 +1,17 @@
+[project]
+name = "platybus-clickhouse"
+version = "0.1.0.dev0"
+description = "Platybus plugin: ClickHouse connector."
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["platybus", "clickhouse-connect>=0.8"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/platybus_clickhouse"]
+
+[tool.uv.sources]
+platybus = { workspace = true }

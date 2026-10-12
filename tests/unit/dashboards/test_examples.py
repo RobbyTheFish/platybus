@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from platybus.config import Project
-from platybus.dashboards import DashboardService
 from platybus.engine import Engine
+from platybus_dashboards import DashboardService
 
 EXAMPLE_DASHBOARDS = Path(__file__).parents[3] / "examples" / "jaffle-shop" / "dashboards"
 

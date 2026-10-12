@@ -31,7 +31,7 @@ def connector_class(scheme: str) -> type[Connector]:
     try:
         return _REGISTRY[scheme.lower()]
     except KeyError:
-        known = ", ".join(sorted(_REGISTRY)) or "none"
+        known = ", ".join(sorted(_REGISTRY)) or "none — install a connector plugin"
         raise ConfigError(f"no connector for scheme '{scheme}://' (supported: {known})") from None
 
 
@@ -72,10 +72,10 @@ def resolve_connector(project: Project, ref: str) -> Connector:
     file changes), falling back to the connections loaded with the project.
     """
     if "://" in ref or ref.startswith("sqlite:"):
-        from platybus.config.env import interpolate
+        from platybus.config.env import interpolate_url
         from platybus.connectors.common import absolutize_local_url
 
-        url = interpolate(ref, project.environ, where="inline connection URL")
+        url = interpolate_url(ref, project.environ, where="inline connection URL")
         url = absolutize_local_url(url, project.root)
         scheme = url.split(":", 1)[0].lower()
         return create_connector(f"inline_{scheme}", url)
@@ -88,13 +88,8 @@ def resolve_connector(project: Project, ref: str) -> Connector:
     return connector_for(ref, conn, project.environ, project.root)
 
 
-_loaded = False
-
-
 def _load_builtin() -> None:
-    """Import built-in connector modules so their ``@register`` decorators run."""
-    global _loaded
-    if _loaded:
-        return
-    _loaded = True
-    from platybus.connectors import builtin  # noqa: F401
+    """Make sure connector plugins are discovered (they register their classes here)."""
+    from platybus.plugins.registry import load_plugins
+
+    load_plugins()
