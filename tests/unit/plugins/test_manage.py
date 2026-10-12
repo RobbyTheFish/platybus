@@ -37,6 +37,8 @@ def test_set_selection_writes_plugins_yml(project_dir: Path, project: Project) -
         manage.set_selection(project, transform="spark")
     with pytest.raises(ConfigError, match="connector plugin"):
         manage.set_selection(project, dashboards=["postgres"])
+    with pytest.raises(InvalidRequestError, match="at least one"):
+        manage.set_selection(project, dashboards=[])
     with pytest.raises(InvalidRequestError, match="duplicate"):
         manage.set_selection(project, dashboards=["native", "native"])
 

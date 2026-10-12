@@ -161,6 +161,8 @@ def set_selection(
         get_plugin(transform, "transform")
         data["transform"] = transform
     if dashboards is not None:
+        if not dashboards:
+            raise InvalidRequestError("dashboards: at least one provider must stay enabled")
         for name in dashboards:
             get_plugin(name, "dashboards")
         if len(set(dashboards)) != len(dashboards):
