@@ -87,6 +87,26 @@ def test_transform_selection(project_dir: Path, project: Project) -> None:
     ]
 
 
+def test_transform_from_environment(project_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PLATYBUS_TRANSFORM applies only when the YAML files do not choose an engine."""
+    monkeypatch.setenv("PLATYBUS_TRANSFORM", "sql")
+    assert active_transform_name(load_project(project_dir)) == "sql"
+    monkeypatch.setenv("PLATYBUS_TRANSFORM", "spark")
+    assert active_transform_name(load_project(project_dir)) == "spark"
+    with pytest.raises(NotFoundError, match="plugin 'spark' is not installed"):
+        load_transform(load_project(project_dir))
+    # plugins.transform (platybus.yml or plugins.yml) wins over the environment
+    (project_dir / "plugins.yml").write_text("transform: sql\n", encoding="utf-8")
+    assert active_transform_name(load_project(project_dir)) == "sql"
+    (project_dir / "plugins.yml").unlink()
+    # the project's .env is part of its environment; the real environment overrides it
+    monkeypatch.delenv("PLATYBUS_TRANSFORM")
+    (project_dir / ".env").write_text("PLATYBUS_TRANSFORM=sql\n", encoding="utf-8")
+    assert active_transform_name(load_project(project_dir)) == "sql"
+    (project_dir / ".env").write_text("PLATYBUS_TRANSFORM=\n", encoding="utf-8")
+    assert active_transform_name(load_project(project_dir)) in {"dbt", "sql"}
+
+
 def test_unknown_transform_plugin(project_dir: Path) -> None:
     (project_dir / "platybus.yml").write_text(
         "name: demo\nplugins: {transform: spark}\n", encoding="utf-8"

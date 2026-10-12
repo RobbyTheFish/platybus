@@ -17,6 +17,8 @@ log = get_logger(__name__)
 ENTRY_POINT_GROUP = "platybus.plugins"
 #: Preference order when ``plugins.transform`` is not set in ``platybus.yml``.
 DEFAULT_TRANSFORM_ORDER = ("dbt", "sql")
+#: Environment variable naming the transform plugin when the YAML files do not.
+TRANSFORM_ENV = "PLATYBUS_TRANSFORM"
 
 _lock = threading.Lock()
 _plugins: dict[str, LoadedPlugin] | None = None
@@ -109,10 +111,18 @@ def connector_spec(key: str) -> ConnectorSpec:
 
 # ---------------------------------------------------------------------- transform
 def active_transform_name(project: Project) -> str | None:
-    """Configured transform plugin, else the first installed one in the default order."""
+    """The transform plugin of ``project``.
+
+    Precedence: ``plugins.transform`` in ``plugins.yml`` / ``platybus.yml``, then the
+    ``PLATYBUS_TRANSFORM`` environment variable (process environment or the project's
+    ``.env``), then the first installed plugin in :data:`DEFAULT_TRANSFORM_ORDER`.
+    """
     configured = project.config.plugins.transform
     if configured:
         return configured
+    from_env = (project.environ.get(TRANSFORM_ENV) or "").strip()
+    if from_env:
+        return from_env
     installed = {p.name for p in plugins_of("transform")}
     for name in DEFAULT_TRANSFORM_ORDER:
         if name in installed:

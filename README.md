@@ -39,12 +39,18 @@ platybus runs                                         # run history
 Pipelines and models: [docs/pipelines.md](docs/pipelines.md), [docs/models.md](docs/models.md),
 CLI: [docs/cli.md](docs/cli.md).
 
+Models are built by **dbt** (`platybus-dbt`, in `platybus[standard]`): the project root is
+a dbt project and `platybus run` drives `dbt build` on the lake — see
+[docs/plugins/dbt.md](docs/plugins/dbt.md). Prefer zero start-up cost and no dbt?
+`platybus plugins use --transform sql` switches the same models to the built-in style
+SQL engine.
+
 ## Features
 
 - **Built-in S3** — SeaweedFS in full mode, local FS in lite mode, or any external S3 by URL.
 - **Relational analytical tables** — DuckDB + [DuckLake](https://ducklake.select): Parquet on S3, ACID, snapshots, time travel.
 - **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `s3://`, `gs://`, `https://…csv|parquet`.
-- **ETL as code** — YAML pipelines (full / append / incremental / merge), dbt-style SQL models with `ref()`, checks, cron schedules.
+- **ETL as code** — YAML pipelines (full / append / incremental / merge), models built by [dbt](docs/plugins/dbt.md) (default) or a lightweight dbt-style SQL engine, checks, cron schedules.
 - **Dashboards as code** — YAML + SQL, rendered with ECharts; SQL editor and catalog browser in the web UI.
 
 ```yaml

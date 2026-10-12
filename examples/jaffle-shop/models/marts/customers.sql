@@ -6,7 +6,7 @@ with customer_orders as (
         max(order_date)          as most_recent_order,
         count(*)                 as number_of_orders,
         sum(amount)              as lifetime_value
-    from {{ ref('marts.orders') }}
+    from {{ ref('orders') }}
     group by customer_id
 )
 select

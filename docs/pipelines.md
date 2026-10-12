@@ -4,7 +4,9 @@ A pipeline is a YAML file in `pipelines/`. One run executes, in order:
 
 1. **seeds** — CSV files from `seeds/` loaded into lake tables;
 2. **extract** — copies from connections (`connections.yml` or inline URLs) into lake tables;
-3. **transform** — SQL models from `models/` in dependency order (see [models.md](models.md));
+3. **transform** — models from `models/` in dependency order, built by the project's
+   transform engine: [dbt](plugins/dbt.md) by default (its tests become check steps),
+   or the `sql` engine (see [models.md](models.md));
 4. **checks** — data quality tests.
 
 Run it with `platybus run NAME` (or the UI / `POST /api/pipelines/NAME:run`); schedule it

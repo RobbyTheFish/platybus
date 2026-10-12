@@ -8,6 +8,6 @@ select
     cast(round(coalesce(sum(amount) filter (
         where status not in ({% for s in excluded %}'{{ s }}'{{ ", " if not loop.last }}{% endfor %})
     ), 0), 2) as double)                         as revenue
-from {{ ref('marts.orders') }}
+from {{ ref('orders') }}
 group by order_date
 order by day

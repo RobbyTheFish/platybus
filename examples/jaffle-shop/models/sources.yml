@@ -1,0 +1,10 @@
+# Tables that models read with {{ source('raw', '<table>') }}: loaded into the lake by
+# the pipeline seeds (pipelines/jaffle.yml) or extracts (pipelines/jaffle_pg.yml).
+version: 2
+
+sources:
+  - name: raw
+    tables:
+      - name: customers       # seeds/raw_customers.csv
+      - name: orders          # seeds/raw_orders.csv
+      - name: payments        # seeds/raw_payments.csv

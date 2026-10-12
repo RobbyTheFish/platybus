@@ -12,6 +12,17 @@ from platybus.engine import Engine
 from platybus.scaffold import create_project
 
 
+@pytest.fixture(autouse=True)
+def _sql_transform_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the lightweight ``sql`` transform engine for the core test suite.
+
+    These tests assert the ``sql`` engine's semantics (incremental models, exact step
+    messages) and must not pay dbt's start-up time; the dbt engine has its own tests in
+    ``plugins/platybus-dbt/tests``. ``plugins.transform`` in a project's YAML still wins.
+    """
+    monkeypatch.setenv("PLATYBUS_TRANSFORM", "sql")
+
+
 @pytest.fixture
 def project_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A freshly scaffolded default project; cwd is set to it."""
