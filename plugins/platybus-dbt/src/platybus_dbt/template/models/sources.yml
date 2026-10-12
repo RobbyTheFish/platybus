@@ -1,0 +1,8 @@
+# Tables that models read with {{ source('raw', '<table>') }}: loaded into the lake by
+# pipeline seeds and extracts (see pipelines/demo.yml), not built by dbt.
+version: 2
+
+sources:
+  - name: raw
+    tables:
+      - name: orders          # seeds/orders.csv
