@@ -58,7 +58,7 @@ partner: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
 `platybus up --lite` serves the UI at <http://localhost:8765>: **Dashboards** (YAML + SQL,
 filters, auto-refresh), **Catalog** (schemas, tables, columns, snapshots, data preview),
 **SQL editor** (Monaco with catalog autocompletion, cancel, CSV/Parquet export, history),
-**Pipelines & runs** and **Connections** — in light and dark themes.
+**Pipelines & runs**, **Connections** and **Plugins** — compact, in light and dark themes.
 
 ```yaml
 # dashboards/sales.yml
@@ -91,6 +91,31 @@ platybus sql "select count(*) from shop.public.orders"
 | Google Cloud Storage | `gs://bucket/prefix?key_id=${…}&secret=${…}` | [gs](docs/connectors/gs.md) |
 | HTTP(S) files | `https://example.com/data.csv` | [https](docs/connectors/https.md) |
 | Local files | `file:///abs/dir`, `file://./relative` | [file](docs/connectors/file.md) |
+
+
+## Configuring from the UI
+
+Everything below is also plain YAML in the project, so the UI and the files stay interchangeable.
+
+- **Connections → Add connection.** Pick a connector (each one comes from an installed
+  plugin), fill in the generated form and save; the connection is tested right away and can
+  be browsed or queried from the SQL editor. Passwords and keys typed into the form go to the
+  project's `.env` — `connections.yml` only gets a `${ENV}` reference and the UI never shows
+  them again. A raw URL can be entered instead ("Advanced"). Test, Browse and Delete are on
+  every row; deleting leaves the secrets in `.env`.
+- **Plugins.** Connectors, transform engines and dashboard providers are plugins. The page
+  lists what is installed (package, version, state), lets you choose the **transform engine**
+  for the next pipeline runs, enable and order the **dashboard providers**, and edit each
+  plugin's settings in a form generated from its schema. Changes are saved to `plugins.yml`.
+- **Web-view dashboards.** Install `platybus[superset]` or `platybus[redash]`, enable the
+  provider, set its URL, and its
+  dashboards appear as a tab next to the native ones, embedded in a frame with an "open in
+  new tab" fallback. The external tool has to allow framing — see
+  [docs/plugins/webview-dashboards.md](docs/plugins/webview-dashboards.md).
+
+No plugins installed? `pip install 'platybus[standard]'` adds the standard set (file and
+Postgres connectors, a transform engine, native dashboards); `'platybus[all]'` adds every
+plugin.
 
 ## Architecture
 
