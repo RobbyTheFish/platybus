@@ -1,0 +1,25 @@
+# dbt tests. With the dbt engine they run right after their model as check steps of a
+# pipeline run; the sql engine ignores this file (pipeline `checks:` work with both).
+version: 2
+
+models:
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
+  - name: stg_orders
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+  - name: orders
+    description: One row per order with the amount paid by each payment method.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests: [not_null]
+  - name: customers
+    description: One row per customer with order counts and lifetime value.
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
