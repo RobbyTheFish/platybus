@@ -267,6 +267,16 @@ platybus/
 - [x] `platybus status | logs | down [--volumes]`.
 - **Готово, когда:** на чистой машине с Docker `uv tool install platybus && platybus init x && cd x && platybus up` → рабочий UI < 2 мин.
 
+### M6.5. Плагинная архитектура и настройка из UI
+> Добавлено после MVP: ядро должно оставаться лёгким, гибким и модульным ([ADR 0004](adr/0004-plugin-architecture.md)).
+- [x] Контракты плагинов и обнаружение через entry points `platybus.plugins`; секция `plugins:` в `platybus.yml`, `plugins.yml` для выбора из UI; `platybus plugins`.
+- [x] Коннекторы вынесены в плагины: `postgres`, `mysql`, `sqlite`, `files` (S3, GCS, HTTP, локальные); новый плагин `clickhouse`.
+- [x] Движки трансформаций — плагины: `dbt` (по умолчанию) и `sql` (прежний встроенный движок моделей).
+- [x] Дашборды — плагины: `native` (YAML + ECharts), webview `superset` и `redash`.
+- [x] UI: добавление и удаление источников через формы от плагинов, страница Plugins (выбор движка, провайдеров, настройки), вкладки провайдеров дашбордов, уменьшенный масштаб интерфейса.
+- [x] Секреты из UI сохраняются в `.env`; API без токена отвечает только на localhost и `server.allowed_hosts`.
+- **Готово, когда:** источник подключается из интерфейса, движок моделей и провайдер дашбордов выбираются без правки кода ядра.
+
 ### M7. Полировка для портфолио (1–2 нед)
 - [ ] Документация mkdocs-material + GitHub Pages, quickstart, гайды по коннекторам.
 - [ ] Демо-GIF/видео в README, бейджи (CI, coverage, PyPI, license).

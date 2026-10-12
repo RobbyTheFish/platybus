@@ -80,7 +80,7 @@ plugin = Plugin(
     connectors=(
         ConnectorSpec(
             cls=KafkaConnector,
-            key="kafka",                 # id used by the UI and POST /api/connections
+            key="kafka",  # id used by the UI and POST /api/connections
             title="Apache Kafka",
             fields=(
                 FormField("host", "Broker", "host", required=True),

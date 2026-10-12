@@ -63,12 +63,12 @@ TALISMAN_CONFIG = {
         # ... your existing directives ...
         "frame-ancestors": ["'self'", "http://localhost:8765", "https://platybus.example.com"],
     },
-    "frame_options": None,          # do not send X-Frame-Options: SAMEORIGIN
-    "force_https": False,           # only when Superset itself is served over http
+    "frame_options": None,  # do not send X-Frame-Options: SAMEORIGIN
+    "force_https": False,  # only when Superset itself is served over http
 }
 
 # The login session must survive inside a third-party frame.
-SESSION_COOKIE_SAMESITE = "None"   # requires https: SameSite=None cookies must be Secure
+SESSION_COOKIE_SAMESITE = "None"  # requires https: SameSite=None cookies must be Secure
 SESSION_COOKIE_SECURE = True
 ```
 

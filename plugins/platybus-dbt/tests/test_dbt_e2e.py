@@ -342,7 +342,8 @@ def test_detail_has_raw_and_compiled_sql(
 
 
 def test_api_reports_dbt_models(project: Project, engine: Engine) -> None:
-    with TestClient(create_app(project, engine=engine, services=[])) as client:
+    app = create_app(project, engine=engine, services=[])
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         models = client.get("/api/models").json()
         assert [f"{m['schema']}.{m['name']}" for m in models][:3] == [
             "scratch.slow",

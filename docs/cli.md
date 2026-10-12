@@ -182,6 +182,26 @@ Exit code `2` if any check fails; secrets are redacted from error messages.
 
 Remove a connection from `connections.yml` (comments elsewhere in the file are kept).
 
+## `platybus plugins [--json]`
+
+List installed plugins (connectors, transform engines, dashboard providers) with their
+package and version; inside a project also whether each one is active. See
+[plugins/README.md](plugins/README.md).
+
+### `platybus plugins use`
+
+Choose the project's transform engine and dashboard providers; writes `plugins.yml`
+(restart `platybus up` to apply; the web UI applies the same change live).
+
+| Option | Description |
+|---|---|
+| `--transform NAME` | Transform engine, e.g. `dbt` or `sql` |
+| `--dashboards NAME` | Dashboard provider to enable (repeatable, in order) |
+
+```bash
+platybus plugins use --transform sql --dashboards native --dashboards superset
+```
+
 ## `platybus dev schema`
 
 Export JSON Schema for `platybus.yml`, `connections.yml` and spec files. Without `--out`

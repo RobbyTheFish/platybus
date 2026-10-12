@@ -6,17 +6,19 @@
   <b>A compact data platform in one command:</b> S3 object storage · lakehouse tables · ETL · dashboards.
 </p>
 
-> **Status:** MVP (milestones M0–M6) implemented, pre-release — install from source
-> (`uv tool install .`); PyPI/GHCR releases come with M7. See the [roadmap](docs/PLAN.md).
+> **Status:** MVP (milestones M0–M6) implemented with a plugin architecture, pre-release —
+> install from source (`uv sync --all-packages --all-extras`); PyPI/GHCR releases come
+> with M7. See the [roadmap](docs/PLAN.md).
 
 ## Why
 
 Standing up even a small analytics stack usually means wiring MinIO, a warehouse,
-Airflow, dbt and Superset together. Platybus packs the essentials into a single Python
-package that starts like `dbt` or `airflow standalone`:
+Airflow, dbt and Superset together. Platybus packs the essentials into a small core that
+starts like `dbt` or `airflow standalone`, and everything else — connectors, the model
+engine, dashboards — is a [plugin](docs/plugins/README.md) you add only if you need it:
 
 ```bash
-uv tool install platybus
+uv tool install "platybus[standard]"   # core + dbt, native dashboards, postgres, files
 platybus init my-lake && cd my-lake
 platybus up --lite          # no Docker: local storage + SQLite catalog
 # or
@@ -51,7 +53,8 @@ SQL engine.
 - **Relational analytical tables** — DuckDB + [DuckLake](https://ducklake.select): Parquet on S3, ACID, snapshots, time travel.
 - **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `s3://`, `gs://`, `https://…csv|parquet`.
 - **ETL as code** — YAML pipelines (full / append / incremental / merge), models built by [dbt](docs/plugins/dbt.md) (default) or a lightweight dbt-style SQL engine, checks, cron schedules.
-- **Dashboards as code** — YAML + SQL, rendered with ECharts; SQL editor and catalog browser in the web UI.
+- **Dashboards as code** — YAML + SQL, rendered with ECharts; or your existing Superset / Redash as [web views](docs/plugins/webview-dashboards.md); SQL editor and catalog browser in the web UI.
+- **Modular** — connectors, transform engines and dashboard providers are plugins, picked per project (`platybus plugins`, or the Plugins page). See [docs/plugins](docs/plugins/README.md).
 
 ```yaml
 # connections.yml
@@ -130,6 +133,7 @@ plugin.
 CLI ─▶ server (FastAPI + scheduler + UI)
           │
    connectors ─▶ ETL runner ─▶ DuckDB engine ─▶ DuckLake catalog (Postgres | SQLite)
+   (plugins)     + transform plugin (dbt | sql)
                                      │
                               object store (SeaweedFS | local | external S3)
 ```
