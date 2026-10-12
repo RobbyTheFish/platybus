@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import type { TabularResult, WidgetSpec, WidgetType } from "../../api/types";
-import { DEFAULT_CHART_HEIGHT, PieWidget, XYChartWidget } from "./ChartWidgets";
+import { widgetHeights } from "../../theme/chartTheme";
+import { PieWidget, XYChartWidget } from "./ChartWidgets";
 import { KpiWidget } from "./KpiWidget";
 import { MarkdownWidget } from "./MarkdownWidget";
 import { TableWidget } from "./TableWidget";
@@ -11,13 +12,13 @@ export function placeholderHeight(type: WidgetType, height?: number | null): num
   if (height) return height;
   switch (type) {
     case "kpi":
-      return 64;
+      return widgetHeights.kpi();
     case "table":
-      return 240;
+      return widgetHeights.table();
     case "markdown":
-      return 48;
+      return 32;
     default:
-      return DEFAULT_CHART_HEIGHT;
+      return widgetHeights.chart();
   }
 }
 

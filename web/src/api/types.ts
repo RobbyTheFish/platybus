@@ -1,7 +1,6 @@
 /**
  * Friendly aliases over the generated OpenAPI types (`schema.d.ts`, `npm run gen:api`).
- * Pipelines/runs/models (M4) and connections (M3) are hand-written in `pipelines.ts`
- * and `connections.ts` until their routers are merged and the schema is regenerated.
+ * Pipelines, connections and plugins have their own alias modules, re-exported here.
  */
 import type { components } from "./schema";
 
@@ -50,3 +49,4 @@ export interface TabularResult {
 
 export * from "./pipelines";
 export * from "./connections";
+export * from "./plugins";

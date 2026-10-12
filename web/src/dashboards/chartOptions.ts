@@ -24,7 +24,7 @@ function tooltipValue(value: unknown): string {
 }
 
 function baseText(theme: ChartTheme) {
-  return { color: theme.textSecondary, fontFamily: theme.fontFamily, fontSize: 11 };
+  return { color: theme.textSecondary, fontFamily: theme.fontFamily, fontSize: theme.fontSizeSmall };
 }
 
 function tooltip(theme: ChartTheme) {
@@ -32,7 +32,8 @@ function tooltip(theme: ChartTheme) {
     backgroundColor: theme.surface,
     borderColor: theme.border,
     borderWidth: 1,
-    textStyle: { color: theme.text, fontFamily: theme.fontFamily, fontSize: 12 },
+    textStyle: { color: theme.text, fontFamily: theme.fontFamily, fontSize: theme.fontSize },
+    padding: [4, 8],
     extraCssText: "box-shadow: var(--shadow-pop); border-radius: 6px;",
   };
 }
@@ -44,9 +45,10 @@ function legend(theme: ChartTheme, show: boolean) {
     top: 0,
     left: 0,
     icon: "roundRect",
-    itemWidth: 10,
-    itemHeight: 10,
-    textStyle: { color: theme.textSecondary, fontFamily: theme.fontFamily, fontSize: 12 },
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 8,
+    textStyle: { color: theme.textSecondary, fontFamily: theme.fontFamily, fontSize: theme.fontSize },
     pageTextStyle: { color: theme.textSecondary },
   };
 }
@@ -74,7 +76,7 @@ export function buildXYOption(spec: XYSpec, result: TabularResult, theme: ChartT
         type: "bar" as const,
         data,
         stack: stack ? "total" : undefined,
-        barMaxWidth: 36,
+        barMaxWidth: 28,
         barGap: "8%",
         itemStyle: {
           borderRadius: radius,
@@ -92,8 +94,8 @@ export function buildXYOption(spec: XYSpec, result: TabularResult, theme: ChartT
       stack: stack ? "total" : undefined,
       showSymbol: result.rows.length <= 1,
       symbol: "circle",
-      symbolSize: 8,
-      lineStyle: { width: 2 },
+      symbolSize: 6,
+      lineStyle: { width: 1.5 },
       areaStyle: kind === "area" ? { opacity: stack ? 0.55 : 0.18 } : undefined,
       emphasis: { focus: "series" as const, itemStyle: { borderColor: theme.surface, borderWidth: 2 } },
     };
@@ -121,7 +123,7 @@ export function buildXYOption(spec: XYSpec, result: TabularResult, theme: ChartT
     aria: { enabled: true },
     animationDuration: 300,
     legend: legend(theme, multi),
-    grid: { left: 4, right: 12, top: multi ? 32 : 12, bottom: 4, containLabel: true },
+    grid: { left: 4, right: 12, top: multi ? 26 : 8, bottom: 2, containLabel: true },
     tooltip: {
       ...tooltip(theme),
       trigger: "axis" as const,
@@ -164,7 +166,7 @@ export function buildPieOption(spec: PieSpec, result: TabularResult, theme: Char
         label: {
           color: theme.textSecondary,
           fontFamily: theme.fontFamily,
-          fontSize: 11,
+          fontSize: theme.fontSizeSmall,
           // names are in the legend; short labels never get truncated
           formatter: "{d}%",
         },

@@ -28,6 +28,7 @@ const pipelines: PipelineSummary[] = [
     next_run_at: null,
     last_run: run,
     steps: { seeds: 3, extract: 0, models: 5, checks: 2 },
+    transform: "dbt",
   },
 ];
 
@@ -66,6 +67,9 @@ describe("pipelines UI", () => {
 
     expect(await screen.findByText("Demo pipeline")).toBeInTheDocument();
     expect(screen.getByText("0 * * * *")).toBeInTheDocument();
+    // the active transform engine is shown and links to where it is chosen
+    const engine = screen.getByRole("link", { name: /transform: dbt/ });
+    expect(engine).toHaveAttribute("href", "/plugins");
     expect(screen.getByText(/3 seeds · 0 extract · 5 models · 2 checks/)).toBeInTheDocument();
     expect(await screen.findByText("check failed: unique(day)")).toBeInTheDocument();
 

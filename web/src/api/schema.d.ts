@@ -144,86 +144,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Dashboards
-         * @description Dashboards in ``dashboards/``; invalid files are listed with an ``error``.
-         */
-        get: operations["list_dashboards_api_dashboards_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboards/{dashboard_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Dashboard
-         * @description Full dashboard spec with every widget's SQL.
-         */
-        get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Query Widget
-         * @description Run a widget's query with filter values; results are cached per lake snapshot.
-         */
-        post: operations["query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Filter Options
-         * @description Choices of a select filter (static options or the ``options_sql`` result).
-         */
-        get: operations["filter_options_api_dashboards__dashboard_id__filters__name__options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pipelines": {
         parameters: {
             query?: never;
@@ -377,8 +297,39 @@ export interface paths {
          */
         get: operations["list_connections_api_connections_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Connection
+         * @description Add a connection to connections.yml (from a connector form or a raw URL).
+         *
+         *     Secrets typed into a form are written to the project's ``.env`` and only referenced
+         *     from the URL. An unreachable source is still saved: see ``check``.
+         */
+        post: operations["create_connection_api_connections_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Connection
+         * @description One connection.
+         */
+        get: operations["get_connection_api_connections__name__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Connection
+         * @description Remove a connection from connections.yml (its secrets stay in .env).
+         */
+        delete: operations["delete_connection_api_connections__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -424,7 +375,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connections/{name}": {
+    "/api/plugins": {
         parameters: {
             query?: never;
             header?: never;
@@ -432,10 +383,194 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Connection
-         * @description One connection.
+         * List Plugins
+         * @description Installed plugins and how this project uses them.
          */
-        get: operations["get_connection_api_connections__name__get"];
+        get: operations["list_plugins_api_plugins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins/{name}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Settings
+         * @description Save a plugin's settings to plugins.yml (secrets to .env) and apply them.
+         */
+        put: operations["put_settings_api_plugins__name__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugin-selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Selection
+         * @description Which transform engine and dashboard providers the project uses.
+         */
+        get: operations["get_selection_api_plugin_selection_get"];
+        /**
+         * Put Selection
+         * @description Choose the transform engine and/or the dashboard providers (saved to plugins.yml).
+         */
+        put: operations["put_selection_api_plugin_selection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Connectors
+         * @description Installed connectors with the form fields needed to add a connection.
+         */
+        get: operations["list_connectors_api_connectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Providers
+         * @description Dashboard providers enabled for this project (native and web views).
+         */
+        get: operations["list_providers_api_dashboard_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-providers/{name}/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Provider Dashboards
+         * @description Dashboards offered by one provider.
+         */
+        get: operations["provider_dashboards_api_dashboard_providers__name__dashboards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Dashboards
+         * @description Dashboards in ``dashboards/``; invalid files are listed with an ``error``.
+         */
+        get: operations["list_dashboards_api_dashboards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard
+         * @description Full dashboard spec with every widget's SQL.
+         */
+        get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Widget
+         * @description Run a widget's query with filter values; results are cached per lake snapshot.
+         */
+        post: operations["query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter Options
+         * @description Choices of a select filter (static options or the ``options_sql`` result).
+         */
+        get: operations["filter_options_api_dashboards__dashboard_id__filters__name__options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -641,6 +776,55 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * ConnectionCreate
+         * @description Add a connection either from a connector form or from a raw URL.
+         */
+        ConnectionCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Connector
+             * @description Connector key from GET /api/connectors (with `values`).
+             */
+            connector?: string | null;
+            /**
+             * Values
+             * @description Form values; secret fields are stored in .env, not in YAML.
+             */
+            values?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Url
+             * @description Raw URL instead of a form; use ${ENV} for secrets.
+             */
+            url?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Replace
+             * @description Overwrite an existing connection.
+             * @default false
+             */
+            replace: boolean;
+            /**
+             * Test
+             * @description Check the connection after saving.
+             * @default true
+             */
+            test: boolean;
+        };
+        /** ConnectionCreated */
+        ConnectionCreated: {
+            connection: components["schemas"]["ConnectionModel"];
+            /** Replaced */
+            replaced: boolean;
+            /** Warnings */
+            warnings?: string[];
+            /** @description Result of the reachability check (when `test` was set). */
+            check?: components["schemas"]["ConnectionCheckModel"] | null;
+        };
         /** ConnectionModel */
         ConnectionModel: {
             /** Name */
@@ -675,6 +859,26 @@ export interface components {
              */
             objects: string[];
         };
+        /** ConnectorModel */
+        ConnectorModel: {
+            /**
+             * Key
+             * @description Id to pass as `connector` to POST /api/connections.
+             */
+            key: string;
+            /** Plugin */
+            plugin: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Schemes */
+            schemes: string[];
+            /** Strategy */
+            strategy: string;
+            /** Fields */
+            fields: components["schemas"]["FormFieldModel"][];
+        };
         /** DashboardDetail */
         DashboardDetail: {
             /** Id */
@@ -694,6 +898,46 @@ export interface components {
             filters: components["schemas"]["FilterSpec"][];
             /** Widgets */
             widgets: components["schemas"]["DashboardWidgetModel"][];
+        };
+        /** DashboardEntryModel */
+        DashboardEntryModel: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Url
+             * @description webview: page to embed; null for native.
+             */
+            url?: string | null;
+            /** Widget Count */
+            widget_count: number | null;
+            /** Error */
+            error: string | null;
+        };
+        /** DashboardProviderModel */
+        DashboardProviderModel: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "native" | "webview";
+            /**
+             * Home Url
+             * @description webview: base URL of the tool.
+             */
+            home_url?: string | null;
+            /**
+             * Error
+             * @description Why the provider could not start.
+             */
+            error?: string | null;
         };
         /** DashboardSummaryModel */
         DashboardSummaryModel: {
@@ -832,6 +1076,30 @@ export interface components {
              * @description Read-only query whose first column provides the choices of a select filter (distinct values, in query order).
              */
             options_sql?: string | null;
+        };
+        /** FormFieldModel */
+        FormFieldModel: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "number" | "password" | "select" | "checkbox";
+            /** Required */
+            required: boolean;
+            /** Default */
+            default: string | null;
+            /** Placeholder */
+            placeholder: string | null;
+            /** Help */
+            help: string | null;
+            /** Options */
+            options: string[];
+            /** Secret */
+            secret: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1226,6 +1494,11 @@ export interface components {
              */
             error?: string | null;
             /**
+             * Transform
+             * @description Transform plugin that builds the models.
+             */
+            transform?: string | null;
+            /**
              * Spec
              * @description The parsed pipeline YAML.
              */
@@ -1260,6 +1533,86 @@ export interface components {
              * @description Why the spec is invalid (if it is).
              */
             error?: string | null;
+            /**
+             * Transform
+             * @description Transform plugin that builds the models.
+             */
+            transform?: string | null;
+        };
+        /** PluginModel */
+        PluginModel: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @description Null when the plugin failed to load.
+             */
+            kind?: ("connector" | "transform" | "dashboards") | null;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /**
+             * Package
+             * @description Python distribution providing the plugin.
+             */
+            package?: string | null;
+            /** Version */
+            version: string | null;
+            /**
+             * Error
+             * @description Why the plugin failed to load.
+             */
+            error?: string | null;
+            /**
+             * Active
+             * @description Used by this project right now.
+             */
+            active: boolean;
+            /**
+             * Configured
+             * @description False when required settings are missing.
+             */
+            configured: boolean;
+            /**
+             * Settings
+             * @description Current settings (secrets masked, ${ENV} kept).
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Settings Schema
+             * @description JSON Schema of the settings (null = nothing to configure).
+             */
+            settings_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /** Settings Error */
+            settings_error?: string | null;
+        };
+        /** PluginSelection */
+        PluginSelection: {
+            /**
+             * Transform
+             * @description Active transform (ELT) plugin.
+             */
+            transform?: string | null;
+            /**
+             * Dashboards
+             * @description Enabled dashboard providers in order (null = all installed).
+             */
+            dashboards?: string[] | null;
+        };
+        /** PluginSettingsRequest */
+        PluginSettingsRequest: {
+            /**
+             * Settings
+             * @description New settings. Secret values are stored in .env; empty = keep.
+             */
+            settings: {
+                [key: string]: unknown;
+            };
         };
         /** RunDetail */
         RunDetail: {
@@ -1893,188 +2246,6 @@ export interface operations {
             };
         };
     };
-    list_dashboards_api_dashboards_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardSummaryModel"][];
-                };
-            };
-        };
-    };
-    get_dashboard_api_dashboards__dashboard_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dashboard_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardDetail"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dashboard_id: string;
-                widget_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WidgetQueryRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WidgetQueryResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Request Timeout */
-            408: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    filter_options_api_dashboards__dashboard_id__filters__name__options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dashboard_id: string;
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FilterOptionsResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_pipelines_api_pipelines_get: {
         parameters: {
             query?: never;
@@ -2362,6 +2533,135 @@ export interface operations {
             };
         };
     };
+    create_connection_api_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connection_api_connections__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connection_api_connections__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     test_connection_api_connections__name__test_post: {
         parameters: {
             query?: never;
@@ -2454,7 +2754,191 @@ export interface operations {
             };
         };
     };
-    get_connection_api_connections__name__get: {
+    list_plugins_api_plugins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginModel"][];
+                };
+            };
+        };
+    };
+    put_settings_api_plugins__name__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_selection_api_plugin_selection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSelection"];
+                };
+            };
+        };
+    };
+    put_selection_api_plugin_selection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginSelection"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connectors_api_connectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorModel"][];
+                };
+            };
+        };
+    };
+    list_providers_api_dashboard_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardProviderModel"][];
+                };
+            };
+        };
+    };
+    provider_dashboards_api_dashboard_providers__name__dashboards_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2471,7 +2955,198 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectionModel"];
+                    "application/json": components["schemas"]["DashboardEntryModel"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dashboards_api_dashboards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummaryModel"][];
+                };
+            };
+        };
+    };
+    get_dashboard_api_dashboards__dashboard_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                widget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetQueryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    filter_options_api_dashboards__dashboard_id__filters__name__options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dashboard_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterOptionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not Found */

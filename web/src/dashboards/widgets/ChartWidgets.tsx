@@ -2,10 +2,8 @@ import { useMemo } from "react";
 
 import type { AreaSpec, BarSpec, LineSpec, PieSpec, TabularResult } from "../../api/types";
 import { Chart } from "../../components/Chart";
-import { useChartTheme } from "../../theme/chartTheme";
+import { useChartTheme, widgetHeights } from "../../theme/chartTheme";
 import { buildPieOption, buildXYOption } from "../chartOptions";
-
-export const DEFAULT_CHART_HEIGHT = 280;
 
 function NoData({ height }: { height: number }) {
   return (
@@ -18,7 +16,7 @@ function NoData({ height }: { height: number }) {
 export function XYChartWidget({
   spec,
   result,
-  height = DEFAULT_CHART_HEIGHT,
+  height = widgetHeights.chart(),
 }: {
   spec: LineSpec | BarSpec | AreaSpec;
   result: TabularResult;
@@ -33,7 +31,7 @@ export function XYChartWidget({
 export function PieWidget({
   spec,
   result,
-  height = DEFAULT_CHART_HEIGHT,
+  height = widgetHeights.chart(),
 }: {
   spec: PieSpec;
   result: TabularResult;
