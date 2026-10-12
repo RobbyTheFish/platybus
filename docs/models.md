@@ -1,5 +1,30 @@
 # Models
 
+Models are built by the project's **transform engine**, a plugin:
+
+| Engine | Package | What it is |
+|---|---|---|
+| `dbt` (default when installed) | `platybus-dbt` | dbt-core + dbt-duckdb on the lake: macros, packages, dbt tests. See [plugins/dbt.md](plugins/dbt.md) |
+| `sql` | `platybus-sqlmodels` | The lightweight engine described on this page: no extra dependencies, no start-up cost |
+
+`platybus plugins use --transform sql|dbt` chooses one per project (stored in
+`plugins.yml`); without it the `PLATYBUS_TRANSFORM` environment variable decides, then
+`dbt` when installed. `platybus plugins` shows the active engine.
+
+**Common to both engines:** the `models/<schema>/<name>.sql` layout, `ref('name')`,
+`source('schema', 'table')`, `var()`, `config(materialized=..., schema=..., unique_key=...,
+tags=[...])`, `is_incremental()` / `this`, the [selection syntax](#selection),
+`platybus compile`, and pipeline `checks:`. A project that sticks to these (like the
+`platybus init` template and `examples/jaffle-shop`) runs unchanged under either engine.
+
+**Specific to the `sql` engine** (the rest of this page): `ref('schema.name')` and
+`ref('schema', 'name')`, the same model name in two schemas, sources without a
+declaration, the sandboxed Jinja environment, the exact materialization statements below.
+With `dbt`, model names are unique per project, sources are declared in YAML, and
+everything else follows dbt's own rules.
+
+## The `sql` engine
+
 A model is a SELECT in `models/**/*.sql`, templated with Jinja (dbt-style). The file
 `models/<schema>/<name>.sql` becomes the lake relation `<schema>.<name>`; files directly
 under `models/` go to `main`. Deeper folders keep the first-level schema
@@ -56,6 +81,7 @@ where loaded_at > (select max(loaded_at) from {{ this }})
 
 Dependencies come from `ref()` calls; models run in topological order (ties
 alphabetical). Cycles and unknown refs are errors before anything runs.
+The selectors below work the same with every engine.
 
 <a id="selection"></a>
 
