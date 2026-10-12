@@ -88,10 +88,39 @@ def test_token_auth(project_dir: Path, engine: Engine) -> None:
         "name: demo\nserver: {token: s3cret}\n", encoding="utf-8"
     )
     app = create_app(load_project(project_dir), engine=engine, services=[])
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         assert client.get("/api/health").status_code == 200
         assert client.post("/api/sql", json={"sql": "select 1"}).status_code == 401
         ok = client.post(
             "/api/sql", json={"sql": "select 1"}, headers={"Authorization": "Bearer s3cret"}
         )
         assert ok.status_code == 200
+        # scheme is case-insensitive; a non-ASCII header is a 401, not a crash
+        lower = {"Authorization": "bearer s3cret"}
+        assert client.post("/api/sql", json={"sql": "select 1"}, headers=lower).status_code == 200
+        odd = {"Authorization": b"Bearer \xe9\xe8"}
+        assert client.post("/api/sql", json={"sql": "select 1"}, headers=odd).status_code == 401
+    # with a token any Host is accepted (the token is the protection)
+    with TestClient(app, base_url="http://lake.example.com") as remote:
+        assert remote.get("/api/catalog/schemas").status_code == 401
+
+
+def test_untrusted_host_is_rejected_without_token(project_dir: Path, engine: Engine) -> None:
+    """Regression: a token-less API must not answer to arbitrary Host headers (DNS rebinding)."""
+    app = create_app(load_project(project_dir), engine=engine, services=[])
+    with TestClient(app, base_url="http://evil.example.com:8765") as evil:
+        resp = evil.post("/api/sql", json={"sql": "select 1"})
+        assert resp.status_code == 421
+        assert resp.json()["error"]["code"] == "untrusted_host"
+    for host in ("http://localhost:8765", "http://127.0.0.1", "http://[::1]:8765"):
+        with TestClient(app, base_url=host) as local:
+            assert local.post("/api/sql", json={"sql": "select 1"}).status_code == 200, host
+
+    (project_dir / "platybus.yml").write_text(
+        "name: demo\nserver: {allowed_hosts: [lake.internal]}\n", encoding="utf-8"
+    )
+    app = create_app(load_project(project_dir), engine=engine, services=[])
+    with TestClient(app, base_url="http://lake.internal:8765") as lan:
+        assert lan.get("/api/catalog/schemas").status_code == 200
+    with TestClient(app, base_url="http://other.internal") as other:
+        assert other.get("/api/catalog/schemas").status_code == 421

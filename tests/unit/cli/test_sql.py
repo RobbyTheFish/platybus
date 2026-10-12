@@ -41,6 +41,16 @@ def test_sql_error_exit_code(project_dir: Path) -> None:
     assert "does not exist" in result.output
 
 
+def test_sql_output_with_brackets_is_not_markup(project_dir: Path) -> None:
+    """Regression: '[...]' in data or in an error message crashed Rich's markup parser."""
+    result = runner.invoke(app, ["sql", "select '[/tmp/data]' as p, '[b]x' as q"])
+    assert result.exit_code == 0, result.output
+    assert "[/tmp/data]" in result.output and "[b]x" in result.output
+    failed = runner.invoke(app, ["sql", "select * from read_csv('[/nope].csv')"])
+    assert failed.exit_code == 1
+    assert "[/nope]" in failed.output
+
+
 def test_sql_outside_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["sql", "select 1"])

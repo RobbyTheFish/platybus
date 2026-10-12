@@ -94,6 +94,16 @@ def test_read_only_mode(engine: Engine) -> None:
         engine.execute("create table raw.x (a int)", read_only=True)
 
 
+def test_read_only_mode_rejects_explain_analyze(engine: Engine) -> None:
+    """Regression: EXPLAIN ANALYZE executes the wrapped statement, so it is not read-only."""
+    engine.run("create table raw.ro (a int)")
+    with pytest.raises(InvalidRequestError, match="only SELECT"):
+        engine.execute("explain analyze insert into raw.ro values (1)", read_only=True)
+    with pytest.raises(InvalidRequestError, match="only SELECT"):
+        engine.execute("explain select 1", read_only=True)
+    assert engine.execute("select count(*) from raw.ro").scalar() == 0
+
+
 def test_query_error(engine: Engine) -> None:
     with pytest.raises(QueryError, match="does not exist"):
         engine.execute("select * from raw.nope")

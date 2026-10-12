@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from platybus.config.base import StrictModel
 
@@ -21,6 +21,12 @@ class ServerConfig(StrictModel):
         None,
         description="Bearer token required by the API (recommended in full mode). "
         "Use ${ENV} interpolation, never a literal secret.",
+    )
+    allowed_hosts: list[str] = Field(
+        default_factory=list,
+        description="Extra host names the API answers to when no token is set (the API "
+        "only accepts localhost by default, which blocks DNS-rebinding attacks). "
+        "Use ['*'] to accept any host.",
     )
 
 
@@ -107,3 +113,11 @@ class PlatybusConfig(StrictModel):
     vars: dict[str, Any] = Field(
         default_factory=dict, description="Project variables available in models as var('x')."
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _empty_sections(cls, data: Any) -> Any:
+        """A section whose keys are all commented out parses as null: treat it as absent."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if v is not None}
+        return data

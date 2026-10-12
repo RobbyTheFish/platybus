@@ -170,7 +170,7 @@ def test_service_started_with_app(project_dir: Path) -> None:
 
     project = load_project(project_dir)
     app = create_app(project)
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
         svc = app.state.ctx.services["scheduler"]
         assert isinstance(svc, PipelineService)
         [demo] = test_client.get("/api/pipelines").json()

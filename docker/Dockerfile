@@ -31,16 +31,21 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /app
-# Dependencies first (cached until uv.lock changes).
+# Which plugins the image carries: one extra of the `platybus` package (pyproject.toml),
+# e.g. "all" (default) or "standard".
+ARG PLATYBUS_EXTRA=all
+# Dependencies first (cached until uv.lock or a plugin changes). Plugins are workspace
+# members, so their pyproject files are needed to resolve the lock.
 COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY plugins ./plugins
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project
+    uv sync --locked --no-dev --no-install-workspace --package platybus --extra ${PLATYBUS_EXTRA}
 COPY src ./src
 # Bundled demo projects (`platybus init --example`), force-included into the wheel.
 COPY examples ./examples
 COPY --from=web /src/src/platybus/server/static ./src/platybus/server/static
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable \
+    uv sync --locked --no-dev --no-editable --package platybus --extra ${PLATYBUS_EXTRA} \
     # Test suites and C headers are not needed at runtime (~tens of MB).
     && rm -rf /app/.venv/lib/python*/site-packages/pyarrow/tests \
               /app/.venv/lib/python*/site-packages/pyarrow/include

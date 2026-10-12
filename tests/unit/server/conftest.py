@@ -13,5 +13,5 @@ from platybus.server import create_app
 @pytest.fixture
 def client(project: Project, engine: Engine) -> Iterator[TestClient]:
     app = create_app(project, engine=engine, services=[])
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client

@@ -45,9 +45,9 @@ APScheduler; UI: React + Vite + TypeScript + ECharts in `web/`. Infra: SeaweedFS
 ## Commands
 
 ```bash
-uv sync --all-extras                 # install deps
+uv sync --all-packages --all-extras  # install core + every plugin in plugins/
 uv run ruff check . && uv run ruff format --check .
-uv run mypy src
+uv run mypy src plugins/*/src
 uv run pytest -m "not integration"   # fast unit tests, no Docker
 uv run pytest -m integration         # needs Docker (testcontainers)
 uv run platybus up --lite            # run the platform locally

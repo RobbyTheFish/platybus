@@ -44,7 +44,10 @@ the project name, so several projects can run side by side (on different ports).
   `platybus sql "select ..."` runs inside the container. See
   [ADR 0003](adr/0003-cli-routes-through-running-server.md).
 - Bind address and port come from `server.host` / `server.port` in `platybus.yml`, or
-  `platybus up --host 0.0.0.0 --port 9000`. Set `server.token` before exposing it.
+  `platybus up --host 0.0.0.0 --port 9000`. Set `server.token` before exposing it:
+  without a token the API only answers requests whose `Host` is `localhost` / `127.0.0.1`
+  (or is listed in `server.allowed_hosts`) and replies `421 untrusted_host` otherwise.
+  This blocks DNS-rebinding attacks against a local, unauthenticated API.
 
 ### Volumes
 

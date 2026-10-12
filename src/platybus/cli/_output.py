@@ -9,6 +9,7 @@ from typing import Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from platybus.errors import PlatybusError
@@ -36,15 +37,16 @@ def render_table(
 ) -> None:
     table = Table(title=title, header_style="bold cyan", show_lines=False)
     for col in columns:
-        table.add_column(col, overflow="fold")
+        table.add_column(escape(str(col)), overflow="fold")
     for row in rows:
-        table.add_row(*("NULL" if v is None else str(v) for v in row))
+        # data is not markup: "[/tmp/x]" or "[b]" in a cell must print verbatim
+        table.add_row(*("NULL" if v is None else escape(str(v)) for v in row))
     console.print(table)
 
 
 def fail(message: str, code: int = 1) -> typer.Exit:
     """Print an error and return an Exit to raise: ``raise fail("...")``."""
-    err_console.print(f"[bold red]error:[/] {message}", highlight=False)
+    err_console.print(f"[bold red]error:[/] {escape(message)}", highlight=False)
     return typer.Exit(code)
 
 

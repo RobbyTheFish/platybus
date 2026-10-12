@@ -17,7 +17,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --all-extras
+      - run: uv sync --all-packages --all-extras
       - run: uv run ruff check .
       - run: uv run ruff format --check .
 
@@ -28,8 +28,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --all-extras
-      - run: uv run mypy src
+      - run: uv sync --all-packages --all-extras
+      - run: uv run mypy src plugins/*/src
 
   unit:
     needs: [lint, typecheck]
@@ -45,7 +45,7 @@ jobs:
         with:
           enable-cache: true
           python-version: ${{ matrix.python }}
-      - run: uv sync --all-extras
+      - run: uv sync --all-packages --all-extras
       - run: uv run pytest -m "not integration and not e2e" --cov --cov-report=xml
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
@@ -62,5 +62,5 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --all-extras
+      - run: uv sync --all-packages --all-extras
       - run: uv run pytest -m integration

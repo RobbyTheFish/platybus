@@ -48,10 +48,22 @@ def _pipeline_service(ctx: AppContext) -> Service | None:
 SERVICE_FACTORIES["scheduler"] = _pipeline_service
 
 _PUBLIC_PATHS = ("/api/health", "/api/openapi.json", "/api/docs")
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
+
+
+def allowed_hosts(project: Project) -> frozenset[str]:
+    """Host names the token-less API answers to (loopback + configured ones)."""
+    cfg = project.config.server
+    hosts = set(LOOPBACK_HOSTS) | {h.strip().lower() for h in cfg.allowed_hosts if h.strip()}
+    if cfg.host not in ("0.0.0.0", "::", ""):  # noqa: S104 - compared, not bound
+        hosts.add(cfg.host.strip("[]").lower())
+    extra = project.environ.get("PLATYBUS_ALLOWED_HOSTS", "")
+    hosts.update(h.strip().lower() for h in extra.split(",") if h.strip())
+    return frozenset(hosts)
 
 
 def _static_dir() -> Path | None:
@@ -132,6 +144,7 @@ def create_app(
         return _error(500, "internal_error", "internal server error (see server logs)")
 
     if token:
+        expected = token.encode("utf-8")
 
         @app.middleware("http")
         async def _auth(
@@ -139,10 +152,32 @@ def create_app(
         ) -> Response:
             path = request.url.path
             if path.startswith("/api/") and not path.startswith(_PUBLIC_PATHS):
-                header = request.headers.get("authorization", "")
-                supplied = header.removeprefix("Bearer ").strip()
-                if not supplied or not hmac.compare_digest(supplied, token):
+                scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+                given = supplied.strip().encode("utf-8", "replace")
+                if scheme.lower() != "bearer" or not hmac.compare_digest(given, expected):
                     return _error(401, "unauthorized", "missing or invalid bearer token")
+            return await call_next(request)
+
+    else:
+        # Without a token the API is only safe on localhost. Checking the Host header
+        # stops a web page from reaching it through DNS rebinding.
+        allowed = allowed_hosts(project)
+
+        @app.middleware("http")
+        async def _trusted_host(
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            path = request.url.path
+            if "*" not in allowed and path.startswith("/api/"):
+                host = request.headers.get("host", "")
+                name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+                if name.strip("[]").lower() not in allowed:
+                    return _error(
+                        421,
+                        "untrusted_host",
+                        f"host '{name}' is not allowed: set server.token, or add the host to "
+                        "server.allowed_hosts in platybus.yml",
+                    )
             return await call_next(request)
 
     for router in all_routers():

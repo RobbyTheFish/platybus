@@ -45,7 +45,8 @@ Params = Sequence[Any] | Mapping[str, Any] | None
 ConnectionHook = Callable[[duckdb.DuckDBPyConnection], None]
 
 #: Statement types allowed in read-only mode (dashboards, MCP, read-only tokens).
-READ_ONLY_TYPES = frozenset({"SELECT", "EXPLAIN"})
+#: EXPLAIN is excluded on purpose: ``EXPLAIN ANALYZE <dml>`` executes the statement.
+READ_ONLY_TYPES = frozenset({"SELECT"})
 
 
 def statement_types(sql: str) -> list[str]:
@@ -282,7 +283,7 @@ class Engine:
             raise InvalidRequestError("empty SQL")
         if read_only and any(t not in READ_ONLY_TYPES for t in types):
             raise InvalidRequestError(
-                "only SELECT/EXPLAIN statements are allowed here "
+                "only SELECT statements are allowed here "
                 f"(got {', '.join(sorted(set(types) - READ_ONLY_TYPES))})"
             )
         self.attach_referenced(sql)

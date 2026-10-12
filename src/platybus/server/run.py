@@ -10,7 +10,8 @@ from platybus.config.loader import Project
 from platybus.config.runtime import Mode
 from platybus.deploy.lite import log_path
 from platybus.deploy.state import ServerState, clear_state, write_state
-from platybus.server.app import create_app
+from platybus.log import get_logger
+from platybus.server.app import LOOPBACK_HOSTS, create_app
 
 
 def serve(
@@ -23,6 +24,12 @@ def serve(
     """
     app = create_app(project, mode)
     pid = os.getpid()
+    if host not in LOOPBACK_HOSTS and not project.config.server.token:
+        get_logger(__name__).warning(
+            "API is bound to a non-loopback address without a token: it only answers to "
+            "localhost and server.allowed_hosts; set server.token to expose it safely",
+            host=host,
+        )
     if not record_state:
         uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False)
         return
