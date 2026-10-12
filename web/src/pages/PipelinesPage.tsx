@@ -25,7 +25,7 @@ function RunButton({ name, compact = false }: { name: string; compact?: boolean 
           )
         }
       >
-        <Icon name="play" size={compact ? 12 : 14} /> Run now
+        <Icon name="play" size={compact ? 11 : 12} /> Run now
       </button>
       {runPipeline.error ? <ErrorState error={runPipeline.error} title="Could not start" compact /> : null}
     </span>
@@ -109,12 +109,26 @@ function PipelineRow({ p }: { p: PipelineSummary }) {
   );
 }
 
+/** The active transform engine (a plugin); links to where it is chosen. */
+function TransformBadge({ name }: { name: string | null | undefined }) {
+  if (!name) return null;
+  return (
+    <Link className="chip chip-link" to="/plugins" title="Transform engine building the models — change it in Plugins">
+      <Icon name="plugin" size={11} /> transform: <span className="mono strong">{name}</span>
+    </Link>
+  );
+}
+
 export function PipelinesPage() {
   const pipelines = usePipelines();
   const runs = useRuns({ limit: 50 });
   return (
     <div className="page">
-      <PageHeader title="Pipelines" subtitle="Extract, transform and check — defined in pipelines/*.yml" />
+      <PageHeader
+        title="Pipelines"
+        subtitle="Extract, transform and check — defined in pipelines/*.yml"
+        actions={<TransformBadge name={pipelines.data?.find((p) => p.transform)?.transform} />}
+      />
       <QueryState query={pipelines} feature="Pipelines">
         {(items) => (
           <div className="stack-lg">
@@ -182,7 +196,12 @@ export function PipelineDetailPage() {
                   ) : null}
                 </>
               }
-              actions={<RunButton name={p.name} />}
+              actions={
+                <>
+                  <TransformBadge name={p.transform} />
+                  <RunButton name={p.name} />
+                </>
+              }
             />
             <section>
               <h2 className="section-title">Runs</h2>

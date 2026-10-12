@@ -13,6 +13,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: "/sql", label: "SQL editor", icon: "sql" },
   { to: "/pipelines", label: "Pipelines", icon: "pipelines" },
   { to: "/connections", label: "Connections", icon: "connections" },
+  { to: "/plugins", label: "Plugins", icon: "plugin" },
 ];
 
 export function PageHeader({
@@ -41,7 +42,7 @@ export function PageHeader({
 function Brand() {
   return (
     <NavLink to="/" className="brand" aria-label="Platybus home">
-      <img src="/mark.png" alt="" width={32} height={32} />
+      <img src="/mark.png" alt="" width={22} height={22} />
       <span className="brand-name">Platybus</span>
     </NavLink>
   );
@@ -67,7 +68,7 @@ export function Layout() {
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((v) => !v)}
         >
-          <Icon name={menuOpen ? "close" : "menu"} size={18} />
+          <Icon name={menuOpen ? "close" : "menu"} size={16} />
         </button>
         <Brand />
         <ThemeToggle />
@@ -77,7 +78,7 @@ export function Layout() {
         <nav className="nav">
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className="nav-item">
-              <Icon name={item.icon} size={17} />
+              <Icon name={item.icon} size={15} />
               <span>{item.label}</span>
             </NavLink>
           ))}
