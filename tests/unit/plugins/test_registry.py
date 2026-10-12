@@ -25,7 +25,17 @@ from platybus.plugins import (
 from platybus.plugins.forms import build_url, clean_values
 
 PACKAGES = {"sql": "sqlmodels", "native": "dashboards"}
-BUNDLED = {"postgres", "mysql", "sqlite", "files", "sql", "native", "superset", "redash"}
+BUNDLED = {
+    "postgres",
+    "clickhouse",
+    "mysql",
+    "sqlite",
+    "files",
+    "sql",
+    "native",
+    "superset",
+    "redash",
+}
 
 
 def test_bundled_plugins_are_discovered() -> None:

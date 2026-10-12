@@ -403,7 +403,7 @@ def test_connection_added_through_the_api_form(
     clickhouse_server: DbServer, project: Project, engine: Engine, project_dir: Path
 ) -> None:
     web = create_app(project, engine=engine, services=[])
-    with TestClient(web) as http:
+    with TestClient(web, base_url="http://127.0.0.1") as http:
         catalog = {c["key"]: c for c in http.get("/api/connectors").json()}
         assert catalog["clickhouse"]["strategy"] == "read"
         assert "clickhouses" in catalog["clickhouse"]["schemes"]
