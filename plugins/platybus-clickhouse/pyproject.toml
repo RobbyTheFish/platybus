@@ -1,10 +1,13 @@
 [project]
 name = "platybus-clickhouse"
 version = "0.1.0.dev0"
-description = "Platybus plugin: ClickHouse connector."
+description = "Platybus plugin: ClickHouse connector (clickhouse-connect, Arrow over HTTP)."
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["platybus", "clickhouse-connect>=0.8"]
+
+[project.entry-points."platybus.plugins"]
+clickhouse = "platybus_clickhouse:plugin"
 
 [build-system]
 requires = ["hatchling>=1.26"]
