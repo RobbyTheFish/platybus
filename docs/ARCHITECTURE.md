@@ -1,29 +1,45 @@
 # Architecture
 
-Platybus is a single Python package (`platybus`) plus a React UI bundled into it.
+Platybus is a small core package (`platybus`) with a React UI bundled into it, plus
+**plugins** — separate packages for connectors, transform engines and dashboard providers
+([ADR 0004](adr/0004-plugin-architecture.md), [plugins/](plugins/README.md)).
 One process (`platybus server`) hosts the API, the scheduler and the UI; storage and
 catalog are either local (lite) or separate containers (full).
 
 ## Components and boundaries
 
+### Core (`src/platybus/`)
+
 | Module | Responsibility | May depend on |
 |---|---|---|
-| `config` | Parse/validate `platybus.yml`, `connections.yml`, pipeline & dashboard specs; `${ENV}` interpolation; JSON Schema export | — |
+| `config` | Parse/validate `platybus.yml` (+ `plugins.yml`), `connections.yml`, pipeline specs; `${ENV}` interpolation; `.env`; JSON Schema export | — |
 | `storage` | `ObjectStore` protocol: `put/get/list/delete/exists`, bucket bootstrap. `LocalStore`, `S3Store` | `config` |
 | `catalog` | `TableFormat` protocol; `DuckLakeFormat` attaches the lake catalog to a DuckDB connection; schemas, snapshots | `config`, `storage` |
+| `connectors` | `Connector` protocol, URL-scheme registry, shared helpers for connector plugins, `connections.yml` management | `config`, `catalog` (extension loading) |
 | `engine` | DuckDB connection pool, per-query timeout/row limit/cancel, returns Arrow | `catalog`, `connectors` |
-| `connectors` | `Connector` protocol + URL-scheme registry; attach external systems to DuckDB or stream Arrow batches | `config` |
-| `etl` | Pipeline runner: extract (connectors → lake tables), models (Jinja → SQL → DAG), checks, watermarks | `engine`, `connectors`, `catalog` |
-| `scheduler` | Cron triggers for pipelines, run history in `platybus_meta.runs` | `etl` |
-| `dashboards` | Dashboard spec → parametrized queries, result cache | `engine` |
-| `server` | FastAPI routers — thin: validate, call services, serialize | everything above |
+| `plugins` | Plugin contracts (`Plugin`, `ConnectorSpec`, `TransformEngine`, `DashboardProvider`), entry-point discovery, selection/settings management | `engine`, `connectors`, `config` |
+| `etl` | Pipeline runner: seeds, extracts (connectors → lake tables), the transform plugin's model steps, generic checks, watermarks, run history | `engine`, `connectors`, `plugins` |
+| `scheduler` | Cron triggers for pipelines, worker pool for API runs | `etl` |
+| `server` | FastAPI routers — thin: validate, call services, serialize; starts dashboard providers and plugin routers | everything above |
 | `cli` | Typer commands — thin: parse args, call services, render with Rich | everything above |
-| `client` | CLI-facing facade: HTTP API of a running server, or an in-process engine ([ADR 0003](adr/0003-cli-routes-through-running-server.md)) | `engine`, `deploy.state` |
+| `client` | CLI-facing facade: HTTP API of a running server, or an in-process engine ([ADR 0003](adr/0003-cli-routes-through-running-server.md)) | `engine`, `etl`, `deploy.state` |
 | `sqlutil` | Identifier/literal quoting (leaf module, re-exported by `engine`) | — |
 | `deploy` | lite supervisor, compose file rendering, health checks, `server.json` discovery | `config` |
 
+### Plugins (`plugins/platybus-*/`)
+
+| Package | Kind | Provides |
+|---|---|---|
+| `platybus-dbt` | transform | dbt as the model engine (default) |
+| `platybus-sqlmodels` | transform | lightweight SQL + Jinja models (`ref`, `source`, `config`, incremental) |
+| `platybus-dashboards` | dashboards | native YAML dashboards: spec, parameter binding, cache, `/api/dashboards` |
+| `platybus-superset`, `platybus-redash` | dashboards | web views of external BI tools |
+| `platybus-postgres`, `platybus-clickhouse`, `platybus-mysql`, `platybus-sqlite`, `platybus-files` | connector | external sources addressed by URL |
+
 **Rules:** `server` and `cli` contain no business logic. Lower layers never import
-`server`/`cli`. Everything that touches DuckDB goes through `engine`.
+`server`/`cli`. The core never imports a plugin package; plugins import the core.
+Everything in the core that touches DuckDB goes through `engine`; an out-of-process
+engine such as dbt attaches the same lake with its own DuckDB connection.
 
 ## Deployment modes
 
@@ -81,13 +97,17 @@ and `platybus_meta` (runs, watermarks, dashboard cache metadata).
 2. For each extract step: resolve connector by name/URL → `attach` or `read` → write into
    lake table using the load mode (`full` = CREATE OR REPLACE, `append` = INSERT,
    `incremental` = INSERT WHERE cursor > watermark, `merge` = MERGE INTO on key).
-3. Models: render Jinja, build DAG from `ref()`, execute in topological order.
+3. Models: the active transform plugin plans one step per model (dbt, or the `sql`
+   engine: render Jinja, build the DAG from `ref()`), executed in topological order.
 4. Checks run; failures mark the run failed (configurable `warn`/`error`).
 5. Watermarks committed only after success.
 
 ## Security
 
-- Secrets only via `${ENV}` or `.env`; never persisted by Platybus, masked in logs/API.
+- Secrets only via `${ENV}` or `.env`, masked in logs/API. Secrets typed into the UI are
+  written to the project's `.env` (never to YAML) and referenced as `${VAR}`.
+- Without `server.token` the API only answers to loopback hosts and
+  `server.allowed_hosts` (DNS-rebinding protection).
 - `/api/sql` is read-write in lite mode, token-protected in full mode (M8: roles).
 - No arbitrary code execution from specs in MVP (SQL + Jinja sandbox only).
 
