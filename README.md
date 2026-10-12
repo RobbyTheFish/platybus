@@ -87,6 +87,7 @@ platybus sql "select count(*) from shop.public.orders"
 | PostgreSQL | `postgres://user:${PG_PASSWORD}@host:5432/db` | [postgres](docs/connectors/postgres.md) |
 | MySQL / MariaDB | `mysql://user:${MYSQL_PASSWORD}@host:3306/db` | [mysql](docs/connectors/mysql.md) |
 | SQLite | `sqlite:///data/app.sqlite` | [sqlite](docs/connectors/sqlite.md) |
+| ClickHouse | `clickhouse://user:${CH_PASSWORD}@host:8123/db` | [clickhouse](docs/connectors/clickhouse.md) |
 | S3-compatible | `s3://bucket/prefix?endpoint=…&key_id=${…}&secret=${…}` | [s3](docs/connectors/s3.md) |
 | Google Cloud Storage | `gs://bucket/prefix?key_id=${…}&secret=${…}` | [gs](docs/connectors/gs.md) |
 | HTTP(S) files | `https://example.com/data.csv` | [https](docs/connectors/https.md) |

@@ -322,7 +322,8 @@ def list_objects(project: Project, engine: Engine, name: str, prefix: str = "") 
     if conn is None:
         raise NotFoundError(f"connection '{name}' is not defined in connections.yml")
     connector = connector_for(name, conn, project.environ, project.root)
-    engine.attach_connector(connector)
+    if connector.strategy == "attach":  # read-strategy connectors list through their client
+        engine.attach_connector(connector)
     with engine.connection() as con:
         try:
             return connector.list_objects(con, prefix)
