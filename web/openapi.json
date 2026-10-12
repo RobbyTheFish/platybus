@@ -376,259 +376,6 @@
         }
       }
     },
-    "/api/dashboards": {
-      "get": {
-        "tags": [
-          "dashboards"
-        ],
-        "summary": "List Dashboards",
-        "description": "Dashboards in ``dashboards/``; invalid files are listed with an ``error``.",
-        "operationId": "list_dashboards_api_dashboards_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DashboardSummaryModel"
-                  },
-                  "type": "array",
-                  "title": "Response List Dashboards Api Dashboards Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/dashboards/{dashboard_id}": {
-      "get": {
-        "tags": [
-          "dashboards"
-        ],
-        "summary": "Get Dashboard",
-        "description": "Full dashboard spec with every widget's SQL.",
-        "operationId": "get_dashboard_api_dashboards__dashboard_id__get",
-        "parameters": [
-          {
-            "name": "dashboard_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Dashboard Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DashboardDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
-      "post": {
-        "tags": [
-          "dashboards"
-        ],
-        "summary": "Query Widget",
-        "description": "Run a widget's query with filter values; results are cached per lake snapshot.",
-        "operationId": "query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post",
-        "parameters": [
-          {
-            "name": "dashboard_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Dashboard Id"
-            }
-          },
-          {
-            "name": "widget_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Widget Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WidgetQueryRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WidgetQueryResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Request Timeout"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
-      "get": {
-        "tags": [
-          "dashboards"
-        ],
-        "summary": "Filter Options",
-        "description": "Choices of a select filter (static options or the ``options_sql`` result).",
-        "operationId": "filter_options_api_dashboards__dashboard_id__filters__name__options_get",
-        "parameters": [
-          {
-            "name": "dashboard_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Dashboard Id"
-            }
-          },
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FilterOptionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/pipelines": {
       "get": {
         "tags": [
@@ -1065,6 +812,163 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Create Connection",
+        "description": "Add a connection to connections.yml (from a connector form or a raw URL).\n\nSecrets typed into a form are written to the project's ``.env`` and only referenced\nfrom the URL. An unreachable source is still saved: see ``check``.",
+        "operationId": "create_connection_api_connections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/{name}": {
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Delete Connection",
+        "description": "Remove a connection from connections.yml (its secrets stay in .env).",
+        "operationId": "delete_connection_api_connections__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Get Connection",
+        "description": "One connection.",
+        "operationId": "get_connection_api_connections__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/connections/{name}:test": {
@@ -1195,14 +1099,247 @@
         }
       }
     },
-    "/api/connections/{name}": {
+    "/api/plugins": {
       "get": {
         "tags": [
-          "connections"
+          "plugins"
         ],
-        "summary": "Get Connection",
-        "description": "One connection.",
-        "operationId": "get_connection_api_connections__name__get",
+        "summary": "List Plugins",
+        "description": "Installed plugins and how this project uses them.",
+        "operationId": "list_plugins_api_plugins_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PluginModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Plugins Api Plugins Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/{name}/settings": {
+      "put": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Put Settings",
+        "description": "Save a plugin's settings to plugins.yml (secrets to .env) and apply them.",
+        "operationId": "put_settings_api_plugins__name__settings_put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugin-selection": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Get Selection",
+        "description": "Which transform engine and dashboard providers the project uses.",
+        "operationId": "get_selection_api_plugin_selection_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSelection"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Put Selection",
+        "description": "Choose the transform engine and/or the dashboard providers (saved to plugins.yml).",
+        "operationId": "put_selection_api_plugin_selection_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSelection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connectors": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "List Connectors",
+        "description": "Installed connectors with the form fields needed to add a connection.",
+        "operationId": "list_connectors_api_connectors_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Connectors Api Connectors Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard-providers": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "List Providers",
+        "description": "Dashboard providers enabled for this project (native and web views).",
+        "operationId": "list_providers_api_dashboard_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardProviderModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Providers Api Dashboard Providers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard-providers/{name}/dashboards": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Provider Dashboards",
+        "description": "Dashboards offered by one provider.",
+        "operationId": "provider_dashboards_api_dashboard_providers__name__dashboards_get",
         "parameters": [
           {
             "name": "name",
@@ -1220,10 +1357,277 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConnectionModel"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardEntryModel"
+                  },
+                  "title": "Response Provider Dashboards Api Dashboard Providers  Name  Dashboards Get"
                 }
               }
             }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "List Dashboards",
+        "description": "Dashboards in ``dashboards/``; invalid files are listed with an ``error``.",
+        "operationId": "list_dashboards_api_dashboards_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardSummaryModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Dashboards Api Dashboards Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Get Dashboard",
+        "description": "Full dashboard spec with every widget's SQL.",
+        "operationId": "get_dashboard_api_dashboards__dashboard_id__get",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Query Widget",
+        "description": "Run a widget's query with filter values; results are cached per lake snapshot.",
+        "operationId": "query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          },
+          {
+            "name": "widget_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Widget Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetQueryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetQueryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Filter Options",
+        "description": "Choices of a select filter (static options or the ``options_sql`` result).",
+        "operationId": "filter_options_api_dashboards__dashboard_id__filters__name__options_get",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dashboard Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -1665,6 +2069,117 @@
         ],
         "title": "ConnectionCheckModel"
       },
+      "ConnectionCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z_][a-z0-9_]*$",
+            "title": "Name"
+          },
+          "connector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector",
+            "description": "Connector key from GET /api/connectors (with `values`)."
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values",
+            "description": "Form values; secret fields are stored in .env, not in YAML."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Raw URL instead of a form; use ${ENV} for secrets."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "replace": {
+            "type": "boolean",
+            "title": "Replace",
+            "description": "Overwrite an existing connection.",
+            "default": false
+          },
+          "test": {
+            "type": "boolean",
+            "title": "Test",
+            "description": "Check the connection after saving.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ConnectionCreate",
+        "description": "Add a connection either from a connector form or from a raw URL."
+      },
+      "ConnectionCreated": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/ConnectionModel"
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionCheckModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Result of the reachability check (when `test` was set)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "connection",
+          "replaced"
+        ],
+        "title": "ConnectionCreated"
+      },
       "ConnectionModel": {
         "properties": {
           "name": {
@@ -1741,6 +2256,56 @@
         ],
         "title": "ConnectionObjectsModel"
       },
+      "ConnectorModel": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Id to pass as `connector` to POST /api/connections."
+          },
+          "plugin": {
+            "type": "string",
+            "title": "Plugin"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "schemes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Schemes"
+          },
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldModel"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "plugin",
+          "title",
+          "description",
+          "schemes",
+          "strategy",
+          "fields"
+        ],
+        "title": "ConnectorModel"
+      },
       "DashboardDetail": {
         "properties": {
           "id": {
@@ -1810,6 +2375,123 @@
           "widgets"
         ],
         "title": "DashboardDetail"
+      },
+      "DashboardEntryModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "webview: page to embed; null for native."
+          },
+          "widget_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widget Count"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "widget_count",
+          "error"
+        ],
+        "title": "DashboardEntryModel"
+      },
+      "DashboardProviderModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "native",
+              "webview"
+            ],
+            "title": "Mode"
+          },
+          "home_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Url",
+            "description": "webview: base URL of the tool."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why the provider could not start."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "mode"
+        ],
+        "title": "DashboardProviderModel"
       },
       "DashboardSummaryModel": {
         "properties": {
@@ -2206,6 +2888,90 @@
         ],
         "title": "FilterSpec",
         "description": "A dashboard filter, bound into widget SQL as ``:name``.\n\nA ``daterange`` filter named ``period`` provides ``:period_from`` and ``:period_to``."
+      },
+      "FormFieldModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "password",
+              "select",
+              "checkbox"
+            ],
+            "title": "Kind"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "secret": {
+            "type": "boolean",
+            "title": "Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "kind",
+          "required",
+          "default",
+          "placeholder",
+          "help",
+          "options",
+          "secret"
+        ],
+        "title": "FormFieldModel"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3065,6 +3831,18 @@
             "title": "Error",
             "description": "Why the spec is invalid (if it is)."
           },
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Transform plugin that builds the models."
+          },
           "spec": {
             "anyOf": [
               {
@@ -3168,6 +3946,18 @@
             ],
             "title": "Error",
             "description": "Why the spec is invalid (if it is)."
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Transform plugin that builds the models."
           }
         },
         "type": "object",
@@ -3180,6 +3970,172 @@
           "path"
         ],
         "title": "PipelineSummary"
+      },
+      "PluginModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "connector",
+                  "transform",
+                  "dashboards"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "Null when the plugin failed to load."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package",
+            "description": "Python distribution providing the plugin."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why the plugin failed to load."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Used by this project right now."
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "False when required settings are missing."
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "Current settings (secrets masked, ${ENV} kept)."
+          },
+          "settings_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Schema",
+            "description": "JSON Schema of the settings (null = nothing to configure)."
+          },
+          "settings_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "description",
+          "version",
+          "active",
+          "configured"
+        ],
+        "title": "PluginModel"
+      },
+      "PluginSelection": {
+        "properties": {
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Active transform (ELT) plugin."
+          },
+          "dashboards": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dashboards",
+            "description": "Enabled dashboard providers in order (null = all installed)."
+          }
+        },
+        "type": "object",
+        "title": "PluginSelection"
+      },
+      "PluginSettingsRequest": {
+        "properties": {
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "New settings. Secret values are stored in .env; empty = keep."
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "title": "PluginSettingsRequest"
       },
       "RunDetail": {
         "properties": {
