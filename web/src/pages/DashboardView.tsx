@@ -55,11 +55,11 @@ export function DashboardView() {
         query={dashboard}
         skeleton={
           <div className="stack">
-            <Skeleton height={28} width="30%" />
+            <Skeleton height={22} width="30%" />
             <div className="dash-grid">
               {[3, 3, 3, 3, 6, 6].map((w, i) => (
                 <div className={`widget w-${w}`} key={i}>
-                  <Skeleton height={w === 3 ? 90 : 260} />
+                  <Skeleton height={w === 3 ? 60 : 220} />
                 </div>
               ))}
             </div>
@@ -71,12 +71,12 @@ export function DashboardView() {
             <PageHeader
               title={dash.title}
               subtitle={dash.description ?? undefined}
-              breadcrumb={<Link to="/dashboards">Dashboards</Link>}
+              breadcrumb={<Link to="/dashboards?provider=native">Dashboards</Link>}
               actions={
                 <>
                   {dash.refresh ? (
                     <span className="chip" title="Auto-refresh interval">
-                      <Icon name="clock" size={12} /> every {dash.refresh}
+                      <Icon name="clock" size={11} /> every {dash.refresh}
                     </span>
                   ) : null}
                   <button

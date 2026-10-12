@@ -2,7 +2,7 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import { useEffect, useRef } from "react";
 
 import type { TableDetail } from "../api/types";
-import { cssVar } from "../theme/chartTheme";
+import { cssPx, cssVar } from "../theme/chartTheme";
 import { useTheme } from "../theme/context";
 import { completionEntries, type CompletionKind } from "./completion";
 import { monaco, type Monaco } from "./monaco";
@@ -134,14 +134,16 @@ export function SqlEditor({
       loading={<div className="skeleton" style={{ height: "100%" }} />}
       options={{
         minimap: { enabled: false },
-        fontSize: 13,
-        fontFamily: "ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace",
+        fontSize: cssPx("--editor-font-size", 12),
+        lineHeight: Math.round(cssPx("--editor-font-size", 12) * 1.5),
+        fontFamily: cssVar("--font-mono") || "ui-monospace, Consolas, monospace",
+        lineNumbersMinChars: 3,
         scrollBeyondLastLine: false,
         automaticLayout: true,
         tabSize: 2,
         wordWrap: "on",
         renderLineHighlight: "line",
-        padding: { top: 10, bottom: 10 },
+        padding: { top: 6, bottom: 6 },
         suggest: { showWords: false },
         quickSuggestions: { other: true, comments: false, strings: false },
       }}

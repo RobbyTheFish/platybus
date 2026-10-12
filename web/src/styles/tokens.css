@@ -103,7 +103,65 @@
 :root {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-  --radius: 8px;
-  --radius-sm: 6px;
-  --sidebar-width: 224px;
+  --radius: 6px;
+  --radius-sm: 4px;
+
+  /*
+   * Density scale. Every size in app.css comes from these variables, so the whole
+   * UI can be made denser or roomier here (never with zoom/transform).
+   */
+  --fs-2xs: 10.5px; /* type hints, versions */
+  --fs-xs: 11px; /* captions, badges, table headers */
+  --fs-sm: 12px; /* tables, small buttons */
+  --fs-base: 12.5px; /* body text */
+  --fs-md: 13px; /* card titles */
+  --fs-lg: 14px; /* dialog titles, brand */
+  --fs-xl: 15px;
+  --fs-h1: 17px; /* page title */
+  --fs-kpi: 22px;
+  --fs-kpi-sm: 20px;
+  --line-height: 1.4;
+
+  --sp-1: 4px;
+  --sp-2: 6px;
+  --sp-3: 8px;
+  --sp-4: 10px;
+  --sp-5: 12px;
+  --sp-6: 14px;
+  --sp-7: 16px;
+  --sp-8: 20px;
+  --sp-9: 32px;
+
+  --control-h: 26px; /* buttons, inputs */
+  --control-h-sm: 22px;
+  --control-h-xs: 18px; /* inline icon buttons, chips */
+  --chip-h-sm: 16px;
+  --nav-item-h: 28px;
+  --topbar-h: 38px;
+  --brand-size: 22px;
+  --sidebar-width: 184px;
+  --side-panel-width: 220px; /* catalog tree, SQL history */
+  --card-min-width: 220px;
+  --dialog-width: 380px;
+  --dialog-width-lg: 620px;
+
+  /* read by JS: ECharts, Monaco and widget heights follow the density too */
+  --chart-font-size: 11px;
+  --chart-font-size-sm: 10px;
+  --chart-height: 220px;
+  --kpi-height: 44px;
+  --table-height: 320px;
+  --editor-font-size: 12px;
+}
+
+/* Touch screens keep comfortable tap targets while the type stays compact. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 34px;
+    --control-h-sm: 30px;
+    --control-h-xs: 26px;
+    --nav-item-h: 38px;
+    --topbar-h: 44px;
+    --fs-base: 13px;
+  }
 }

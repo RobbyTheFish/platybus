@@ -4,7 +4,7 @@ import { isApiError } from "../api/client";
 import { errorMessage } from "../lib/errors";
 import { Icon } from "./Icon";
 
-export function Skeleton({ height = 16, width }: { height?: number | string; width?: number | string }) {
+export function Skeleton({ height = 14, width }: { height?: number | string; width?: number | string }) {
   return <div className="skeleton" style={{ height, width }} aria-hidden="true" />;
 }
 
@@ -37,7 +37,7 @@ export function ErrorState({
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty-state">
-      <img src="/mark.png" alt="" width={56} height={56} />
+      <img src="/mark.png" alt="" width={40} height={40} />
       <strong>{title}</strong>
       {children ? <div className="empty-body">{children}</div> : null}
     </div>
@@ -77,9 +77,9 @@ export function QueryState<T>({
       <>
         {skeleton ?? (
           <div className="stack">
-            <Skeleton height={20} width="40%" />
-            <Skeleton height={14} />
-            <Skeleton height={14} width="80%" />
+            <Skeleton height={16} width="40%" />
+            <Skeleton height={12} />
+            <Skeleton height={12} width="80%" />
           </div>
         )}
       </>
