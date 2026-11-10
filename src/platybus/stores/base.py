@@ -57,6 +57,15 @@ class StoreBackend(Protocol):
         """Load extensions, create secrets and ATTACH the store as ``name``. Idempotent."""
         ...
 
+    def attach_sql(self) -> list[str]:
+        """The statements :meth:`attach` runs, in order (INSTALL/LOAD, CREATE SECRET,
+        ATTACH).
+
+        They let another DuckDB process attach the same store (the dbt worker replays
+        them). They contain credentials: never log or persist them.
+        """
+        ...
+
     def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
         """Snapshots, newest first (empty when the store has none)."""
         ...
@@ -83,8 +92,16 @@ class BaseStore:
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
 
-    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+    def prepare(self) -> None:
+        """Local side effects needed before attaching (e.g. create a directory)."""
+
+    def attach_sql(self) -> list[str]:
         raise NotImplementedError
+
+    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+        self.prepare()
+        for statement in self.attach_sql():
+            con.execute(statement)
 
     def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
         return []

@@ -311,3 +311,32 @@ def test_masked_settings() -> None:
     assert manage.masked_settings(
         {"url": "postgres://u:pw@h/db", "token": "abc", "port": 5432, "secret": ""}
     ) == {"url": "postgres://u:***@h/db", "token": "***", "port": 5432, "secret": ""}
+
+
+def test_attach_sql_lets_another_process_attach_the_store(project_dir: Path) -> None:
+    """The dbt worker replays these statements in its own DuckDB process."""
+    project = write_stores(project_dir, "lake", lake={"type": "ducklake"}, wh={"type": "duckdb"})
+    with Engine.open(project) as engine:
+        engine.run("create table raw.t as select 5 as v")
+        statements = engine.stores["lake"].attach_sql()
+    assert statements[-1].startswith("ATTACH IF NOT EXISTS 'ducklake:sqlite:")
+    con = duckdb.connect()
+    for statement in statements:
+        con.execute(statement)
+    assert con.execute("select v from lake.raw.t").fetchone() == (5,)
+    con.close()
+    wh = create_store(project, "wh")
+    assert wh.attach_sql()[0].startswith("ATTACH IF NOT EXISTS '")
+
+
+def test_secret_setting_names() -> None:
+    for key in ("password", "s3_secret_access_key", "TOKEN", "client_secret", "api_key"):
+        assert manage.is_secret_key(key), key
+    for key in ("host", "access_key_id", "warehouse", "uri", "unique_key_column"):
+        assert not manage.is_secret_key(key), key
+
+
+def test_snapshot_version_is_exact(engine: Engine) -> None:
+    engine.run("create table raw.s as select 1 as a")
+    snapshot = engine.snapshots("raw.s")[0]
+    assert snapshot.version == str(snapshot.snapshot_id)

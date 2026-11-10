@@ -90,6 +90,7 @@ def snapshots(
             changes=s.changes,
             author=s.author,
             commit_message=s.commit_message,
+            version=s.version or str(s.snapshot_id),
         )
         for s in ctx.engine.snapshots(table, store)[:limit]
     ]

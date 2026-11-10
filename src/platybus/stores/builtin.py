@@ -50,8 +50,14 @@ class DuckLakeStore(BaseStore):
         super().__init__(name)
         self.format = table_format
 
-    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+    def prepare(self) -> None:
         self.format.store.ensure()
+
+    def attach_sql(self) -> list[str]:
+        return self.format.attach_sql()
+
+    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+        self.prepare()
         self.format.attach(con)
 
     def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
@@ -126,13 +132,15 @@ class DuckDBStore(BaseStore):
         self.path = path
         self.read_only = read_only
 
-    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+    def prepare(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def attach_sql(self) -> list[str]:
         options = " (READ_ONLY)" if self.read_only else ""
-        con.execute(
+        return [
             f"ATTACH IF NOT EXISTS {quote_literal(self.path.as_posix())} "
             f"AS {quote_ident(self.name)}{options}"
-        )
+        ]
 
     def describe(self) -> dict[str, str]:
         return {"catalog": "duckdb", "location": self.path.as_posix()}

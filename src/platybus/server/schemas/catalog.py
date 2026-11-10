@@ -41,3 +41,8 @@ class SnapshotModel(BaseModel):
     changes: dict[str, list[str]]
     author: str | None
     commit_message: str | None
+    version: str = Field(
+        ...,
+        description="Exact value to use in AT (VERSION => ...); use this, not "
+        "snapshot_id, which may lose precision in JavaScript.",
+    )

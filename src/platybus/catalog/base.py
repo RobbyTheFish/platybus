@@ -19,6 +19,13 @@ class Snapshot:
     changes: dict[str, list[str]] = field(default_factory=dict)
     author: str | None = None
     commit_message: str | None = None
+    #: Exact value for ``AT (VERSION => ...)``. Iceberg snapshot ids exceed the range
+    #: JavaScript numbers represent exactly, so clients must use this string.
+    version: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.version is None:
+            object.__setattr__(self, "version", str(self.snapshot_id))
 
 
 class TableFormat(Protocol):

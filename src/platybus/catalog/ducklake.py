@@ -134,11 +134,11 @@ class DuckLakeFormat:
             return f"sqlite:{path.as_posix()}"
         return f"postgres:{postgres_url_to_dsn(self.catalog_url)}"
 
-    def configure_storage(self, con: duckdb.DuckDBPyConnection) -> None:
+    def storage_secret_sql(self) -> str | None:
+        """``CREATE SECRET`` giving DuckDB access to the S3 store (``None`` for local files)."""
         s3 = self.store.s3
         if s3 is None:
-            return
-        load_extension(con, "httpfs")
+            return None
         options = [
             "TYPE s3",
             f"REGION {quote_literal(s3.region)}",
@@ -154,20 +154,43 @@ class DuckLakeFormat:
             if s3.session_token:
                 options.append(f"SESSION_TOKEN {quote_literal(s3.session_token)}")
         secret_name = quote_ident(f"platybus_store_{self.name}")
-        con.execute(f"CREATE OR REPLACE SECRET {secret_name} ({', '.join(options)})")
+        return f"CREATE OR REPLACE SECRET {secret_name} ({', '.join(options)})"
+
+    def configure_storage(self, con: duckdb.DuckDBPyConnection) -> None:
+        secret = self.storage_secret_sql()
+        if secret is None:
+            return
+        load_extension(con, "httpfs")
+        con.execute(secret)
+
+    def attach_statement(self) -> str:
+        target = quote_literal("ducklake:" + self._metadata_target())
+        # Inlining is disabled so table data always lands as Parquet in the store.
+        return (
+            f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} "
+            f"(DATA_PATH {quote_literal(self.data_path)}, DATA_INLINING_ROW_LIMIT 0)"
+        )
+
+    def attach_sql(self) -> list[str]:
+        """Statements equivalent to :meth:`attach` (they contain credentials)."""
+        extensions = ["ducklake", self.backend]
+        secret = self.storage_secret_sql()
+        if secret is not None:
+            extensions.append("httpfs")
+        statements = [f"INSTALL {ext}" for ext in extensions] + [
+            f"LOAD {ext}" for ext in extensions
+        ]
+        if secret is not None:
+            statements.append(secret)
+        statements.append(self.attach_statement())
+        return statements
 
     def attach(self, con: duckdb.DuckDBPyConnection) -> None:
         load_extension(con, "ducklake")
         load_extension(con, self.backend)
         self.configure_storage(con)
-        target = quote_literal("ducklake:" + self._metadata_target())
-        # Inlining is disabled so table data always lands as Parquet in the store.
-        sql = (
-            f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} "
-            f"(DATA_PATH {quote_literal(self.data_path)}, DATA_INLINING_ROW_LIMIT 0)"
-        )
         try:
-            con.execute(sql)
+            con.execute(self.attach_statement())
         except duckdb.Error as exc:
             secrets = [v for v in (self.store.s3.secret if self.store.s3 else None,) if v]
             raise CatalogError(

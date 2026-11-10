@@ -61,8 +61,14 @@ class StoreCheck:
     latency_ms: float = 0.0
 
 
+#: Setting names ending like this hold secrets too (``s3_secret_access_key``).
+_SECRET_SUFFIXES = ("password", "secret", "token", "secret_key", "secret_access_key", "api_key")
+
+
 def is_secret_key(key: str) -> bool:
-    return key.lower() in SENSITIVE_KEYS
+    """Whether a store setting holds a secret (kept in ``.env``, masked on display)."""
+    lowered = key.lower()
+    return lowered in SENSITIVE_KEYS or lowered.endswith(_SECRET_SUFFIXES)
 
 
 def masked_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
