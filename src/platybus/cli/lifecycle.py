@@ -8,12 +8,18 @@ from typing import Annotated
 
 import typer
 
+from platybus.cli._context import current_target
 from platybus.cli._output import console, fail, print_json, render_table
-from platybus.config import load_project
+from platybus.config import Project, load_project
 from platybus.config.runtime import Mode
 from platybus.deploy.lite import start_detached, stop_lite
 from platybus.deploy.state import read_state, running_server
 from platybus.errors import PlatybusError
+from platybus.hub import Hub
+
+
+def _label(target: Hub | Project) -> str:
+    return "hub" if isinstance(target, Hub) else "project"
 
 
 def up(
@@ -38,14 +44,18 @@ def up(
 ) -> None:
     """Start the platform (API, scheduler and web UI).
 
-    Without --lite starts full mode with docker compose (SeaweedFS, Postgres, Platybus).
+    In a hub directory this serves every project of the hub. In a project directory
+    it serves that project: full mode with docker compose (SeaweedFS, Postgres,
+    Platybus), or one local process with --lite.
 
     Example: platybus up --lite
     """
-    project = load_project()
+    project = current_target()
     bind_host = host or project.config.server.host
     bind_port = port or project.config.server.port
-    if not lite:
+    if isinstance(project, Hub):
+        lite = True  # a hub runs as one local process; stores decide where data lives
+    if not lite and isinstance(project, Project):
         from platybus.deploy import full
 
         state = full.up(project, host=bind_host, port=bind_port, image=image, build=build)
@@ -56,7 +66,7 @@ def up(
         raise fail("--image and --build apply to full mode only (drop --lite)")
     if detach:
         state = start_detached(project, bind_host, bind_port)
-        console.print(f"[green]Platybus (lite) is running[/] at {state.url} (pid {state.pid})")
+        console.print(f"[green]Platybus is running[/] at {state.url} (pid {state.pid})")
         console.print("Stop it with: platybus down")
         return
     live = running_server(project)
@@ -65,7 +75,7 @@ def up(
     from platybus.server.run import serve
 
     console.print(
-        f"[green]Platybus (lite)[/] serving [bold]{project.name}[/] at "
+        f"[green]Platybus[/] serving {_label(project)} [bold]{project.name}[/] at "
         f"http://{'127.0.0.1' if bind_host == '0.0.0.0' else bind_host}:{bind_port} "  # noqa: S104
         "[dim](Ctrl+C to stop)[/]"
     )
@@ -84,9 +94,11 @@ def down(
     """
     from platybus.deploy import full
 
-    project = load_project()
+    project = current_target()
     state = read_state(project)
-    if (state is not None and state.mode == "full") or full.is_deployed(project):
+    if isinstance(project, Project) and (
+        (state is not None and state.mode == "full") or full.is_deployed(project)
+    ):
         full.down(project, volumes=volumes)
         console.print("[green]stopped[/]" + (" (volumes deleted)" if volumes else ""))
         return
@@ -106,12 +118,13 @@ def status(
     """
     from platybus.deploy import full
 
-    project = load_project()
+    project = current_target()
     state = running_server(project)
     services: list[full.ServiceStatus] = []
     services_error: str | None = None
-    if (state is not None and state.mode == "full") or (
-        state is None and full.is_deployed(project)
+    if isinstance(project, Project) and (
+        (state is not None and state.mode == "full")
+        or (state is None and full.is_deployed(project))
     ):
         try:
             services = full.services_status(project)
@@ -121,6 +134,10 @@ def status(
         print_json(
             {
                 "project": project.name,
+                "kind": _label(project),
+                "projects": (
+                    [ref.id for ref in project.refs()] if isinstance(project, Hub) else None
+                ),
                 "running": state is not None,
                 "mode": state.mode if state else None,
                 "url": state.url if state else None,
@@ -156,12 +173,13 @@ def logs(
     from platybus.deploy import full
     from platybus.deploy.lite import tail_log
 
-    project = load_project()
+    project = current_target()
     state = read_state(project)
-    use_full = (state is not None and state.mode == "full") or (
-        state is None and full.is_deployed(project)
+    use_full = isinstance(project, Project) and (
+        (state is not None and state.mode == "full")
+        or (state is None and full.is_deployed(project))
     )
-    if use_full:
+    if use_full and isinstance(project, Project):
         lines = full.logs(project, service=service, tail=tail, follow=follow)
     elif service is not None and service != "platybus":
         raise fail("lite mode has a single service; omit SERVICE")
@@ -181,7 +199,7 @@ def open_ui(
 
     Example: platybus open
     """
-    project = load_project()
+    project = current_target()
     state = running_server(project)
     if state is None:
         raise fail("platybus is not running (start it with `platybus up`)")
@@ -192,6 +210,9 @@ def open_ui(
 
 def server(
     project_dir: Annotated[Path, typer.Option("--project", help="Project directory.")] = Path(),
+    hub_dir: Annotated[
+        Path | None, typer.Option("--hub", help="Hub directory (serves all its projects).")
+    ] = None,
     host: Annotated[str | None, typer.Option("--host", help="Bind address.")] = None,
     port: Annotated[int | None, typer.Option("--port", help="HTTP port.")] = None,
     mode: Annotated[str, typer.Option("--mode", help="lite or full.")] = "lite",
@@ -207,7 +228,7 @@ def server(
 
     if mode not in ("lite", "full"):
         raise fail("--mode must be lite or full")
-    project = load_project(project_dir)
+    project: Hub | Project = Hub.open(hub_dir) if hub_dir else load_project(project_dir)
     resolved: Mode = "full" if mode == "full" else "lite"
     serve(
         project,

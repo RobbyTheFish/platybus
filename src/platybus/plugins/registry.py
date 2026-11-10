@@ -51,6 +51,11 @@ def _register_connectors(loaded: LoadedPlugin) -> None:
         return
     for spec in loaded.plugin.connectors:
         connector_registry.register(spec.cls)
+    if loaded.plugin.stores:
+        from platybus.stores.registry import register_store
+
+        for store in loaded.plugin.stores:
+            register_store(store)
 
 
 def load_plugins(*, refresh: bool = False) -> dict[str, LoadedPlugin]:

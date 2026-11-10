@@ -26,7 +26,7 @@ _ERRORS: dict[int | str, dict[str, object]] = {
 
 
 @router.post(
-    "/api/sql",
+    "/sql",
     response_model=SqlResponse,
     responses={
         **_ERRORS,
@@ -72,7 +72,7 @@ def run_sql(
     )
 
 
-@router.post("/api/queries/{query_id}:cancel", response_model=CancelResponse)
+@router.post("/queries/{query_id}:cancel", response_model=CancelResponse)
 def cancel_query(query_id: str, ctx: Annotated[AppContext, Depends(get_context)]) -> CancelResponse:
     """Interrupt a running query started with the same ``query_id``."""
     return CancelResponse(query_id=query_id, cancelled=ctx.engine.cancel(query_id))

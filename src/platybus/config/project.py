@@ -102,7 +102,12 @@ class PlatybusConfig(StrictModel):
 
     version: Literal[1] = Field(1, description="Config format version.")
     name: Annotated[str, Field(pattern=NAME_PATTERN, max_length=64)] = Field(
-        ..., description="Project name."
+        ..., description="Project id: unique in a hub, used in API paths."
+    )
+    title: str | None = Field(None, max_length=120, description="Display name.")
+    description: str | None = Field(None, max_length=2000, description="What it is for.")
+    labels: dict[str, str] = Field(
+        default_factory=dict, description="Free-form key/value labels, e.g. env: dev."
     )
     server: ServerConfig = Field(default_factory=ServerConfig)  # type: ignore[arg-type]
     storage: StorageConfig = Field(default_factory=StorageConfig)  # type: ignore[arg-type]

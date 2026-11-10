@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 import duckdb
 
 from platybus.catalog.base import Snapshot
-from platybus.catalog.meta import META_SCHEMA, META_TABLES
+from platybus.catalog.meta import DATA_SCHEMAS, META_SCHEMA, ensure_meta, ensure_schemas
 from platybus.config.runtime import LAKE_PREFIX
 from platybus.config.secrets import mask, redact
 from platybus.errors import CatalogError, ConfigError
@@ -181,45 +181,9 @@ class DuckLakeFormat:
         return [unquote(pw)] if pw else []
 
     def bootstrap(self, con: duckdb.DuckDBPyConnection) -> None:
-        lake = quote_ident(self.name)
-        existing = {
-            row[0]
-            for row in con.execute(
-                "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ?", [self.name]
-            ).fetchall()
-        }
-        for schema in DEFAULT_SCHEMAS:
-            if schema not in existing:
-                self._tolerate_race(
-                    con, f"CREATE SCHEMA IF NOT EXISTS {lake}.{quote_ident(schema)}"
-                )
-        tables = {
-            row[0]
-            for row in con.execute(
-                "SELECT table_name FROM duckdb_tables() WHERE database_name = ? "
-                "AND schema_name = ?",
-                [self.name, META_SCHEMA],
-            ).fetchall()
-        }
-        for table, columns in META_TABLES.items():
-            if table in tables:
-                continue
-            cols = ", ".join(f"{quote_ident(c)} {t}" for c, t in columns)
-            self._tolerate_race(
-                con,
-                f"CREATE TABLE IF NOT EXISTS {lake}.{quote_ident(META_SCHEMA)}."
-                f"{quote_ident(table)} ({cols})",
-            )
-
-    @staticmethod
-    def _tolerate_race(con: duckdb.DuckDBPyConnection, sql: str) -> None:
-        """Run DDL that may race with another process doing the same (conflict = fine)."""
-        try:
-            con.execute(sql)
-        except duckdb.Error as exc:
-            text = str(exc).lower()
-            if "already exists" not in text and "conflict" not in text:
-                raise CatalogError(f"lake bootstrap failed: {exc}") from exc
+        """Create the conventional data schemas and the Platybus service tables."""
+        ensure_schemas(con, self.name, DATA_SCHEMAS)
+        ensure_meta(con, self.name)
 
     def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
         rows = con.execute(

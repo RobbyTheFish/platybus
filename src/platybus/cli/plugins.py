@@ -6,8 +6,8 @@ from typing import Annotated
 
 import typer
 
+from platybus.cli._context import current_project
 from platybus.cli._output import console, print_json, render_table
-from platybus.config import load_project
 from platybus.errors import ProjectNotFoundError
 from platybus.plugins import manage
 from platybus.plugins.registry import load_plugins
@@ -27,7 +27,7 @@ def plugins(
     if ctx.invoked_subcommand is not None:
         return
     try:
-        project = load_project()
+        project = current_project()
     except ProjectNotFoundError:
         project = None
     if project is not None:
@@ -95,6 +95,6 @@ def use(
 
     Example: platybus plugins use --transform dbt --dashboards native --dashboards superset
     """
-    project = load_project()
+    project = current_project()
     manage.set_selection(project, transform=transform, dashboards=dashboards or None)
     console.print("[green]saved[/] plugins.yml (restart `platybus up` to apply)")

@@ -12,6 +12,7 @@ import duckdb
 from platybus.config.secrets import redact
 from platybus.errors import PipelineError, QueryTimeoutError
 from platybus.sqlutil import quote_ident, quote_qualified
+from platybus.stores.base import StoreBackend
 
 ObjectKind = Literal["table", "view"]
 
@@ -113,3 +114,58 @@ def merge_statement(target: str, source_sql: str, keys: list[str]) -> str:
         f"MERGE INTO {target} AS tgt USING (\n{source_sql}\n) AS src ON ({on}) "
         "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
     )
+
+
+# ---------------------------------------------------------------------- store-aware DDL/DML
+# Stores differ in what they support through DuckDB (see StoreCapabilities); these
+# helpers pick the statement that works and are the only place that knows the fallbacks.
+def create_table_as(
+    con: duckdb.DuckDBPyConnection, store: StoreBackend, schema: str, name: str, select_sql: str
+) -> None:
+    """(Re)create ``schema.name`` in ``store`` from a query.
+
+    Uses ``CREATE OR REPLACE TABLE`` where available; otherwise DROP + CREATE, which is
+    not atomic: a failure in between leaves the table missing until the next run.
+    """
+    target = qualified(store.name, schema, name)
+    if store.capabilities.replace_table:
+        con.execute(f"CREATE OR REPLACE TABLE {target} AS\n{select_sql}\n")
+        return
+    con.execute(f"DROP TABLE IF EXISTS {target}")
+    con.execute(f"CREATE TABLE {target} AS\n{select_sql}\n")
+
+
+def create_view(
+    con: duckdb.DuckDBPyConnection, store: StoreBackend, schema: str, name: str, select_sql: str
+) -> bool:
+    """Create or replace a view; ``False`` (nothing done) if the store has no views."""
+    if not store.capabilities.views:
+        return False
+    target = qualified(store.name, schema, name)
+    con.execute(f"CREATE OR REPLACE VIEW {target} AS\n{select_sql}\n")
+    return True
+
+
+def upsert(
+    con: duckdb.DuckDBPyConnection,
+    store: StoreBackend,
+    schema: str,
+    name: str,
+    source_sql: str,
+    keys: list[str],
+) -> None:
+    """Insert the rows of ``source_sql`` into ``schema.name``, replacing rows with equal keys."""
+    target = qualified(store.name, schema, name)
+    if store.capabilities.merge:
+        con.execute(merge_statement(target, source_sql, keys))
+        return
+    cols = column_list(keys)
+    source = f"(\n{source_sql}\n) AS src"
+    con.execute("BEGIN")
+    try:
+        con.execute(f"DELETE FROM {target} WHERE ({cols}) IN (SELECT {cols} FROM {source})")
+        con.execute(f"INSERT INTO {target} BY NAME SELECT * FROM {source}")
+        con.execute("COMMIT")
+    except duckdb.Error:
+        con.execute("ROLLBACK")
+        raise

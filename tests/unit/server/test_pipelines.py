@@ -180,13 +180,13 @@ def test_service_started_with_app(project_dir: Path) -> None:
 def test_openapi_lists_pipeline_routes(client: TestClient) -> None:
     paths = client.get("/api/openapi.json").json()["paths"]
     for path in (
-        "/api/pipelines",
-        "/api/pipelines/{name}",
-        "/api/pipelines/{name}:run",
-        "/api/runs",
-        "/api/runs/{run_id}",
-        "/api/models",
-        "/api/models/{schema}/{name}",
+        "/api/projects/{project_id}/pipelines",
+        "/api/projects/{project_id}/pipelines/{name}",
+        "/api/projects/{project_id}/pipelines/{name}:run",
+        "/api/projects/{project_id}/runs",
+        "/api/projects/{project_id}/runs/{run_id}",
+        "/api/projects/{project_id}/models",
+        "/api/projects/{project_id}/models/{schema}/{name}",
     ):
         assert path in paths
-    assert "202" in paths["/api/pipelines/{name}:run"]["post"]["responses"]
+    assert "202" in paths["/api/projects/{project_id}/pipelines/{name}:run"]["post"]["responses"]

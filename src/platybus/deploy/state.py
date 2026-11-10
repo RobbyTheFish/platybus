@@ -8,10 +8,22 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-
-from platybus.config.loader import Project
+from typing import Protocol
 
 STATE_FILE = "server.json"
+
+
+class Served(Protocol):
+    """Something `platybus up` serves: a hub, or a project served directly."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def root(self) -> Path: ...
+
+    @property
+    def state_dir(self) -> Path: ...
 
 
 @dataclass(frozen=True)
@@ -32,11 +44,11 @@ class ServerState:
         return f"http://{host}:{self.port}"
 
 
-def state_path(project: Project) -> Path:
+def state_path(project: Served) -> Path:
     return project.state_dir / STATE_FILE
 
 
-def read_state(project: Project) -> ServerState | None:
+def read_state(project: Served) -> ServerState | None:
     path = state_path(project)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -45,7 +57,7 @@ def read_state(project: Project) -> ServerState | None:
         return None
 
 
-def write_state(project: Project, state: ServerState) -> None:
+def write_state(project: Served, state: ServerState) -> None:
     path = state_path(project)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = asdict(state)
@@ -56,7 +68,7 @@ def write_state(project: Project, state: ServerState) -> None:
     tmp.replace(path)
 
 
-def clear_state(project: Project, *, pid: int | None = None) -> None:
+def clear_state(project: Served, *, pid: int | None = None) -> None:
     """Remove the state file (only if it still belongs to ``pid`` when given)."""
     current = read_state(project)
     if current is None:
@@ -76,8 +88,15 @@ def check_health(url: str, *, timeout: float = 1.0, token: str | None = None) ->
         return body
 
 
-def running_server(project: Project) -> ServerState | None:
-    """State of a live server for this project, or ``None``."""
+def serves(health: dict[str, object], name: str) -> bool:
+    """Whether a server's health body says it serves hub or project ``name``."""
+    projects = health.get("projects")
+    listed = isinstance(projects, list) and name in projects
+    return listed or health.get("project") == name or health.get("hub") == name
+
+
+def running_server(project: Served) -> ServerState | None:
+    """State of a live server started for this hub or project, or ``None``."""
     state = read_state(project)
     if state is None:
         return None
@@ -85,6 +104,6 @@ def running_server(project: Project) -> ServerState | None:
         health = check_health(state.url)
     except (OSError, ValueError):
         return None
-    if health.get("project") != project.name:
+    if not serves(health, project.name):
         return None
     return state

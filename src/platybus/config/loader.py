@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from platybus.config.connections import ConnectionConfig, ConnectionsFile
 from platybus.config.env import build_environ, interpolate_tree
 from platybus.config.project import PlatybusConfig
+from platybus.config.stores import STORES_FILE, StoreConfig, StoresFile
 from platybus.errors import ConfigError, NotFoundError, ProjectNotFoundError
 
 PROJECT_FILE = "platybus.yml"
@@ -74,10 +75,22 @@ class Project:
     config: PlatybusConfig
     connections: dict[str, ConnectionConfig] = field(default_factory=dict)
     environ: dict[str, str] = field(default_factory=dict, repr=False)
+    #: Stores by name, in file order (settings keep their ``${ENV}`` references).
+    stores: dict[str, StoreConfig] = field(default_factory=dict)
+    #: Name of the primary store: the target of pipelines and models.
+    default_store: str = "lake"
 
     @property
     def name(self) -> str:
         return self.config.name
+
+    @property
+    def title(self) -> str:
+        return self.config.title or self.config.name
+
+    @property
+    def stores_file(self) -> Path:
+        return self.root / STORES_FILE
 
     @property
     def state_dir(self) -> Path:
@@ -124,6 +137,22 @@ def load_connections(path: Path) -> dict[str, ConnectionConfig]:
     return dict(parsed.root)
 
 
+def load_stores(root: Path, config: PlatybusConfig) -> tuple[dict[str, StoreConfig], str]:
+    """Stores of a project and the primary one.
+
+    Without ``stores.yml`` (or with an empty one) the project has a single implicit
+    DuckLake store named after ``catalog.name`` and configured by ``storage:`` /
+    ``catalog:`` in ``platybus.yml`` (the pre-stores layout).
+    """
+    path = root / STORES_FILE
+    if path.is_file():
+        parsed = validate_model(StoresFile, read_yaml(path) or {}, source=STORES_FILE)
+        if parsed.stores and parsed.primary:
+            return dict(parsed.stores), parsed.primary
+    name = config.catalog.name
+    return {name: StoreConfig(type="ducklake")}, name
+
+
 def load_project(start: Path | None = None) -> Project:
     """Load the project containing ``start`` (default: cwd)."""
     root = find_project_root(start)
@@ -144,4 +173,12 @@ def load_project(start: Path | None = None) -> Project:
         PlatybusConfig, interpolate_tree(raw, environ, where=PROJECT_FILE), source=PROJECT_FILE
     )
     connections = load_connections(root / CONNECTIONS_FILE)
-    return Project(root=root, config=config, connections=connections, environ=environ)
+    stores, default_store = load_stores(root, config)
+    return Project(
+        root=root,
+        config=config,
+        connections=connections,
+        environ=environ,
+        stores=stores,
+        default_store=default_store,
+    )

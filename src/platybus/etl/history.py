@@ -139,7 +139,7 @@ _COLUMNS = "run_id, pipeline, trigger, status, started_at, finished_at, error, s
 
 
 def _table(engine: Engine) -> str:
-    return qualified(engine.lake, META_SCHEMA, "runs")
+    return qualified(engine.meta_catalog, META_SCHEMA, "runs")
 
 
 def _write(engine: Engine, sql: str, params: list[Any]) -> None:

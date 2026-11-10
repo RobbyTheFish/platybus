@@ -6,13 +6,17 @@ in-process CLI client, so both return exactly the same shapes.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from platybus.config.loader import Project
+import yaml
+
+from platybus.config.loader import Project, validate_model
+from platybus.config.pipelines import PipelineSpec
 from platybus.engine import Engine
-from platybus.errors import ConfigError, NotFoundError, PlatybusError
+from platybus.errors import ConfigError, InvalidRequestError, NotFoundError, PlatybusError
 from platybus.etl import history
 from platybus.etl.checks import expand_checks
 from platybus.etl.history import RunResult
@@ -158,3 +162,39 @@ def model_detail(engine: Engine, project: Project, ref: str) -> dict[str, Any]:
         "compiled_sql": detail.compiled_sql,
         "compile_error": detail.compile_error,
     }
+
+
+# ---------------------------------------------------------------------- editing
+_PIPELINE_HEADER = "# Pipeline saved from the Platybus UI/API. Safe to edit by hand.\n"
+
+
+def save_pipeline(project: Project, name: str, spec: dict[str, Any]) -> PipelineSpec:
+    """Validate ``spec`` and write it to ``pipelines/<name>.yml``."""
+    if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
+        raise InvalidRequestError(
+            f"invalid pipeline name '{name}': use lowercase letters, digits and underscores"
+        )
+    data = {"name": name, **{k: v for k, v in spec.items() if k != "name"}}
+    if spec.get("name") not in (None, name):
+        raise InvalidRequestError(f"spec name '{spec.get('name')}' does not match '{name}'")
+    parsed = validate_model(PipelineSpec, data, source=f"pipeline {name}")
+    project.pipelines_dir.mkdir(parents=True, exist_ok=True)
+    for item in scan_pipelines(project):
+        if item.name == name and item.path.stem != name:
+            raise InvalidRequestError(
+                f"pipeline '{name}' is defined in {item.path.name}; edit that file instead"
+            )
+    path = project.pipelines_dir / f"{name}.yml"
+    body = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=False)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(_PIPELINE_HEADER + body, encoding="utf-8")
+    tmp.replace(path)
+    return parsed
+
+
+def delete_pipeline(project: Project, name: str) -> None:
+    for item in scan_pipelines(project):
+        if item.name == name:
+            item.path.unlink()
+            return
+    raise NotFoundError(f"pipeline '{name}' not found in pipelines/")

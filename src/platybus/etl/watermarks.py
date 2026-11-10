@@ -41,7 +41,7 @@ def safe_type(value_type: str) -> str:
 
 
 def _table(engine: Engine) -> str:
-    return qualified(engine.lake, META_SCHEMA, "watermarks")
+    return qualified(engine.meta_catalog, META_SCHEMA, "watermarks")
 
 
 def get_watermark(engine: Engine, pipeline: str, target: str) -> Watermark | None:

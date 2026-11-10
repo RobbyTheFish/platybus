@@ -13,6 +13,10 @@ from platybus.errors import AlreadyExistsError, InvalidRequestError, NotFoundErr
 
 NAME_PLACEHOLDER = "__PROJECT_NAME__"
 DEFAULT_TEMPLATE = "default"
+#: Built-in templates: ``default`` is a small runnable demo, ``empty`` only the skeleton.
+TEMPLATES = ("default", "empty")
+#: Directories every project has (created even when a template ships no files for them).
+PROJECT_DIRS = ("pipelines", "models", "dashboards", "seeds")
 #: Files where NAME_PLACEHOLDER is substituted. Other files (SQL models with Jinja) are
 #: copied byte-for-byte.
 _RENDERED = {"platybus.yml", "README.md"}
@@ -63,9 +67,13 @@ def available_examples() -> list[str]:
     return sorted(p.name for p in examples.iterdir() if p.is_dir() and p.name not in _SKIP)
 
 
-def _source_root(example: str | None) -> Traversable:
+def _source_root(example: str | None, template: str = DEFAULT_TEMPLATE) -> Traversable:
     if example is None:
-        return _resource_dir("templates", DEFAULT_TEMPLATE)
+        if template not in TEMPLATES:
+            raise NotFoundError(
+                f"unknown template '{template}' (available: {', '.join(TEMPLATES)})"
+            )
+        return _resource_dir("templates", template)
     examples = _examples_dir()
     if not example or "/" in example or "\\" in example or example.startswith("."):
         raise InvalidRequestError(f"invalid example name '{example}'")
@@ -76,12 +84,16 @@ def _source_root(example: str | None) -> Traversable:
     return candidate
 
 
-def _transform_template() -> Traversable | None:
-    """Extra project files of the default transform plugin (e.g. dbt_project.yml)."""
+def _transform_template(transform: str | None = None) -> Traversable | None:
+    """Extra project files of a transform plugin (e.g. dbt_project.yml).
+
+    ``transform`` names the engine the project will use; without it the default engine
+    (the first installed one in the preference order) is assumed.
+    """
     from platybus.plugins.registry import DEFAULT_TRANSFORM_ORDER, plugins_of
 
     installed = {p.name: p for p in plugins_of("transform")}
-    for name in DEFAULT_TRANSFORM_ORDER:
+    for name in (transform,) if transform else DEFAULT_TRANSFORM_ORDER:
         plugin = installed.get(name)
         if plugin is None:
             continue
@@ -115,11 +127,15 @@ def create_project(
     name: str | None = None,
     example: str | None = None,
     force: bool = False,
+    template: str = DEFAULT_TEMPLATE,
+    transform: str | None = None,
 ) -> ScaffoldResult:
     """Create a new project in ``target`` from the default template or an example.
 
     Refuses to write into a non-empty directory unless ``force`` is set; with ``force``
     an existing ``.platybus`` state directory is removed so the project starts clean.
+    ``template`` picks a built-in template (ignored with ``example``); ``transform`` the
+    engine whose project files (e.g. ``dbt_project.yml``) are added.
     """
     target = target.resolve()
     if target.exists() and not target.is_dir():
@@ -127,7 +143,7 @@ def create_project(
     project_name = name or project_name_from_dir(target)
     if not _NAME_RE.fullmatch(project_name) or len(project_name) > 64:
         raise InvalidRequestError(f"invalid project name '{project_name}'")
-    source = _source_root(example)
+    source = _source_root(example, template)
     if target.exists() and any(target.iterdir()):
         if not force:
             raise AlreadyExistsError(f"{target} is not empty (use --force to overwrite)")
@@ -136,12 +152,14 @@ def create_project(
     written: list[Path] = []
     _copy_tree(source, target, project_name, written)
     if example is None:
-        overlay = _transform_template()
+        overlay = _transform_template(transform)
         if overlay is not None:
             _copy_tree(overlay, target, project_name, written)
+        for folder in PROJECT_DIRS:
+            (target / folder).mkdir(exist_ok=True)
     return ScaffoldResult(
         root=target,
         name=project_name,
-        template=example or DEFAULT_TEMPLATE,
+        template=example or template,
         files=sorted(written),
     )

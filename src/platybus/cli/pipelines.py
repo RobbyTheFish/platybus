@@ -8,9 +8,9 @@ import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
+from platybus.cli._context import current_project
 from platybus.cli._output import console, err_console, print_json
 from platybus.client import connect
-from platybus.config import load_project
 
 _STATUS_STYLE = {
     "success": "green",
@@ -96,7 +96,7 @@ def run(
 
     Example: platybus run demo --select +marts.sales_daily
     """
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         if not as_json:
             where = "" if client.target == "local" else f" on {client.target}"
@@ -134,7 +134,7 @@ LimitOpt = Annotated[int, typer.Option("--limit", "-n", min=1, max=1000, help="M
 def _list_runs(
     pipeline: str | None, status: str | None, limit: int, as_json: bool, local: bool
 ) -> None:
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         rows = client.list_runs(pipeline=pipeline, status=status, limit=limit)
     if as_json:
@@ -203,7 +203,7 @@ def runs_show(
 
     Example: platybus runs show 3f2a9c0d1e2b4a5c --log
     """
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         detail = client.get_run(run_id)
     if as_json:
@@ -226,7 +226,7 @@ def pipelines(
 
     Example: platybus pipelines
     """
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         rows = client.list_pipelines()
     if as_json:
@@ -270,7 +270,7 @@ def compile_model(
 
     Example: platybus compile marts.sales_daily
     """
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         detail = client.get_model(model)
     if as_json:

@@ -12,9 +12,9 @@ from typing import Annotated
 
 import typer
 
+from platybus.cli._context import current_project
 from platybus.cli._output import console, err_console, fail, print_json, render_table
 from platybus.client import connect
-from platybus.config import load_project
 
 
 class OutputFormat(StrEnum):
@@ -58,7 +58,7 @@ def sql(
         raise fail("pass a query, '-' for stdin, or --file")
     fmt = OutputFormat.json if as_json else output
 
-    project = load_project()
+    project = current_project()
     with connect(project, local=local) as client:
         outcome = client.sql(text, max_rows=max_rows, timeout=timeout)
 

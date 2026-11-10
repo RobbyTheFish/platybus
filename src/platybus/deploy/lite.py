@@ -11,8 +11,8 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from platybus.config.loader import Project
 from platybus.deploy.state import (
+    Served,
     ServerState,
     check_health,
     clear_state,
@@ -22,12 +22,12 @@ from platybus.deploy.state import (
 from platybus.errors import AlreadyExistsError, DeployError, NotFoundError
 
 
-def log_path(project: Project) -> Path:
+def log_path(project: Served) -> Path:
     return project.state_dir / "logs" / "server.log"
 
 
 def tail_log(
-    project: Project,
+    project: Served,
     *,
     lines: int = 100,
     follow: bool = False,
@@ -53,13 +53,15 @@ def tail_log(
                 time.sleep(poll)
 
 
-def server_command(project: Project, host: str, port: int, mode: str = "lite") -> list[str]:
+def server_command(project: Served, host: str, port: int, mode: str = "lite") -> list[str]:
+    """Command line of the foreground server for a hub (``--hub``) or a project."""
+    is_hub = (project.root / "hub.yml").is_file()
     return [
         sys.executable,
         "-m",
         "platybus",
         "server",
-        "--project",
+        "--hub" if is_hub else "--project",
         str(project.root),
         "--host",
         host,
@@ -70,7 +72,7 @@ def server_command(project: Project, host: str, port: int, mode: str = "lite") -
     ]
 
 
-def start_detached(project: Project, host: str, port: int, *, wait: float = 60.0) -> ServerState:
+def start_detached(project: Served, host: str, port: int, *, wait: float = 60.0) -> ServerState:
     """Start ``platybus server`` in the background and wait until it is healthy."""
     live = running_server(project)
     if live is not None:
@@ -108,7 +110,7 @@ def start_detached(project: Project, host: str, port: int, *, wait: float = 60.0
     raise DeployError(f"server did not become healthy within {wait:.0f}s; see {log_file}")
 
 
-def stop_lite(project: Project, *, timeout: float = 10.0) -> ServerState | None:
+def stop_lite(project: Served, *, timeout: float = 10.0) -> ServerState | None:
     """Stop a lite server started for this project. Returns its state, or ``None``."""
     state = read_state(project)
     if state is None or state.mode != "lite" or state.pid is None:

@@ -20,7 +20,7 @@ from platybus_dashboards.schemas import (
 from platybus_dashboards.service import DashboardService, service_for
 from platybus_dashboards.spec import DataWidget
 
-router = APIRouter(prefix="/api/dashboards", tags=["dashboards"])
+router = APIRouter(prefix="/dashboards", tags=["dashboards"])
 
 _ERRORS: dict[int | str, dict[str, object]] = {
     400: {"model": ErrorResponse},

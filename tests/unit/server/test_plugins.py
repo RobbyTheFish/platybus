@@ -165,4 +165,8 @@ def test_plugin_selection(client: TestClient, project_dir: Path) -> None:
 def test_native_dashboards_router_comes_from_the_plugin(client: TestClient) -> None:
     assert [d["id"] for d in client.get("/api/dashboards").json()] == ["sales"]
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert "/api/dashboards/{dashboard_id}" in paths and "/api/plugins" in paths
+    scoped = "/api/projects/{project_id}"
+    assert f"{scoped}/dashboards/{{dashboard_id}}" in paths
+    assert f"{scoped}/plugins" in paths and "/api/projects" in paths
+    # the default-project shortcuts are not part of the documented API
+    assert "/api/plugins" not in paths

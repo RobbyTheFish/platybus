@@ -23,10 +23,13 @@ from platybus.connectors.base import Connector
 if TYPE_CHECKING:
     from fastapi import APIRouter
 
+    from platybus.datasets import DatasetSpec
     from platybus.plugins.dashboards import DashboardProvider, ProviderContext
     from platybus.plugins.transform import TransformEngine
+    from platybus.sandbox.base import SandboxService
+    from platybus.stores.base import SandboxPreset, StoreSpec
 
-PluginKind = Literal["connector", "transform", "dashboards"]
+PluginKind = Literal["connector", "transform", "dashboards", "store", "datasets"]
 FieldKind = Literal["text", "number", "password", "select", "checkbox"]
 
 #: Where a form value goes in the connection URL (see :func:`platybus.plugins.forms.build_url`).
@@ -65,6 +68,8 @@ class ConnectorSpec:
     fields: tuple[FormField, ...] = ()
     #: Custom URL builder for forms the generic one cannot express.
     build_url: Callable[[Mapping[str, str]], str] | None = None
+    #: Form values that connect to the local sandbox (see :mod:`platybus.sandbox`).
+    sandbox: SandboxPreset | None = None
 
     @property
     def schemes(self) -> tuple[str, ...]:
@@ -77,7 +82,12 @@ class ConnectorSpec:
 
 @dataclass(frozen=True)
 class Plugin:
-    """Everything one plugin contributes. Only the fields of its ``kind`` are used."""
+    """Everything one plugin contributes.
+
+    ``kind`` is the plugin's main role (how it is grouped in listings). A plugin may
+    still fill fields of other roles, e.g. a connector plugin that also offers a
+    store type and a sandbox service for the same system.
+    """
 
     name: str
     kind: PluginKind
@@ -89,6 +99,12 @@ class Plugin:
     transform: Callable[[], TransformEngine] | None = None
     #: kind ``dashboards``: factory of the dashboard provider for a running server.
     dashboards: Callable[[ProviderContext], DashboardProvider] | None = None
+    #: Store types (lakehouse formats, warehouses) this plugin provides.
+    stores: tuple[StoreSpec, ...] = ()
+    #: Sample datasets this plugin provides.
+    datasets: tuple[DatasetSpec, ...] = ()
+    #: Sandbox containers this plugin provides (emulators of its systems).
+    sandbox: tuple[SandboxService, ...] = ()
     #: Pydantic model of ``plugins.settings.<name>`` in ``platybus.yml`` (optional).
     settings_model: type[BaseModel] | None = None
     #: Extra API routers (imported lazily, only when the server starts).

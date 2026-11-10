@@ -15,10 +15,15 @@ class ErrorResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    status: str = Field(..., description="'ok' when the engine is attached.")
+    status: str = Field(..., description="'ok' when the server is up.")
     version: str
-    project: str
+    hub: str = Field("", description="Hub name.")
+    single: bool = Field(
+        True, description="True when the server runs one project directly (no hub.yml)."
+    )
+    projects: list[str] = Field(default_factory=list, description="Project ids.")
+    project: str = Field("", description="Default project (behind the un-scoped /api/* shortcuts).")
     mode: str = Field(..., description="'lite' or 'full'.")
-    catalog: str = Field(..., description="Catalog backend: sqlite or postgres.")
-    storage: str = Field(..., description="Object store root URI.")
+    catalog: str = Field("", description="Catalog backend of the default project's primary store.")
+    storage: str = Field("", description="Location of the default project's primary store.")
     auth: bool = Field(..., description="Whether the API requires a bearer token.")

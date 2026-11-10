@@ -16,15 +16,13 @@ Ctx = Annotated[AppContext, Depends(get_context)]
 _404: dict[int | str, dict[str, object]] = {404: {"model": ErrorResponse}}
 
 
-@router.get(
-    "/api/models", response_model=list[ModelSummary], responses={400: {"model": ErrorResponse}}
-)
+@router.get("/models", response_model=list[ModelSummary], responses={400: {"model": ErrorResponse}})
 def list_models(ctx: Ctx) -> list[ModelSummary]:
     """SQL models in ``models/`` in execution order."""
     return [ModelSummary.model_validate(m) for m in service.list_model_summaries(ctx.project)]
 
 
-@router.get("/api/models/{schema}/{name}", response_model=ModelDetail, responses=_404)
+@router.get("/models/{schema}/{name}", response_model=ModelDetail, responses=_404)
 def get_model(schema: str, name: str, ctx: Ctx) -> ModelDetail:
     """One model with raw and compiled SQL."""
     return ModelDetail.model_validate(

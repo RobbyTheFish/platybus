@@ -1,0 +1,140 @@
+"""Store contract: where a project's tables live.
+
+A *store* is a catalog attached to the project's DuckDB engine under its own name:
+a lakehouse format (DuckLake, Iceberg) or a warehouse (a DuckDB file, PostgreSQL).
+DuckDB stays the query and ETL engine; the store decides where tables are persisted
+and which SQL features are available (:class:`StoreCapabilities`).
+
+Store types are contributed by plugins (``Plugin.stores``); DuckLake and the DuckDB
+file store are built into the core. See ADR 0005.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
+
+import duckdb
+from pydantic import BaseModel
+
+from platybus.catalog.base import Snapshot
+
+if TYPE_CHECKING:
+    from platybus.config.loader import Project
+
+StoreCategory = Literal["lakehouse", "warehouse"]
+
+
+@dataclass(frozen=True)
+class StoreCapabilities:
+    """SQL features a store supports through DuckDB; ETL adapts to them."""
+
+    #: ``CREATE OR REPLACE TABLE ... AS`` (otherwise DROP + CREATE, not atomic).
+    replace_table: bool = True
+    #: ``CREATE VIEW`` (otherwise view models are materialized as tables).
+    views: bool = True
+    #: ``MERGE INTO`` (otherwise DELETE + INSERT in one transaction).
+    merge: bool = True
+    #: Snapshot listing and time travel (``AT (VERSION => n)``).
+    snapshots: bool = False
+
+
+@runtime_checkable
+class StoreBackend(Protocol):
+    """One configured store of a project."""
+
+    #: Catalog alias in DuckDB (the store's name in ``stores.yml``).
+    name: str
+    #: Store type key, e.g. ``ducklake``, ``iceberg``, ``postgres``.
+    type: str
+    capabilities: StoreCapabilities
+    #: Schemas that are not user data (system catalogs) and are hidden from browsing.
+    hidden_schemas: frozenset[str]
+
+    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+        """Load extensions, create secrets and ATTACH the store as ``name``. Idempotent."""
+        ...
+
+    def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
+        """Snapshots, newest first (empty when the store has none)."""
+        ...
+
+    def describe(self) -> dict[str, str]:
+        """Facts for display (``catalog``, ``location``, ...), secrets masked."""
+        ...
+
+    def secrets(self) -> list[str]:
+        """Secret values to redact from driver error messages."""
+        ...
+
+
+class BaseStore:
+    """Convenience base class for store backends."""
+
+    type: str = ""
+    capabilities: StoreCapabilities = StoreCapabilities()
+    hidden_schemas: frozenset[str] = frozenset()
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.name!r})"
+
+    def attach(self, con: duckdb.DuckDBPyConnection) -> None:
+        raise NotImplementedError
+
+    def snapshots(self, con: duckdb.DuckDBPyConnection, table: str | None = None) -> list[Snapshot]:
+        return []
+
+    def describe(self) -> dict[str, str]:
+        return {}
+
+    def secrets(self) -> list[str]:
+        return []
+
+
+@dataclass(frozen=True)
+class StoreContext:
+    """What a store factory gets: the project and the store's resolved settings."""
+
+    project: Project
+    name: str
+    #: Settings from ``stores.yml`` with ``${ENV}`` already substituted.
+    settings: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def state_dir(self) -> Path:
+        """Private directory of this store under the project's ``.platybus/``."""
+        return self.project.state_dir / "stores" / self.name
+
+
+@dataclass(frozen=True)
+class SandboxPreset:
+    """How to point a store (or connector) at the local sandbox containers."""
+
+    #: Sandbox services that must be running (see :mod:`platybus.sandbox`).
+    services: tuple[str, ...]
+    #: Settings (stores) or form values (connectors) that connect to them.
+    settings: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class StoreSpec:
+    """A store type: factory plus the metadata the UI needs to offer it."""
+
+    key: str
+    title: str
+    category: StoreCategory
+    factory: Callable[[StoreContext], StoreBackend]
+    description: str = ""
+    #: Pydantic model of the store's settings; the UI renders a form from its JSON Schema.
+    settings_model: type[BaseModel] | None = None
+    capabilities: StoreCapabilities = StoreCapabilities()
+    #: Transform engines known to work on this store (``None`` = any).
+    transforms: tuple[str, ...] | None = None
+    #: Works with empty settings (data kept under the project's ``.platybus/``).
+    zero_config: bool = False
+    sandbox: SandboxPreset | None = None

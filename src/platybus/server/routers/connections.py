@@ -19,7 +19,7 @@ from platybus.server.schemas.connections import (
     ConnectionObjectsModel,
 )
 
-router = APIRouter(prefix="/api/connections", tags=["connections"])
+router = APIRouter(prefix="/connections", tags=["connections"])
 Ctx = Annotated[AppContext, Depends(get_context)]
 _404: dict[int | str, dict[str, object]] = {404: {"model": ErrorResponse}}
 

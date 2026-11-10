@@ -1,4 +1,4 @@
-"""``/api/catalog`` — browse schemas, tables, columns and snapshots."""
+"""``/catalog`` — browse schemas, tables, columns and snapshots of a store."""
 
 from __future__ import annotations
 
@@ -17,35 +17,41 @@ from platybus.server.schemas.catalog import (
 )
 from platybus.server.schemas.common import ErrorResponse
 
-router = APIRouter(prefix="/api/catalog", tags=["catalog"])
+router = APIRouter(prefix="/catalog", tags=["catalog"])
 Ctx = Annotated[AppContext, Depends(get_context)]
+Store = Annotated[
+    str | None, Query(description="Store to browse (default: the project's primary store).")
+]
 _404: dict[int | str, dict[str, object]] = {404: {"model": ErrorResponse}}
 
 
-@router.get("/schemas", response_model=list[SchemaModel])
-def schemas(ctx: Ctx) -> list[SchemaModel]:
-    """Schemas in the lake with their table counts."""
-    return [SchemaModel(name=s.name, table_count=s.table_count) for s in list_schemas(ctx.engine)]
+@router.get("/schemas", response_model=list[SchemaModel], responses=_404)
+def schemas(ctx: Ctx, store: Store = None) -> list[SchemaModel]:
+    """Schemas of a store with their table counts."""
+    return [
+        SchemaModel(name=s.name, table_count=s.table_count) for s in list_schemas(ctx.engine, store)
+    ]
 
 
 @router.get("/tables", response_model=list[TableModel], responses=_404)
 def tables(
     ctx: Ctx,
     schema: Annotated[str | None, Query(description="Only tables of this schema.")] = None,
+    store: Store = None,
 ) -> list[TableModel]:
-    """Tables and views in the lake."""
+    """Tables and views of a store."""
     return [
         TableModel(
             schema=t.schema, name=t.name, kind=t.kind, row_count=t.row_count, comment=t.comment
         )
-        for t in list_tables(ctx.engine, schema)
+        for t in list_tables(ctx.engine, schema, store)
     ]
 
 
 @router.get("/tables/{schema}/{table}", response_model=TableDetail, responses=_404)
-def table_detail(schema: str, table: str, ctx: Ctx) -> TableDetail:
+def table_detail(schema: str, table: str, ctx: Ctx, store: Store = None) -> TableDetail:
     """One table with its columns."""
-    info = get_table(ctx.engine, schema, table)
+    info = get_table(ctx.engine, schema, table, store)
     return TableDetail(
         schema=info.schema,
         name=info.name,
@@ -60,7 +66,7 @@ def table_detail(schema: str, table: str, ctx: Ctx) -> TableDetail:
                 position=c.position,
                 comment=c.comment,
             )
-            for c in list_columns(ctx.engine, schema, table)
+            for c in list_columns(ctx.engine, schema, table, store)
         ],
     )
 
@@ -70,8 +76,12 @@ def snapshots(
     ctx: Ctx,
     table: Annotated[str | None, Query(description="schema.table to filter by.")] = None,
     limit: Annotated[int, Query(ge=1, le=10_000)] = 100,
+    store: Store = None,
 ) -> list[SnapshotModel]:
-    """Lake snapshots (newest first), for time travel with ``AT (VERSION => n)``."""
+    """Snapshots of a store (newest first), for time travel with ``AT (VERSION => n)``.
+
+    Empty for stores without snapshots (see the store's ``capabilities``).
+    """
     return [
         SnapshotModel(
             snapshot_id=s.snapshot_id,
@@ -81,5 +91,5 @@ def snapshots(
             author=s.author,
             commit_message=s.commit_message,
         )
-        for s in ctx.engine.snapshots(table)[:limit]
+        for s in ctx.engine.snapshots(table, store)[:limit]
     ]

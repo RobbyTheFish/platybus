@@ -1,0 +1,17 @@
+# Platybus project settings. Every key is optional except `name`.
+version: 1
+name: __PROJECT_NAME__
+# title: My project             # display name
+# description: What this project is for
+# labels: { env: dev }
+
+# Stores (where tables live) are listed in stores.yml, sources in connections.yml,
+# plugin choices in plugins.yml. All three can be managed from the UI.
+
+engine:
+  query_timeout: 60      # seconds
+  max_rows: 10000        # rows returned by interactive queries
+
+scheduler:
+  enabled: true
+  timezone: UTC

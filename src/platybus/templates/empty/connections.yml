@@ -1,0 +1,9 @@
+# External systems, addressed by URL. Secrets only via ${ENV} (put them in .env).
+# Manage with `platybus connect add|list|test|rm`.
+#
+# shop: postgres://analyst:${PG_PASSWORD}@db.local:5432/shop
+# crm: mysql://reader:${MYSQL_PASSWORD}@crm.local:3306/crm
+# legacy: sqlite:///data/legacy.sqlite
+# partner:
+#   url: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
+#   description: Partner exports

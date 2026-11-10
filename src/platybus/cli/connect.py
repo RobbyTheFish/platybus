@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from platybus.cli._context import current_project
 from platybus.cli._output import console, err_console, print_json, render_table
 from platybus.client import connect as connect_client
 from platybus.config import load_project
@@ -58,7 +59,7 @@ def add(
 
     Example: platybus connect add shop 'postgres://analyst:${PG_PASSWORD}@db:5432/shop'
     """
-    project = load_project()
+    project = current_project()
     result = manage.add_connection(project, name, url, description=description, force=force)
     check: ConnectionCheck | None = None
     if test:
@@ -91,7 +92,7 @@ def list_(as_json: JsonOpt = False) -> None:
 
     Example: platybus connect list --json
     """
-    infos = manage.list_connections(load_project())
+    infos = manage.list_connections(current_project())
     if as_json:
         print_json([asdict(i) for i in infos])
         return
@@ -119,7 +120,7 @@ def test(
 
     Example: platybus connect test shop
     """
-    project = load_project()
+    project = current_project()
     names = [name] if name else [i.name for i in manage.list_connections(project)]
     if name is not None:
         manage.get_connection(project, name)  # NotFoundError before opening the lake
@@ -147,7 +148,7 @@ def rm(
 
     Example: platybus connect rm shop
     """
-    manage.remove_connection(load_project(), name)
+    manage.remove_connection(current_project(), name)
     if as_json:
         print_json({"name": name, "removed": True})
         return

@@ -50,13 +50,13 @@ def _plugins(ctx: AppContext) -> list[PluginModel]:
     ]
 
 
-@router.get("/api/plugins", response_model=list[PluginModel])
+@router.get("/plugins", response_model=list[PluginModel])
 def list_plugins(ctx: Ctx) -> list[PluginModel]:
     """Installed plugins and how this project uses them."""
     return _plugins(ctx)
 
 
-@router.put("/api/plugins/{name}/settings", response_model=PluginModel, responses=_ERRORS)
+@router.put("/plugins/{name}/settings", response_model=PluginModel, responses=_ERRORS)
 def put_settings(name: str, body: PluginSettingsRequest, ctx: Ctx) -> PluginModel:
     """Save a plugin's settings to plugins.yml (secrets to .env) and apply them."""
     manage.set_settings(ctx.project, name, body.settings)
@@ -67,7 +67,7 @@ def put_settings(name: str, body: PluginSettingsRequest, ctx: Ctx) -> PluginMode
     raise NotFoundError(f"plugin '{name}' is not installed")
 
 
-@router.get("/api/plugin-selection", response_model=PluginSelection)
+@router.get("/plugin-selection", response_model=PluginSelection)
 def get_selection(ctx: Ctx) -> PluginSelection:
     """Which transform engine and dashboard providers the project uses."""
     return PluginSelection(
@@ -76,7 +76,7 @@ def get_selection(ctx: Ctx) -> PluginSelection:
     )
 
 
-@router.put("/api/plugin-selection", response_model=PluginSelection, responses=_ERRORS)
+@router.put("/plugin-selection", response_model=PluginSelection, responses=_ERRORS)
 def put_selection(body: PluginSelection, ctx: Ctx) -> PluginSelection:
     """Choose the transform engine and/or the dashboard providers (saved to plugins.yml)."""
     manage.set_selection(ctx.project, transform=body.transform, dashboards=body.dashboards)
@@ -84,7 +84,7 @@ def put_selection(body: PluginSelection, ctx: Ctx) -> PluginSelection:
     return get_selection(ctx)
 
 
-@router.get("/api/connectors", response_model=list[ConnectorModel])
+@router.get("/connectors", response_model=list[ConnectorModel])
 def list_connectors() -> list[ConnectorModel]:
     """Installed connectors with the form fields needed to add a connection."""
     owners = {
@@ -120,7 +120,7 @@ def list_connectors() -> list[ConnectorModel]:
     ]
 
 
-@router.get("/api/dashboard-providers", response_model=list[DashboardProviderModel])
+@router.get("/dashboard-providers", response_model=list[DashboardProviderModel])
 def list_providers(ctx: Ctx) -> list[DashboardProviderModel]:
     """Dashboard providers enabled for this project (native and web views)."""
     return [
@@ -132,7 +132,7 @@ def list_providers(ctx: Ctx) -> list[DashboardProviderModel]:
 
 
 @router.get(
-    "/api/dashboard-providers/{name}/dashboards",
+    "/dashboard-providers/{name}/dashboards",
     response_model=list[DashboardEntryModel],
     responses=_ERRORS,
 )

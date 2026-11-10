@@ -32,17 +32,19 @@ from platybus.connectors.registry import resolve_connector
 from platybus.engine import Engine
 from platybus.errors import ConfigError, NotFoundError, PipelineError, PlatybusError
 from platybus.etl.sql import (
+    create_table_as,
     drop_if_kind,
     ensure_schema,
-    merge_statement,
     object_kind,
     qualified,
     scalar,
     statement_timeout,
+    upsert,
 )
 from platybus.etl.watermarks import Watermark, get_watermark, safe_type
 from platybus.log import get_logger
 from platybus.sqlutil import quote_ident, quote_qualified, split_qualified
+from platybus.stores.base import StoreBackend
 
 log = get_logger(__name__)
 
@@ -102,20 +104,20 @@ def _stage(
 
 def _load(
     con: duckdb.DuckDBPyConnection,
-    lake: str,
+    store: StoreBackend,
     step: ExtractStep,
     stage: str,
     exists: bool,
 ) -> str:
     """Write the staged rows into the target; returns a short description."""
     schema, table = split_qualified(step.into)
-    target = qualified(lake, schema, table)
+    target = qualified(store.name, schema, table)
     stage_ref = quote_qualified("temp", "main", stage)
     if step.mode == "full" or not exists:
-        con.execute(f"CREATE OR REPLACE TABLE {target} AS SELECT * FROM {stage_ref}")
+        create_table_as(con, store, schema, table, f"SELECT * FROM {stage_ref}")
         return "replaced" if step.mode == "full" else "created"
     if step.keys:  # merge, or incremental with key = upsert
-        con.execute(merge_statement(target, f"SELECT * FROM {stage_ref}", step.keys))
+        upsert(con, store, schema, table, f"SELECT * FROM {stage_ref}", step.keys)
         return f"merged on {', '.join(step.keys)}"
     con.execute(f"INSERT INTO {target} BY NAME SELECT * FROM {stage_ref}")
     return "appended"
@@ -176,7 +178,7 @@ def run_extract_once(
                             value_type=safe_type(str(row[1])),
                         )
                 # --full-refresh rebuilds the target from this (unfiltered) extract.
-                action = _load(con, lake, step, stage, exists and not full_refresh)
+                action = _load(con, engine.primary, step, stage, exists and not full_refresh)
         except duckdb.Error as exc:
             raise PipelineError(
                 f"extract into {step.into} from {connector.url.masked} failed: "

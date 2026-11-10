@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hmac
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from importlib import resources
 from pathlib import Path
@@ -16,13 +16,15 @@ from fastapi.staticfiles import StaticFiles
 
 from platybus import __version__
 from platybus.config.loader import Project
-from platybus.config.runtime import Mode, resolve_runtime
+from platybus.config.project import ServerConfig
+from platybus.config.runtime import Mode
 from platybus.config.secrets import mask
 from platybus.engine import Engine
 from platybus.errors import PlatybusError
+from platybus.hub import Hub
 from platybus.log import get_logger
-from platybus.server.context import AppContext
-from platybus.server.routers import all_routers
+from platybus.server.context import AppContext, HubContext
+from platybus.server.routers import mount_routers
 
 log = get_logger(__name__)
 
@@ -33,8 +35,8 @@ class Service(Protocol):
     def stop(self) -> None: ...
 
 
-#: Factories started with the app: ``(ctx) -> Service | None``; results stored in
-#: ``ctx.services[name]``. Modules register themselves here (see scheduler).
+#: Factories started with every opened project: ``(ctx) -> Service | None``; results
+#: are stored in ``ctx.services[name]``. Modules register themselves here (see scheduler).
 ServiceFactory = Callable[[AppContext], Service | None]
 SERVICE_FACTORIES: dict[str, ServiceFactory] = {}
 
@@ -55,15 +57,33 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
 
-def allowed_hosts(project: Project) -> frozenset[str]:
+def allowed_hosts(server: ServerConfig, environ: Mapping[str, str]) -> frozenset[str]:
     """Host names the token-less API answers to (loopback + configured ones)."""
-    cfg = project.config.server
-    hosts = set(LOOPBACK_HOSTS) | {h.strip().lower() for h in cfg.allowed_hosts if h.strip()}
-    if cfg.host not in ("0.0.0.0", "::", ""):  # noqa: S104 - compared, not bound
-        hosts.add(cfg.host.strip("[]").lower())
-    extra = project.environ.get("PLATYBUS_ALLOWED_HOSTS", "")
+    hosts = set(LOOPBACK_HOSTS) | {h.strip().lower() for h in server.allowed_hosts if h.strip()}
+    if server.host not in ("0.0.0.0", "::", ""):  # noqa: S104 - compared, not bound
+        hosts.add(server.host.strip("[]").lower())
+    extra = environ.get("PLATYBUS_ALLOWED_HOSTS", "")
     hosts.update(h.strip().lower() for h in extra.split(",") if h.strip())
     return frozenset(hosts)
+
+
+def _scheduled_projects(hub: Hub) -> list[str]:
+    """Projects with at least one scheduled pipeline: opened at start-up so cron fires."""
+    from platybus.etl.specs import scan_pipelines
+
+    ids: list[str] = []
+    for ref in hub.refs():
+        try:
+            project = hub.load_project(ref.id)
+            if not project.config.scheduler.enabled:
+                continue
+            if any(
+                item.spec is not None and item.spec.schedule for item in scan_pipelines(project)
+            ):
+                ids.append(ref.id)
+        except PlatybusError as exc:
+            log.warning("project skipped at start-up", project=ref.id, error=exc.message)
+    return ids
 
 
 def _static_dir() -> Path | None:
@@ -76,26 +96,23 @@ def _static_dir() -> Path | None:
 
 
 def create_app(
-    project: Project,
+    target: Hub | Project,
     mode: Mode | None = None,
     *,
     engine: Engine | None = None,
     services: Sequence[str] | None = None,
 ) -> FastAPI:
-    """Build the API app for ``project``.
+    """Build the API app for a hub, or for one project served directly.
 
-    ``engine`` may be injected (tests); otherwise it is opened on startup and closed on
-    shutdown. ``services`` selects which :data:`SERVICE_FACTORIES` to start (default: all).
+    A :class:`Project` is wrapped in an ephemeral single-project hub and opened at
+    start-up; ``engine`` may be injected for it (tests). Projects of a real hub are opened
+    on first use, except those with scheduled pipelines. ``services`` selects which
+    :data:`SERVICE_FACTORIES` each opened project starts (default: all).
     """
-    runtime = resolve_runtime(project, mode)
-    token = project.config.server.token
+    hub = Hub.for_project(target) if isinstance(target, Project) else target
+    token = hub.config.server.token
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        own_engine = engine is None
-        eng = engine or Engine.open(project, runtime.mode)
-        ctx = AppContext(project=project, runtime=runtime, engine=eng)
-        app.state.ctx = ctx
+    def start_services(ctx: AppContext) -> None:
         wanted = SERVICE_FACTORIES if services is None else services
         for name in wanted:
             factory = SERVICE_FACTORIES.get(name)
@@ -104,22 +121,28 @@ def create_app(
             service = factory(ctx)
             if service is not None:
                 ctx.services[name] = service
-        log.info("server started", project=project.name, mode=runtime.mode)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engines = {hub.single.name: engine} if (hub.single is not None and engine) else None
+        hub_ctx = HubContext(hub, mode, start_services=start_services, engines=engines)
+        app.state.hub = hub_ctx
+        if hub.single is not None:
+            # A project served directly must open (or fail loudly) before serving.
+            app.state.ctx = hub_ctx.get(hub.single.name)
+        else:
+            hub_ctx.warm(_scheduled_projects(hub))
+        log.info("server started", hub=hub.name, projects=len(hub.refs()), single=hub.is_single)
         try:
             yield
         finally:
-            for name, service in reversed(list(ctx.services.items())):
-                try:
-                    service.stop()
-                except Exception:  # pragma: no cover - best effort shutdown
-                    log.exception("service stop failed", service=name)
-            if own_engine:
-                eng.close()
+            hub_ctx.close_all()
 
     app = FastAPI(
         title="Platybus API",
         version=__version__,
-        description="Lakehouse SQL, catalog, pipelines and dashboards.",
+        description="A hub of data projects: stores, ingestion, transforms, SQL and "
+        "dashboards. Project resources live under /api/projects/{project_id}/.",
         lifespan=lifespan,
         openapi_url="/api/openapi.json",
         docs_url="/api/docs",
@@ -161,7 +184,7 @@ def create_app(
     else:
         # Without a token the API is only safe on localhost. Checking the Host header
         # stops a web page from reaching it through DNS rebinding.
-        allowed = allowed_hosts(project)
+        allowed = allowed_hosts(hub.config.server, hub.environ)
 
         @app.middleware("http")
         async def _trusted_host(
@@ -176,12 +199,11 @@ def create_app(
                         421,
                         "untrusted_host",
                         f"host '{name}' is not allowed: set server.token, or add the host to "
-                        "server.allowed_hosts in platybus.yml",
+                        "server.allowed_hosts",
                     )
             return await call_next(request)
 
-    for router in all_routers():
-        app.include_router(router)
+    mount_routers(app)
 
     static = _static_dir()
     if static is not None:

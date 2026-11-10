@@ -12,7 +12,8 @@ from typer import _click
 from typer.core import TyperGroup
 
 from platybus import __version__
-from platybus.cli import connect, dev
+from platybus.cli import connect, dev, stores
+from platybus.cli import hub as hub_cli
 from platybus.cli import plugins as plugins_cli
 from platybus.cli._output import console, report_error, state
 from platybus.cli.init import init
@@ -60,9 +61,19 @@ def root(
     debug: Annotated[
         bool, typer.Option("--debug", help="Verbose logs and tracebacks on errors.")
     ] = False,
+    project: Annotated[
+        str | None,
+        typer.Option(
+            "--project",
+            "-P",
+            envvar="PLATYBUS_PROJECT",
+            help="Project to work on: an id of the current hub, or a project directory.",
+        ),
+    ] = None,
 ) -> None:
     """Platybus command line."""
     state.debug = debug
+    state.project = project
     configure_logging("DEBUG" if debug else None)
 
 
@@ -78,6 +89,9 @@ app.add_typer(runs_app, name="runs")
 app.command("pipelines")(pipelines)
 app.command("compile")(compile_model)
 app.command("server", hidden=True)(server)
+app.add_typer(hub_cli.hub_app, name="hub")
+app.add_typer(hub_cli.projects_app, name="projects")
+app.add_typer(stores.app, name="stores")
 app.add_typer(connect.app, name="connect")
 app.add_typer(plugins_cli.app, name="plugins")
 app.add_typer(dev.app, name="dev")

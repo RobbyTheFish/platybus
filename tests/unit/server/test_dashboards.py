@@ -108,5 +108,5 @@ def test_filter_options(client: TestClient, engine: Engine, project: Project) ->
 
 def test_openapi_lists_dashboard_routes(client: TestClient) -> None:
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query" in paths
-    assert "/api/dashboards/{dashboard_id}/filters/{name}/options" in paths
+    assert "/api/projects/{project_id}/dashboards/{dashboard_id}/widgets/{widget_id}:query" in paths
+    assert "/api/projects/{project_id}/dashboards/{dashboard_id}/filters/{name}/options" in paths

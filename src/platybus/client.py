@@ -22,7 +22,7 @@ from urllib.parse import quote
 from platybus import errors
 from platybus.config.loader import Project
 from platybus.connectors.base import ConnectionCheck
-from platybus.deploy.state import running_server
+from platybus.deploy.state import ServerState, running_server
 from platybus.engine import Engine
 from platybus.engine.serialize import to_json_rows
 
@@ -209,15 +209,30 @@ def _all_error_classes(base: type[errors.PlatybusError]) -> Iterator[type[errors
 
 
 class RemoteClient:
-    def __init__(self, base_url: str, token: str | None = None, *, timeout: float = 3600) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        token: str | None = None,
+        *,
+        timeout: float = 3600,
+        project: str | None = None,
+    ) -> None:
         self.target = base_url
         self.token = token
         self.timeout = timeout
+        #: Project the calls are scoped to (``/api/x`` -> ``/api/projects/<id>/x``).
+        self.project = project
+
+    def _scoped(self, path: str) -> str:
+        hub_level = ("/api/projects", "/api/health", "/api/hub", "/api/services")
+        if self.project is None or not path.startswith("/api/") or path.startswith(hub_level):
+            return path
+        return f"/api/projects/{quote(self.project, safe='')}{path[4:]}"
 
     def request(self, method: str, path: str, body: Any = None) -> Any:
         data = None if body is None else json.dumps(body).encode("utf-8")
         req = urllib.request.Request(  # noqa: S310 - base URL comes from our state file
-            f"{self.target}{path}", data=data, method=method
+            f"{self.target}{self._scoped(path)}", data=data, method=method
         )
         req.add_header("Accept", "application/json")
         if data is not None:
@@ -343,13 +358,37 @@ class RemoteClient:
         )
 
 
+def find_server(project: Project) -> tuple[ServerState, str | None] | None:
+    """The running server that serves ``project`` and the API token it expects.
+
+    Either the project is served directly (state in its own ``.platybus/``) or by the
+    hub whose directory contains it.
+    """
+    state = running_server(project)
+    if state is not None:
+        return state, project.config.server.token
+    from platybus.hub import Hub
+
+    try:
+        hub = Hub.find(project.root.parent)
+    except errors.PlatybusError:
+        return None
+    if hub is None or all(ref.path != project.root for ref in hub.refs()):
+        return None
+    state = running_server(hub)
+    if state is None:
+        return None
+    return state, hub.config.server.token
+
+
 @contextmanager
 def connect(project: Project, *, local: bool = False) -> Iterator[PlatybusClient]:
     """Client for ``project``: the running server if any (unless ``local``), else in-process."""
     if not local:
-        state = running_server(project)
-        if state is not None:
-            yield RemoteClient(state.url, project.config.server.token)
+        found = find_server(project)
+        if found is not None:
+            state, token = found
+            yield RemoteClient(state.url, token, project=project.name)
             return
     with Engine.open(project) as engine:
         yield LocalClient(project, engine)

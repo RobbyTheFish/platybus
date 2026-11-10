@@ -11,7 +11,14 @@ from platybus.config.loader import Project
 from platybus.config.pipelines import SeedSpec
 from platybus.engine import Engine
 from platybus.errors import ConfigError
-from platybus.etl.sql import drop_if_kind, ensure_schema, pipeline_error, qualified, scalar
+from platybus.etl.sql import (
+    create_table_as,
+    drop_if_kind,
+    ensure_schema,
+    pipeline_error,
+    qualified,
+    scalar,
+)
 from platybus.sqlutil import quote_literal, split_qualified
 
 
@@ -33,9 +40,9 @@ def load_seed(engine: Engine, project: Project, seed: SeedSpec, secrets: Iterabl
         try:
             ensure_schema(con, lake, schema)
             drop_if_kind(con, lake, schema, table, keep="table")
-            con.execute(
-                f"CREATE OR REPLACE TABLE {target} AS "
-                f"SELECT * FROM read_csv_auto({quote_literal(path.resolve().as_posix())})"
+            source = quote_literal(path.resolve().as_posix())
+            create_table_as(
+                con, engine.primary, schema, table, f"SELECT * FROM read_csv_auto({source})"
             )
             rows = int(scalar(con, f"SELECT count(*) FROM {target}"))
         except duckdb.Error as exc:

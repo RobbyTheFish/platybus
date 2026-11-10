@@ -22,6 +22,8 @@ class CliState:
     """Global flags parsed by the root callback."""
 
     debug: bool = False
+    #: ``--project``: project id (inside a hub) or project directory.
+    project: str | None = None
 
 
 state = CliState()

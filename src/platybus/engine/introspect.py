@@ -1,4 +1,4 @@
-"""Catalog introspection: schemas, tables, columns of the lake."""
+"""Catalog introspection: schemas, tables, columns of a store."""
 
 from __future__ import annotations
 
@@ -36,7 +36,14 @@ class ColumnInfo:
     comment: str | None
 
 
-def list_schemas(engine: Engine) -> list[SchemaInfo]:
+def _catalog(engine: Engine, store: str | None) -> tuple[str, frozenset[str]]:
+    """Catalog name and hidden schemas of ``store`` (default: the primary store)."""
+    backend = engine.store(store)
+    return backend.name, backend.hidden_schemas
+
+
+def list_schemas(engine: Engine, store: str | None = None) -> list[SchemaInfo]:
+    catalog, hidden = _catalog(engine, store)
     with engine.connection() as con:
         rows = con.execute(
             """
@@ -50,23 +57,26 @@ def list_schemas(engine: Engine) -> list[SchemaInfo]:
             WHERE s.database_name = ? AND NOT s.internal
             ORDER BY s.schema_name
             """,
-            [engine.lake],
+            [catalog],
         ).fetchall()
-    return [SchemaInfo(name=r[0], table_count=int(r[1])) for r in rows]
+    return [SchemaInfo(name=r[0], table_count=int(r[1])) for r in rows if r[0] not in hidden]
 
 
-def list_tables(engine: Engine, schema: str | None = None) -> list[TableInfo]:
+def list_tables(
+    engine: Engine, schema: str | None = None, store: str | None = None
+) -> list[TableInfo]:
+    catalog, hidden = _catalog(engine, store)
     with engine.connection() as con:
         rows = con.execute(
             """
             SELECT schema_name, table_name, 'table', estimated_size, comment
-              FROM duckdb_tables() WHERE database_name = $lake
+              FROM duckdb_tables() WHERE database_name = $catalog
             UNION ALL
             SELECT schema_name, view_name, 'view', NULL, comment
-              FROM duckdb_views() WHERE database_name = $lake AND NOT internal
+              FROM duckdb_views() WHERE database_name = $catalog AND NOT internal
             ORDER BY 1, 2
             """,
-            {"lake": engine.lake},
+            {"catalog": catalog},
         ).fetchall()
     tables = [
         TableInfo(
@@ -77,23 +87,27 @@ def list_tables(engine: Engine, schema: str | None = None) -> list[TableInfo]:
             comment=r[4],
         )
         for r in rows
+        if r[0] not in hidden
     ]
     if schema is not None:
-        if schema not in {s.name for s in list_schemas(engine)}:
+        if schema not in {s.name for s in list_schemas(engine, store)}:
             raise NotFoundError(f"schema '{schema}' does not exist")
         tables = [t for t in tables if t.schema == schema]
     return tables
 
 
-def get_table(engine: Engine, schema: str, name: str) -> TableInfo:
-    for table in list_tables(engine, schema):
+def get_table(engine: Engine, schema: str, name: str, store: str | None = None) -> TableInfo:
+    for table in list_tables(engine, schema, store):
         if table.name == name:
             return table
     raise NotFoundError(f"table '{schema}.{name}' does not exist")
 
 
-def list_columns(engine: Engine, schema: str, table: str) -> list[ColumnInfo]:
-    get_table(engine, schema, table)
+def list_columns(
+    engine: Engine, schema: str, table: str, store: str | None = None
+) -> list[ColumnInfo]:
+    get_table(engine, schema, table, store)
+    catalog, _ = _catalog(engine, store)
     with engine.connection() as con:
         rows = con.execute(
             """
@@ -102,7 +116,7 @@ def list_columns(engine: Engine, schema: str, table: str) -> list[ColumnInfo]:
              WHERE database_name = ? AND schema_name = ? AND table_name = ?
              ORDER BY column_index
             """,
-            [engine.lake, schema, table],
+            [catalog, schema, table],
         ).fetchall()
     return [
         ColumnInfo(name=r[0], type=r[1], nullable=bool(r[2]), position=int(r[3]), comment=r[4])

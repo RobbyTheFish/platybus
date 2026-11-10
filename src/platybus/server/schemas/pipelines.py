@@ -97,3 +97,9 @@ class RunQueued(BaseModel):
     run_id: str
     pipeline: str
     status: Literal["queued"] = "queued"
+
+
+class PipelineWrite(BaseModel):
+    spec: dict[str, Any] = Field(
+        ..., description="Pipeline spec as in pipelines/<name>.yml (the `name` key is optional)."
+    )

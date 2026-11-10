@@ -68,5 +68,5 @@ def test_dev_openapi(tmp_path: Path) -> None:
     result = runner.invoke(app, ["dev", "openapi", "--out", str(tmp_path / "o.json")])
     assert result.exit_code == 0, result.output
     doc = json.loads((tmp_path / "o.json").read_text())
-    assert "/api/sql" in doc["paths"]
-    assert "/api/catalog/tables/{schema}/{table}" in doc["paths"]
+    assert "/api/projects/{project_id}/sql" in doc["paths"]
+    assert "/api/projects/{project_id}/catalog/tables/{schema}/{table}" in doc["paths"]

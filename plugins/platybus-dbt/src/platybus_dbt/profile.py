@@ -67,6 +67,15 @@ class DbtProfile:
 
 def build_profile(project: Project, settings: DbtSettings) -> DbtProfile:
     """Profile for the project's resolved storage and catalog."""
+    primary = project.stores.get(project.default_store)
+    if primary is not None and (primary.type != "ducklake" or primary.settings):
+        # This profile only knows the project's default DuckLake; building against any
+        # other store would silently write the models somewhere else.
+        raise ConfigError(
+            f"the dbt engine does not support the '{primary.type}' store "
+            f"'{project.default_store}' yet; switch to the sql engine "
+            "(`platybus plugins use --transform sql`)"
+        )
     runtime = resolve_runtime(project)
     store = open_store(runtime.storage_url, project.environ)
     env: dict[str, str] = {}
