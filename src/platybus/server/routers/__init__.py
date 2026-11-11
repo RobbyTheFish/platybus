@@ -26,6 +26,7 @@ from platybus.server.routers import (
     pipelines,
     plugins,
     runs,
+    sandbox,
     sql,
     stores,
 )
@@ -34,7 +35,7 @@ log = get_logger(__name__)
 
 PROJECT_PREFIX = "/api/projects/{project_id}"
 
-HUB_ROUTERS: list[APIRouter] = [health.router, hub.router]
+HUB_ROUTERS: list[APIRouter] = [health.router, hub.router, sandbox.router]
 
 ROUTERS: list[APIRouter] = [
     sql.router,

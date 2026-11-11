@@ -1,7 +1,15 @@
 """Platybus plugin: ClickHouse connector."""
 
 from platybus.plugins import ConnectorSpec, FormField, Plugin
+from platybus.stores import SandboxPreset
 from platybus_clickhouse.connector import ClickHouseConnector
+from platybus_clickhouse.sandbox import (
+    CLICKHOUSE_DATABASE,
+    CLICKHOUSE_PORT,
+    CLICKHOUSE_SERVICE,
+    SANDBOX_PASSWORD,
+    SANDBOX_USER,
+)
 
 plugin = Plugin(
     name="clickhouse",
@@ -46,8 +54,19 @@ plugin = Plugin(
                     help="Set to false only for self-signed certificates.",
                 ),
             ),
+            sandbox=SandboxPreset(
+                services=(CLICKHOUSE_SERVICE.name,),
+                settings={
+                    "host": "127.0.0.1",
+                    "port": str(CLICKHOUSE_PORT),
+                    "database": CLICKHOUSE_DATABASE,
+                    "username": SANDBOX_USER,
+                    "password": SANDBOX_PASSWORD,
+                },
+            ),
         ),
     ),
+    sandbox=(CLICKHOUSE_SERVICE,),
 )
 
 __all__ = ["ClickHouseConnector", "plugin"]

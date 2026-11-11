@@ -13,10 +13,17 @@ from platybus.catalog.ducklake import DuckLakeFormat
 from platybus.config.base import StrictModel
 from platybus.config.runtime import resolve_runtime
 from platybus.config.secrets import mask
+from platybus.sandbox.builtin import (
+    DUCKLAKE_CATALOG_URL,
+    DUCKLAKE_STORAGE_URL,
+    POSTGRES_SERVICE,
+    S3_SERVICE,
+)
 from platybus.sqlutil import quote_ident, quote_literal
 from platybus.storage import open_store
 from platybus.stores.base import (
     BaseStore,
+    SandboxPreset,
     StoreBackend,
     StoreCapabilities,
     StoreContext,
@@ -168,6 +175,11 @@ BUILTIN_STORES: tuple[StoreSpec, ...] = (
         settings_model=DuckLakeSettings,
         capabilities=DuckLakeStore.capabilities,
         zero_config=True,
+        # Parquet files in the sandbox bucket, metadata in the sandbox Postgres.
+        sandbox=SandboxPreset(
+            services=(S3_SERVICE.name, POSTGRES_SERVICE.name),
+            settings={"storage": DUCKLAKE_STORAGE_URL, "catalog": DUCKLAKE_CATALOG_URL},
+        ),
     ),
     StoreSpec(
         key="duckdb",
