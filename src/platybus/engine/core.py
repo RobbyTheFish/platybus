@@ -163,6 +163,44 @@ class Engine:
                 raise CatalogError(f"cannot open the project state store: {exc}") from None
             self.meta_catalog = system.name
         ensure_meta(self._db, self.meta_catalog)
+        self._use_sql = self._resolve_use()
+
+    def _resolve_use(self) -> str:
+        """The ``USE`` statement that makes the primary store the default catalog.
+
+        ``USE <catalog>`` needs the catalog's default schema (``main``). Catalogs without
+        one (Iceberg has only user namespaces) are entered through a data schema instead,
+        so ``schema.table`` still resolves in the primary store; a bare ``table`` then
+        means a table of that schema.
+        """
+        catalog = quote_ident(self.lake)
+        probe = self._db.cursor()
+        try:
+            try:
+                probe.execute(f"USE {catalog}")
+                return f"USE {catalog}"
+            except duckdb.Error as exc:
+                rows = probe.execute(
+                    "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ? "
+                    "AND NOT internal ORDER BY schema_name",
+                    [self.lake],
+                ).fetchall()
+                existing = [str(row[0]) for row in rows]
+                preferred = [s for s in DATA_SCHEMAS if s in existing] or existing
+                if not preferred:
+                    raise CatalogError(
+                        f"store '{self.lake}' ({self.primary.type}) has no schemas and none "
+                        f"could be created: {self._error(exc)}"
+                    ) from None
+                use = f"USE {catalog}.{quote_ident(preferred[0])}"
+                probe.execute(use)
+                return use
+        except duckdb.Error as exc:
+            raise CatalogError(
+                f"cannot select store '{self.lake}' ({self.primary.type}): {self._error(exc)}"
+            ) from None
+        finally:
+            probe.close()
 
     # ------------------------------------------------------------------ lifecycle
     @classmethod
@@ -329,7 +367,7 @@ class Engine:
     # ------------------------------------------------------------------ pool
     def _new_connection(self) -> duckdb.DuckDBPyConnection:
         con = self._db.cursor()
-        con.execute(f"USE {quote_ident(self.lake)}")
+        con.execute(self._use_sql)
         con.execute("SET TimeZone = 'UTC'")
         return con
 
@@ -356,7 +394,7 @@ class Engine:
         with contextlib.suppress(duckdb.Error):  # no open transaction: the normal case
             con.execute("ROLLBACK")
         try:
-            con.execute(f"USE {quote_ident(self.lake)}")
+            con.execute(self._use_sql)
         except duckdb.Error:
             con.close()
             with self._lock:

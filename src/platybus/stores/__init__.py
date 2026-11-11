@@ -8,6 +8,7 @@ from platybus.stores.base import (
     StoreCategory,
     StoreContext,
     StoreSpec,
+    TableWriter,
 )
 from platybus.stores.registry import create_store, register_store, store_spec, store_specs
 
@@ -19,6 +20,7 @@ __all__ = [
     "StoreCategory",
     "StoreContext",
     "StoreSpec",
+    "TableWriter",
     "create_store",
     "register_store",
     "store_spec",

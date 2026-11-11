@@ -14,6 +14,7 @@ members = [
     "platybus-dashboards",
     "platybus-dbt",
     "platybus-files",
+    "platybus-iceberg",
     "platybus-mysql",
     "platybus-postgres",
     "platybus-redash",
@@ -1490,6 +1491,7 @@ all = [
     { name = "platybus-dashboards" },
     { name = "platybus-dbt" },
     { name = "platybus-files" },
+    { name = "platybus-iceberg" },
     { name = "platybus-mysql" },
     { name = "platybus-postgres" },
     { name = "platybus-redash" },
@@ -1508,6 +1510,9 @@ dbt = [
 ]
 files = [
     { name = "platybus-files" },
+]
+iceberg = [
+    { name = "platybus-iceberg" },
 ]
 mysql = [
     { name = "platybus-mysql" },
@@ -1564,6 +1569,8 @@ requires-dist = [
     { name = "platybus-files", marker = "extra == 'all'", editable = "plugins/platybus-files" },
     { name = "platybus-files", marker = "extra == 'files'", editable = "plugins/platybus-files" },
     { name = "platybus-files", marker = "extra == 'standard'", editable = "plugins/platybus-files" },
+    { name = "platybus-iceberg", marker = "extra == 'all'", editable = "plugins/platybus-iceberg" },
+    { name = "platybus-iceberg", marker = "extra == 'iceberg'", editable = "plugins/platybus-iceberg" },
     { name = "platybus-mysql", marker = "extra == 'all'", editable = "plugins/platybus-mysql" },
     { name = "platybus-mysql", marker = "extra == 'mysql'", editable = "plugins/platybus-mysql" },
     { name = "platybus-postgres", marker = "extra == 'all'", editable = "plugins/platybus-postgres" },
@@ -1587,7 +1594,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.15" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
-provides-extras = ["all", "clickhouse", "dashboards", "dbt", "files", "mysql", "postgres", "redash", "sql", "sqlite", "standard", "superset"]
+provides-extras = ["all", "clickhouse", "dashboards", "dbt", "files", "iceberg", "mysql", "postgres", "redash", "sql", "sqlite", "standard", "superset"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1648,6 +1655,17 @@ requires-dist = [
 name = "platybus-files"
 version = "0.1.0.dev0"
 source = { editable = "plugins/platybus-files" }
+dependencies = [
+    { name = "platybus" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "platybus", editable = "." }]
+
+[[package]]
+name = "platybus-iceberg"
+version = "0.1.0.dev0"
+source = { editable = "plugins/platybus-iceberg" }
 dependencies = [
     { name = "platybus" },
 ]

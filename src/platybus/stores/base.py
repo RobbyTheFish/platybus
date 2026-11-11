@@ -79,6 +79,22 @@ class StoreBackend(Protocol):
         ...
 
 
+@runtime_checkable
+class TableWriter(Protocol):
+    """Optional part of a store backend: its own way to (re)create a table from a query.
+
+    A store implements it when plain ``CREATE [OR REPLACE] TABLE ... AS`` is not enough,
+    e.g. to cast column types the format cannot hold or to swap a rebuilt table in with
+    a rename. :func:`platybus.etl.sql.create_table_as` delegates to it.
+    """
+
+    def create_table_as(
+        self, con: duckdb.DuckDBPyConnection, schema: str, name: str, select_sql: str
+    ) -> None:
+        """Create ``schema.name`` from ``select_sql``, replacing an existing table."""
+        ...
+
+
 class BaseStore:
     """Convenience base class for store backends."""
 

@@ -12,7 +12,7 @@ import duckdb
 from platybus.config.secrets import redact
 from platybus.errors import PipelineError, QueryTimeoutError
 from platybus.sqlutil import quote_ident, quote_qualified
-from platybus.stores.base import StoreBackend
+from platybus.stores.base import StoreBackend, TableWriter
 
 ObjectKind = Literal["table", "view"]
 
@@ -126,7 +126,11 @@ def create_table_as(
 
     Uses ``CREATE OR REPLACE TABLE`` where available; otherwise DROP + CREATE, which is
     not atomic: a failure in between leaves the table missing until the next run.
+    A store with its own procedure (:class:`~platybus.stores.base.TableWriter`) decides.
     """
+    if isinstance(store, TableWriter):
+        store.create_table_as(con, schema, name, select_sql)
+        return
     target = qualified(store.name, schema, name)
     if store.capabilities.replace_table:
         con.execute(f"CREATE OR REPLACE TABLE {target} AS\n{select_sql}\n")
