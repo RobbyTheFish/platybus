@@ -13,7 +13,10 @@ export type ConnectionCreate = S["ConnectionCreate"];
 export type ConnectionCreated = S["ConnectionCreated"];
 
 /** A connector offered by an installed plugin, with its "add connection" form. */
-export type Connector = S["ConnectorModel"];
+export type Connector = S["ConnectorModel"] & {
+  /** Preset for the local sandbox (servers with the sandbox runner). */
+  sandbox?: S["SandboxPresetModel"] | null;
+};
 export type ConnectorField = S["FormFieldModel"];
 export type ConnectorFieldKind = ConnectorField["kind"];
 

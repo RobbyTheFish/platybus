@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Platybus API",
-    "description": "Lakehouse SQL, catalog, pipelines and dashboards.",
+    "description": "A hub of data projects: stores, ingestion, transforms, SQL and dashboards. Project resources live under /api/projects/{project_id}/.",
     "version": "0.1.0.dev0"
   },
   "paths": {
@@ -12,7 +12,7 @@
           "system"
         ],
         "summary": "Health",
-        "description": "Liveness and basic deployment facts.",
+        "description": "Liveness plus basic deployment facts; never opens a project.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
@@ -28,15 +28,422 @@
         }
       }
     },
-    "/api/sql": {
+    "/api/hub": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Hub Info",
+        "description": "The hub this server runs.",
+        "operationId": "hub_info_api_hub_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "List Projects",
+        "description": "Projects of the hub (read from their files; stores are not opened).",
+        "operationId": "list_projects_api_projects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Projects Api Projects Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Create Project",
+        "description": "Create a project and its first services: store, transform engine, sources, sample data.\n\nNothing is left behind if the store cannot be opened. Unreachable sources and a failed\nsample load are reported in the response instead.",
+        "operationId": "create_project_api_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Get Project",
+        "description": "One project with its stores and object counts (opens the project).",
+        "operationId": "get_project_api_projects__project_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Update Project",
+        "description": "Change the display name, description or labels (the id is immutable).",
+        "operationId": "update_project_api_projects__project_id__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Delete Project",
+        "description": "Delete a project: its directory with pipelines, models and local data.\n\nData in external stores (a Postgres warehouse, an Iceberg catalog, S3) is not touched.",
+        "operationId": "delete_project_api_projects__project_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "purge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Required: confirms deleting the project directory and local data.",
+              "default": false,
+              "title": "Purge"
+            },
+            "description": "Required: confirms deleting the project directory and local data."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/services": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Service Catalog",
+        "description": "Everything that can be enabled in a project: store types, transform engines,\nconnectors, dashboard providers, sample datasets and project templates.",
+        "operationId": "service_catalog_api_services_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceCatalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "List Datasets",
+        "description": "Sample datasets that can be loaded into a project.",
+        "operationId": "list_datasets_api_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetModel"
+                  },
+                  "type": "array",
+                  "title": "Response List Datasets Api Datasets Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/sql": {
       "post": {
         "tags": [
           "sql"
         ],
         "summary": "Run Sql",
         "description": "Execute SQL against the lake with a row limit and timeout.",
-        "operationId": "run_sql_api_sql_post",
+        "operationId": "run_sql_api_projects__project_id__sql_post",
         "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
           {
             "name": "format",
             "in": "query",
@@ -111,14 +518,14 @@
         }
       }
     },
-    "/api/queries/{query_id}:cancel": {
+    "/api/projects/{project_id}/queries/{query_id}:cancel": {
       "post": {
         "tags": [
           "sql"
         ],
         "summary": "Cancel Query",
         "description": "Interrupt a running query started with the same ``query_id``.",
-        "operationId": "cancel_query_api_queries__query_id__cancel_post",
+        "operationId": "cancel_query_api_projects__project_id__queries__query_id__cancel_post",
         "parameters": [
           {
             "name": "query_id",
@@ -128,6 +535,17 @@
               "type": "string",
               "title": "Query Id"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -154,43 +572,28 @@
         }
       }
     },
-    "/api/catalog/schemas": {
+    "/api/projects/{project_id}/catalog/schemas": {
       "get": {
         "tags": [
           "catalog"
         ],
         "summary": "Schemas",
-        "description": "Schemas in the lake with their table counts.",
-        "operationId": "schemas_api_catalog_schemas_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SchemaModel"
-                  },
-                  "type": "array",
-                  "title": "Response Schemas Api Catalog Schemas Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/catalog/tables": {
-      "get": {
-        "tags": [
-          "catalog"
-        ],
-        "summary": "Tables",
-        "description": "Tables and views in the lake.",
-        "operationId": "tables_api_catalog_tables_get",
+        "description": "Schemas of a store with their table counts.",
+        "operationId": "schemas_api_projects__project_id__catalog_schemas_get",
         "parameters": [
           {
-            "name": "schema",
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "store",
             "in": "query",
             "required": false,
             "schema": {
@@ -202,10 +605,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only tables of this schema.",
-              "title": "Schema"
+              "description": "Store to browse (default: the project's primary store).",
+              "title": "Store"
             },
-            "description": "Only tables of this schema."
+            "description": "Store to browse (default: the project's primary store)."
           }
         ],
         "responses": {
@@ -216,9 +619,9 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/TableModel"
+                    "$ref": "#/components/schemas/SchemaModel"
                   },
-                  "title": "Response Tables Api Catalog Tables Get"
+                  "title": "Response Schemas Api Projects  Project Id  Catalog Schemas Get"
                 }
               }
             }
@@ -246,14 +649,109 @@
         }
       }
     },
-    "/api/catalog/tables/{schema}/{table}": {
+    "/api/projects/{project_id}/catalog/tables": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Tables",
+        "description": "Tables and views of a store.",
+        "operationId": "tables_api_projects__project_id__catalog_tables_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "schema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only tables of this schema.",
+              "title": "Schema"
+            },
+            "description": "Only tables of this schema."
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store to browse (default: the project's primary store).",
+              "title": "Store"
+            },
+            "description": "Store to browse (default: the project's primary store)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableModel"
+                  },
+                  "title": "Response Tables Api Projects  Project Id  Catalog Tables Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/catalog/tables/{schema}/{table}": {
       "get": {
         "tags": [
           "catalog"
         ],
         "summary": "Table Detail",
         "description": "One table with its columns.",
-        "operationId": "table_detail_api_catalog_tables__schema___table__get",
+        "operationId": "table_detail_api_projects__project_id__catalog_tables__schema___table__get",
         "parameters": [
           {
             "name": "schema",
@@ -272,6 +770,35 @@
               "type": "string",
               "title": "Table"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store to browse (default: the project's primary store).",
+              "title": "Store"
+            },
+            "description": "Store to browse (default: the project's primary store)."
           }
         ],
         "responses": {
@@ -308,15 +835,26 @@
         }
       }
     },
-    "/api/catalog/snapshots": {
+    "/api/projects/{project_id}/catalog/snapshots": {
       "get": {
         "tags": [
           "catalog"
         ],
         "summary": "Snapshots",
-        "description": "Lake snapshots (newest first), for time travel with ``AT (VERSION => n)``.",
-        "operationId": "snapshots_api_catalog_snapshots_get",
+        "description": "Snapshots of a store (newest first), for time travel with ``AT (VERSION => n)``.\n\nEmpty for stores without snapshots (see the store's ``capabilities``).",
+        "operationId": "snapshots_api_projects__project_id__catalog_snapshots_get",
         "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
           {
             "name": "table",
             "in": "query",
@@ -346,6 +884,24 @@
               "default": 100,
               "title": "Limit"
             }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Store to browse (default: the project's primary store).",
+              "title": "Store"
+            },
+            "description": "Store to browse (default: the project's primary store)."
           }
         ],
         "responses": {
@@ -358,7 +914,7 @@
                   "items": {
                     "$ref": "#/components/schemas/SnapshotModel"
                   },
-                  "title": "Response Snapshots Api Catalog Snapshots Get"
+                  "title": "Response Snapshots Api Projects  Project Id  Catalog Snapshots Get"
                 }
               }
             }
@@ -376,25 +932,121 @@
         }
       }
     },
-    "/api/pipelines": {
+    "/api/projects/{project_id}/stores": {
       "get": {
         "tags": [
-          "pipelines"
+          "stores"
         ],
-        "summary": "List Pipelines",
-        "description": "Pipelines in ``pipelines/`` with schedule, next and last run.",
-        "operationId": "list_pipelines_api_pipelines_get",
+        "summary": "List Stores",
+        "description": "Stores of the project, primary first, with their live status.",
+        "operationId": "list_stores_api_projects__project_id__stores_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PipelineSummary"
-                  },
                   "type": "array",
-                  "title": "Response List Pipelines Api Pipelines Get"
+                  "items": {
+                    "$ref": "#/components/schemas/StoreModel"
+                  },
+                  "title": "Response List Stores Api Projects  Project Id  Stores Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Add Store",
+        "description": "Add a store and attach it. Nothing is saved if the store cannot be attached.",
+        "operationId": "add_store_api_projects__project_id__stores_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -402,14 +1054,14 @@
         }
       }
     },
-    "/api/pipelines/{name}": {
-      "get": {
+    "/api/projects/{project_id}/stores/{name}:test": {
+      "post": {
         "tags": [
-          "pipelines"
+          "stores"
         ],
-        "summary": "Get Pipeline",
-        "description": "One pipeline with its parsed spec and the models it builds.",
-        "operationId": "get_pipeline_api_pipelines__name__get",
+        "summary": "Test Store",
+        "description": "Cheap health check; failures are reported with ``ok: false`` (not an error).",
+        "operationId": "test_store_api_projects__project_id__stores__name__test_post",
         "parameters": [
           {
             "name": "name",
@@ -419,6 +1071,676 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCheckModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/stores/{name}:set-default": {
+      "post": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Set Default",
+        "description": "Make a store the primary one: pipelines and models write to it from now on.\n\nExisting tables are not moved, and run history starts fresh in the new store's\nstate. The project is reopened to apply the change.",
+        "operationId": "set_default_api_projects__project_id__stores__name__set_default_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreModel"
+                  },
+                  "title": "Response Set Default Api Projects  Project Id  Stores  Name  Set Default Post"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/stores/{name}": {
+      "delete": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Remove Store",
+        "description": "Detach a secondary store and remove it from stores.yml (its data is kept).",
+        "operationId": "remove_store_api_projects__project_id__stores__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/connections": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Create Connection",
+        "description": "Add a connection to connections.yml (from a connector form or a raw URL).\n\nSecrets typed into a form are written to the project's ``.env`` and only referenced\nfrom the URL. An unreachable source is still saved: see ``check``.",
+        "operationId": "create_connection_api_projects__project_id__connections_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "List Connections",
+        "description": "Connections defined in ``connections.yml``.",
+        "operationId": "list_connections_api_projects__project_id__connections_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionModel"
+                  },
+                  "title": "Response List Connections Api Projects  Project Id  Connections Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/connections/{name}": {
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Delete Connection",
+        "description": "Remove a connection from connections.yml (its secrets stay in .env).",
+        "operationId": "delete_connection_api_projects__project_id__connections__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Get Connection",
+        "description": "One connection.",
+        "operationId": "get_connection_api_projects__project_id__connections__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/connections/{name}:test": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Test Connection",
+        "description": "Cheap reachability check; failures are reported with ``ok: false`` (not an error).",
+        "operationId": "test_connection_api_projects__project_id__connections__name__test_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheckModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/connections/{name}/objects": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "List Objects",
+        "description": "Tables of a database connection or object keys of a store connection.",
+        "operationId": "list_objects_api_projects__project_id__connections__name__objects_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "prefix",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only names starting with this prefix.",
+              "default": "",
+              "title": "Prefix"
+            },
+            "description": "Only names starting with this prefix."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionObjectsModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/pipelines": {
+      "get": {
+        "tags": [
+          "pipelines"
+        ],
+        "summary": "List Pipelines",
+        "description": "Pipelines in ``pipelines/`` with schedule, next and last run.",
+        "operationId": "list_pipelines_api_projects__project_id__pipelines_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineSummary"
+                  },
+                  "title": "Response List Pipelines Api Projects  Project Id  Pipelines Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/pipelines/{name}": {
+      "get": {
+        "tags": [
+          "pipelines"
+        ],
+        "summary": "Get Pipeline",
+        "description": "One pipeline with its parsed spec and the models it builds.",
+        "operationId": "get_pipeline_api_projects__project_id__pipelines__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -453,16 +1775,14 @@
             }
           }
         }
-      }
-    },
-    "/api/pipelines/{name}:run": {
-      "post": {
+      },
+      "put": {
         "tags": [
           "pipelines"
         ],
-        "summary": "Run Pipeline",
-        "description": "Queue a run; poll ``GET /api/runs/{run_id}`` for progress.",
-        "operationId": "run_pipeline_api_pipelines__name__run_post",
+        "summary": "Put Pipeline",
+        "description": "Create or replace ``pipelines/<name>.yml`` from a spec (e.g. an ingestion job).\n\nThe spec is validated like a hand-written file; its schedule takes effect at once.",
+        "operationId": "put_pipeline_api_projects__project_id__pipelines__name__put",
         "parameters": [
           {
             "name": "name",
@@ -472,6 +1792,146 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipelineWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pipelines"
+        ],
+        "summary": "Delete Pipeline",
+        "description": "Delete ``pipelines/<name>.yml`` (tables it loaded and its run history are kept).",
+        "operationId": "delete_pipeline_api_projects__project_id__pipelines__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/pipelines/{name}:run": {
+      "post": {
+        "tags": [
+          "pipelines"
+        ],
+        "summary": "Run Pipeline",
+        "description": "Queue a run; poll ``GET /api/runs/{run_id}`` for progress.",
+        "operationId": "run_pipeline_api_projects__project_id__pipelines__name__run_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "requestBody": {
@@ -545,15 +2005,26 @@
         }
       }
     },
-    "/api/runs": {
+    "/api/projects/{project_id}/runs": {
       "get": {
         "tags": [
           "runs"
         ],
         "summary": "List Runs",
         "description": "Run history, newest first.",
-        "operationId": "list_runs_api_runs_get",
+        "operationId": "list_runs_api_projects__project_id__runs_get",
         "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
           {
             "name": "pipeline",
             "in": "query",
@@ -619,7 +2090,7 @@
                   "items": {
                     "$ref": "#/components/schemas/RunSummary"
                   },
-                  "title": "Response List Runs Api Runs Get"
+                  "title": "Response List Runs Api Projects  Project Id  Runs Get"
                 }
               }
             }
@@ -637,14 +2108,14 @@
         }
       }
     },
-    "/api/runs/{run_id}": {
+    "/api/projects/{project_id}/runs/{run_id}": {
       "get": {
         "tags": [
           "runs"
         ],
         "summary": "Get Run",
         "description": "One run with per-step statistics and its log.",
-        "operationId": "get_run_api_runs__run_id__get",
+        "operationId": "get_run_api_projects__project_id__runs__run_id__get",
         "parameters": [
           {
             "name": "run_id",
@@ -654,6 +2125,17 @@
               "type": "string",
               "title": "Run Id"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -690,35 +2172,58 @@
         }
       }
     },
-    "/api/models": {
+    "/api/projects/{project_id}/models": {
       "get": {
         "tags": [
           "models"
         ],
         "summary": "List Models",
         "description": "SQL models in ``models/`` in execution order.",
-        "operationId": "list_models_api_models_get",
+        "operationId": "list_models_api_projects__project_id__models_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/ModelSummary"
                   },
-                  "type": "array",
-                  "title": "Response List Models Api Models Get"
+                  "title": "Response List Models Api Projects  Project Id  Models Get"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -726,14 +2231,14 @@
         }
       }
     },
-    "/api/models/{schema}/{name}": {
+    "/api/projects/{project_id}/models/{schema}/{name}": {
       "get": {
         "tags": [
           "models"
         ],
         "summary": "Get Model",
         "description": "One model with raw and compiled SQL.",
-        "operationId": "get_model_api_models__schema___name__get",
+        "operationId": "get_model_api_projects__project_id__models__schema___name__get",
         "parameters": [
           {
             "name": "schema",
@@ -752,6 +2257,17 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -788,78 +2304,85 @@
         }
       }
     },
-    "/api/connections": {
+    "/api/projects/{project_id}/files": {
       "get": {
         "tags": [
-          "connections"
+          "files"
         ],
-        "summary": "List Connections",
-        "description": "Connections defined in ``connections.yml``.",
-        "operationId": "list_connections_api_connections_get",
+        "summary": "List Files",
+        "description": "Editable files of the project: conventional folders and top-level config files.",
+        "operationId": "list_files_api_projects__project_id__files_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Folder to list; empty = project root.",
+              "default": "",
+              "title": "Folder"
+            },
+            "description": "Folder to list; empty = project root."
+          },
+          {
+            "name": "recursive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whole tree instead of one folder.",
+              "default": false,
+              "title": "Recursive"
+            },
+            "description": "Whole tree instead of one folder."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConnectionModel"
-                  },
                   "type": "array",
-                  "title": "Response List Connections Api Connections Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "connections"
-        ],
-        "summary": "Create Connection",
-        "description": "Add a connection to connections.yml (from a connector form or a raw URL).\n\nSecrets typed into a form are written to the project's ``.env`` and only referenced\nfrom the URL. An unreachable source is still saved: see ``check``.",
-        "operationId": "create_connection_api_connections_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConnectionCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionCreated"
+                  "items": {
+                    "$ref": "#/components/schemas/FileEntryModel"
+                  },
+                  "title": "Response List Files Api Projects  Project Id  Files Get"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Bad Request"
           },
-          "409": {
-            "description": "Conflict",
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Not Found"
           },
           "422": {
             "description": "Validation Error",
@@ -874,30 +2397,190 @@
         }
       }
     },
-    "/api/connections/{name}": {
-      "delete": {
+    "/api/projects/{project_id}/files/content": {
+      "get": {
         "tags": [
-          "connections"
+          "files"
         ],
-        "summary": "Delete Connection",
-        "description": "Remove a connection from connections.yml (its secrets stay in .env).",
-        "operationId": "delete_connection_api_connections__name__delete",
+        "summary": "Read File",
+        "description": "Read a text file (YAML, SQL, CSV, Markdown) with its validation problems.",
+        "operationId": "read_file_api_projects__project_id__files_content_get",
         "parameters": [
           {
-            "name": "name",
+            "name": "project_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Name"
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "File path relative to the project.",
+              "title": "Path"
+            },
+            "description": "File path relative to the project."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentModel"
+                }
+              }
             }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Write File",
+        "description": "Create or overwrite a file.\n\n``platybus.yml``, ``stores.yml`` and ``connections.yml`` must stay valid (400\notherwise); other files are saved and their problems returned.",
+        "operationId": "write_file_api_projects__project_id__files_content_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Delete File",
+        "description": "Delete a file (or an empty folder) inside the project folders.",
+        "operationId": "delete_file_api_projects__project_id__files_content_delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "File or empty folder to delete.",
+              "title": "Path"
+            },
+            "description": "File or empty folder to delete."
           }
         ],
         "responses": {
           "204": {
             "description": "Successful Response"
           },
-          "404": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -905,48 +2588,7 @@
                 }
               }
             },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "connections"
-        ],
-        "summary": "Get Connection",
-        "description": "One connection.",
-        "operationId": "get_connection_api_connections__name__get",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionModel"
-                }
-              }
-            }
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -971,14 +2613,14 @@
         }
       }
     },
-    "/api/connections/{name}:test": {
+    "/api/projects/{project_id}/datasets/{name}:load": {
       "post": {
         "tags": [
-          "connections"
+          "datasets"
         ],
-        "summary": "Test Connection",
-        "description": "Cheap reachability check; failures are reported with ``ok: false`` (not an error).",
-        "operationId": "test_connection_api_connections__name__test_post",
+        "summary": "Load",
+        "description": "Load a sample dataset into a schema of the project's primary store.\n\nExisting tables of the dataset in that schema are replaced.",
+        "operationId": "load_api_projects__project_id__datasets__name__load_post",
         "parameters": [
           {
             "name": "name",
@@ -988,18 +2630,56 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetLoadRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConnectionCheckModel"
+                  "$ref": "#/components/schemas/DatasetResultModel"
                 }
               }
             }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {
@@ -1024,100 +2704,48 @@
         }
       }
     },
-    "/api/connections/{name}/objects": {
-      "get": {
-        "tags": [
-          "connections"
-        ],
-        "summary": "List Objects",
-        "description": "Tables of a database connection or object keys of a store connection.",
-        "operationId": "list_objects_api_connections__name__objects_get",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Name"
-            }
-          },
-          {
-            "name": "prefix",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Only names starting with this prefix.",
-              "default": "",
-              "title": "Prefix"
-            },
-            "description": "Only names starting with this prefix."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConnectionObjectsModel"
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/plugins": {
+    "/api/projects/{project_id}/plugins": {
       "get": {
         "tags": [
           "plugins"
         ],
         "summary": "List Plugins",
         "description": "Installed plugins and how this project uses them.",
-        "operationId": "list_plugins_api_plugins_get",
+        "operationId": "list_plugins_api_projects__project_id__plugins_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PluginModel"
                   },
-                  "type": "array",
-                  "title": "Response List Plugins Api Plugins Get"
+                  "title": "Response List Plugins Api Projects  Project Id  Plugins Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1125,14 +2753,14 @@
         }
       }
     },
-    "/api/plugins/{name}/settings": {
+    "/api/projects/{project_id}/plugins/{name}/settings": {
       "put": {
         "tags": [
           "plugins"
         ],
         "summary": "Put Settings",
         "description": "Save a plugin's settings to plugins.yml (secrets to .env) and apply them.",
-        "operationId": "put_settings_api_plugins__name__settings_put",
+        "operationId": "put_settings_api_projects__project_id__plugins__name__settings_put",
         "parameters": [
           {
             "name": "name",
@@ -1142,6 +2770,17 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "requestBody": {
@@ -1198,44 +2837,27 @@
         }
       }
     },
-    "/api/plugin-selection": {
+    "/api/projects/{project_id}/plugin-selection": {
       "get": {
         "tags": [
           "plugins"
         ],
         "summary": "Get Selection",
         "description": "Which transform engine and dashboard providers the project uses.",
-        "operationId": "get_selection_api_plugin_selection_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PluginSelection"
-                }
-              }
-            }
+        "operationId": "get_selection_api_projects__project_id__plugin_selection_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
-        }
-      },
-      "put": {
-        "tags": [
-          "plugins"
         ],
-        "summary": "Put Selection",
-        "description": "Choose the transform engine and/or the dashboard providers (saved to plugins.yml).",
-        "operationId": "put_selection_api_plugin_selection_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PluginSelection"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1243,26 +2865,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PluginSelection"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1278,90 +2880,44 @@
             }
           }
         }
-      }
-    },
-    "/api/connectors": {
-      "get": {
+      },
+      "put": {
         "tags": [
           "plugins"
         ],
-        "summary": "List Connectors",
-        "description": "Installed connectors with the form fields needed to add a connection.",
-        "operationId": "list_connectors_api_connectors_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConnectorModel"
-                  },
-                  "type": "array",
-                  "title": "Response List Connectors Api Connectors Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/dashboard-providers": {
-      "get": {
-        "tags": [
-          "plugins"
-        ],
-        "summary": "List Providers",
-        "description": "Dashboard providers enabled for this project (native and web views).",
-        "operationId": "list_providers_api_dashboard_providers_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DashboardProviderModel"
-                  },
-                  "type": "array",
-                  "title": "Response List Providers Api Dashboard Providers Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/dashboard-providers/{name}/dashboards": {
-      "get": {
-        "tags": [
-          "plugins"
-        ],
-        "summary": "Provider Dashboards",
-        "description": "Dashboards offered by one provider.",
-        "operationId": "provider_dashboards_api_dashboard_providers__name__dashboards_get",
+        "summary": "Put Selection",
+        "description": "Choose the transform engine and/or the dashboard providers (saved to plugins.yml).",
+        "operationId": "put_selection_api_projects__project_id__plugin_selection_put",
         "parameters": [
           {
-            "name": "name",
+            "name": "project_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Name"
-            }
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginSelection"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DashboardEntryModel"
-                  },
-                  "title": "Response Provider Dashboards Api Dashboard Providers  Name  Dashboards Get"
+                  "$ref": "#/components/schemas/PluginSelection"
                 }
               }
             }
@@ -1399,25 +2955,48 @@
         }
       }
     },
-    "/api/dashboards": {
+    "/api/projects/{project_id}/connectors": {
       "get": {
         "tags": [
-          "dashboards"
+          "plugins"
         ],
-        "summary": "List Dashboards",
-        "description": "Dashboards in ``dashboards/``; invalid files are listed with an ``error``.",
-        "operationId": "list_dashboards_api_dashboards_get",
+        "summary": "List Connectors",
+        "description": "Installed connectors with the form fields needed to add a connection.",
+        "operationId": "list_connectors_api_projects__project_id__connectors_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DashboardSummaryModel"
-                  },
                   "type": "array",
-                  "title": "Response List Dashboards Api Dashboards Get"
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorModel"
+                  },
+                  "title": "Response List Connectors Api Projects  Project Id  Connectors Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1425,14 +3004,190 @@
         }
       }
     },
-    "/api/dashboards/{dashboard_id}": {
+    "/api/projects/{project_id}/dashboard-providers": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "List Providers",
+        "description": "Dashboard providers enabled for this project (native and web views).",
+        "operationId": "list_providers_api_projects__project_id__dashboard_providers_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardProviderModel"
+                  },
+                  "title": "Response List Providers Api Projects  Project Id  Dashboard Providers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/dashboard-providers/{name}/dashboards": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Provider Dashboards",
+        "description": "Dashboards offered by one provider.",
+        "operationId": "provider_dashboards_api_projects__project_id__dashboard_providers__name__dashboards_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardEntryModel"
+                  },
+                  "title": "Response Provider Dashboards Api Projects  Project Id  Dashboard Providers  Name  Dashboards Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/dashboards": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "List Dashboards",
+        "description": "Dashboards in ``dashboards/``; invalid files are listed with an ``error``.",
+        "operationId": "list_dashboards_api_projects__project_id__dashboards_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardSummaryModel"
+                  },
+                  "title": "Response List Dashboards Api Projects  Project Id  Dashboards Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/dashboards/{dashboard_id}": {
       "get": {
         "tags": [
           "dashboards"
         ],
         "summary": "Get Dashboard",
         "description": "Full dashboard spec with every widget's SQL.",
-        "operationId": "get_dashboard_api_dashboards__dashboard_id__get",
+        "operationId": "get_dashboard_api_projects__project_id__dashboards__dashboard_id__get",
         "parameters": [
           {
             "name": "dashboard_id",
@@ -1442,6 +3197,17 @@
               "type": "string",
               "title": "Dashboard Id"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -1488,14 +3254,14 @@
         }
       }
     },
-    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
+    "/api/projects/{project_id}/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
       "post": {
         "tags": [
           "dashboards"
         ],
         "summary": "Query Widget",
         "description": "Run a widget's query with filter values; results are cached per lake snapshot.",
-        "operationId": "query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post",
+        "operationId": "query_widget_api_projects__project_id__dashboards__dashboard_id__widgets__widget_id__query_post",
         "parameters": [
           {
             "name": "dashboard_id",
@@ -1514,6 +3280,17 @@
               "type": "string",
               "title": "Widget Id"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "requestBody": {
@@ -1580,14 +3357,14 @@
         }
       }
     },
-    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
+    "/api/projects/{project_id}/dashboards/{dashboard_id}/filters/{name}/options": {
       "get": {
         "tags": [
           "dashboards"
         ],
         "summary": "Filter Options",
         "description": "Choices of a select filter (static options or the ``options_sql`` result).",
-        "operationId": "filter_options_api_dashboards__dashboard_id__filters__name__options_get",
+        "operationId": "filter_options_api_projects__project_id__dashboards__dashboard_id__filters__name__options_get",
         "parameters": [
           {
             "name": "dashboard_id",
@@ -1606,6 +3383,17 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Project id (see GET /api/projects).",
+              "title": "Project Id"
+            },
+            "description": "Project id (see GET /api/projects)."
           }
         ],
         "responses": {
@@ -2541,6 +4329,35 @@
         ],
         "title": "DashboardSummaryModel"
       },
+      "DashboardTypeModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "configurable": {
+            "type": "boolean",
+            "title": "Configurable",
+            "description": "Needs settings (an external tool's URL)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "description",
+          "configurable"
+        ],
+        "title": "DashboardTypeModel"
+      },
       "DashboardWidgetModel": {
         "properties": {
           "id": {
@@ -2671,6 +4488,150 @@
         ],
         "title": "DashboardWidgetModel"
       },
+      "DatasetLoadRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Dataset key (taken from the path if omitted)."
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema",
+            "description": "Target schema (default: the dataset's own)."
+          },
+          "options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "title": "DatasetLoadRequest"
+      },
+      "DatasetModel": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "size": {
+            "type": "string",
+            "title": "Size"
+          },
+          "default_schema": {
+            "type": "string",
+            "title": "Default Schema"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetTableModel"
+            },
+            "type": "array",
+            "title": "Tables"
+          },
+          "options_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options Schema",
+            "description": "JSON Schema of the load options (null = none)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "description",
+          "size",
+          "default_schema",
+          "tables"
+        ],
+        "title": "DatasetModel"
+      },
+      "DatasetResultModel": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "store": {
+            "type": "string",
+            "title": "Store"
+          },
+          "schema": {
+            "type": "string",
+            "title": "Schema"
+          },
+          "tables": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Tables",
+            "description": "Loaded tables and their row counts."
+          },
+          "elapsed_ms": {
+            "type": "number",
+            "title": "Elapsed Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset",
+          "store",
+          "schema",
+          "tables",
+          "elapsed_ms"
+        ],
+        "title": "DatasetResultModel"
+      },
+      "DatasetTableModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "DatasetTableModel"
+      },
       "DateRange": {
         "properties": {
           "from": {
@@ -2726,6 +4687,116 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "FileContentModel": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "modified_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Modified At"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Validation problems of the content."
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "content",
+          "size",
+          "modified_at",
+          "problems"
+        ],
+        "title": "FileContentModel"
+      },
+      "FileEntryModel": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "POSIX path relative to the project root."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "file",
+              "dir"
+            ],
+            "title": "Kind"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "modified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "kind",
+          "size",
+          "modified_at"
+        ],
+        "title": "FileEntryModel"
+      },
+      "FileWrite": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "create": {
+            "type": "boolean",
+            "title": "Create",
+            "description": "Create the file if it does not exist.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "FileWrite"
       },
       "FilterDefault": {
         "anyOf": [
@@ -2991,15 +5062,37 @@
           "status": {
             "type": "string",
             "title": "Status",
-            "description": "'ok' when the engine is attached."
+            "description": "'ok' when the server is up."
           },
           "version": {
             "type": "string",
             "title": "Version"
           },
+          "hub": {
+            "type": "string",
+            "title": "Hub",
+            "description": "Hub name.",
+            "default": ""
+          },
+          "single": {
+            "type": "boolean",
+            "title": "Single",
+            "description": "True when the server runs one project directly (no hub.yml).",
+            "default": true
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Projects",
+            "description": "Project ids."
+          },
           "project": {
             "type": "string",
-            "title": "Project"
+            "title": "Project",
+            "description": "Default project (behind the un-scoped /api/* shortcuts).",
+            "default": ""
           },
           "mode": {
             "type": "string",
@@ -3009,12 +5102,14 @@
           "catalog": {
             "type": "string",
             "title": "Catalog",
-            "description": "Catalog backend: sqlite or postgres."
+            "description": "Catalog backend of the default project's primary store.",
+            "default": ""
           },
           "storage": {
             "type": "string",
             "title": "Storage",
-            "description": "Object store root URI."
+            "description": "Location of the default project's primary store.",
+            "default": ""
           },
           "auth": {
             "type": "boolean",
@@ -3026,13 +5121,61 @@
         "required": [
           "status",
           "version",
-          "project",
           "mode",
-          "catalog",
-          "storage",
           "auth"
         ],
         "title": "HealthResponse"
+      },
+      "HubInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "single": {
+            "type": "boolean",
+            "title": "Single",
+            "description": "True when the server runs one project directly (no hub.yml)."
+          },
+          "default_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Project",
+            "description": "Project behind the un-scoped /api/* shortcuts."
+          },
+          "projects": {
+            "type": "integer",
+            "title": "Projects"
+          },
+          "auth": {
+            "type": "boolean",
+            "title": "Auth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "version",
+          "single",
+          "projects",
+          "auth"
+        ],
+        "title": "HubInfo"
       },
       "JsonScalar": {
         "anyOf": [
@@ -3971,6 +6114,21 @@
         ],
         "title": "PipelineSummary"
       },
+      "PipelineWrite": {
+        "properties": {
+          "spec": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spec",
+            "description": "Pipeline spec as in pipelines/<name>.yml (the `name` key is optional)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "title": "PipelineWrite"
+      },
       "PluginModel": {
         "properties": {
           "name": {
@@ -4136,6 +6294,527 @@
           "settings"
         ],
         "title": "PluginSettingsRequest"
+      },
+      "ProjectCounts": {
+        "properties": {
+          "sources": {
+            "type": "integer",
+            "title": "Sources"
+          },
+          "pipelines": {
+            "type": "integer",
+            "title": "Pipelines"
+          },
+          "models": {
+            "type": "integer",
+            "title": "Models"
+          },
+          "stores": {
+            "type": "integer",
+            "title": "Stores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources",
+          "pipelines",
+          "models",
+          "stores"
+        ],
+        "title": "ProjectCounts"
+      },
+      "ProjectCreate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,61}[a-z0-9]$",
+            "title": "Id",
+            "description": "Immutable project id."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "demo"
+            ],
+            "title": "Template",
+            "description": "demo adds a small runnable pipeline with models.",
+            "default": "empty"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example",
+            "description": "A bundled example, e.g. jaffle-shop."
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectStoreCreate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primary store (default: a local DuckLake)."
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Transform engine (default: dbt)."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSourceCreate"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetLoadRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sample dataset to load."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ProjectCreate",
+        "description": "Create a project and, optionally, its first services in one request."
+      },
+      "ProjectCreated": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectDetail"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "store_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreCheckModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_checks": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionCheckModel"
+            },
+            "type": "array",
+            "title": "Source Checks"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetResultModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Error",
+            "description": "Why the sample data did not load."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "warnings",
+          "store_check",
+          "source_checks",
+          "dataset"
+        ],
+        "title": "ProjectCreated"
+      },
+      "ProjectDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Project directory on the server."
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Registered from outside the hub directory."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "closed",
+              "error"
+            ],
+            "title": "Status",
+            "description": "ready = open; closed = not opened yet; error = cannot be opened."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreRefModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primary store."
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Active transform engine."
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreModel"
+            },
+            "type": "array",
+            "title": "Stores"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ProjectCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "labels",
+          "path",
+          "external",
+          "status",
+          "error",
+          "stores",
+          "counts"
+        ],
+        "title": "ProjectDetail"
+      },
+      "ProjectSourceCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z_][a-z0-9_]*$",
+            "title": "Name"
+          },
+          "connector": {
+            "type": "string",
+            "title": "Connector"
+          },
+          "values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Values"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "title": "Sandbox",
+            "description": "Use the connector's sandbox preset.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "connector"
+        ],
+        "title": "ProjectSourceCreate"
+      },
+      "ProjectStoreCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z_][a-z0-9_]*$",
+            "title": "Name",
+            "default": "lake"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "title": "Sandbox",
+            "description": "Use the store type's sandbox preset.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ProjectStoreCreate"
+      },
+      "ProjectSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Project directory on the server."
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Registered from outside the hub directory."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "closed",
+              "error"
+            ],
+            "title": "Status",
+            "description": "ready = open; closed = not opened yet; error = cannot be opened."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreRefModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primary store."
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transform",
+            "description": "Active transform engine."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "labels",
+          "path",
+          "external",
+          "status",
+          "error"
+        ],
+        "title": "ProjectSummary"
+      },
+      "ProjectUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
+          }
+        },
+        "type": "object",
+        "title": "ProjectUpdate"
       },
       "RunDetail": {
         "properties": {
@@ -4463,6 +7142,30 @@
         ],
         "title": "RunSummary"
       },
+      "SandboxPresetModel": {
+        "properties": {
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services",
+            "description": "Sandbox services that must be running."
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "Settings that connect to them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "services",
+          "settings"
+        ],
+        "title": "SandboxPresetModel"
+      },
       "SchemaModel": {
         "properties": {
           "name": {
@@ -4480,6 +7183,71 @@
           "table_count"
         ],
         "title": "SchemaModel"
+      },
+      "ServiceCatalog": {
+        "properties": {
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreTypeModel"
+            },
+            "type": "array",
+            "title": "Stores"
+          },
+          "transforms": {
+            "items": {
+              "$ref": "#/components/schemas/TransformTypeModel"
+            },
+            "type": "array",
+            "title": "Transforms"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorModel"
+            },
+            "type": "array",
+            "title": "Connectors"
+          },
+          "dashboards": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTypeModel"
+            },
+            "type": "array",
+            "title": "Dashboards"
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetModel"
+            },
+            "type": "array",
+            "title": "Datasets"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateModel"
+            },
+            "type": "array",
+            "title": "Templates"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Examples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stores",
+          "transforms",
+          "connectors",
+          "dashboards",
+          "datasets",
+          "templates",
+          "examples"
+        ],
+        "title": "ServiceCatalog",
+        "description": "Everything that can be enabled in a project, by plane."
       },
       "SnapshotModel": {
         "properties": {
@@ -4527,6 +7295,11 @@
               }
             ],
             "title": "Commit Message"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Exact value to use in AT (VERSION => ...); use this, not snapshot_id, which may lose precision in JavaScript."
           }
         },
         "type": "object",
@@ -4536,7 +7309,8 @@
           "schema_version",
           "changes",
           "author",
-          "commit_message"
+          "commit_message",
+          "version"
         ],
         "title": "SnapshotModel"
       },
@@ -4697,6 +7471,286 @@
           "checks"
         ],
         "title": "StepCounts"
+      },
+      "StoreCapabilitiesModel": {
+        "properties": {
+          "replace_table": {
+            "type": "boolean",
+            "title": "Replace Table",
+            "description": "CREATE OR REPLACE TABLE is atomic."
+          },
+          "views": {
+            "type": "boolean",
+            "title": "Views",
+            "description": "Views exist; otherwise view models become tables."
+          },
+          "merge": {
+            "type": "boolean",
+            "title": "Merge",
+            "description": "MERGE INTO is available."
+          },
+          "snapshots": {
+            "type": "boolean",
+            "title": "Snapshots",
+            "description": "Snapshot listing and time travel."
+          }
+        },
+        "type": "object",
+        "required": [
+          "replace_table",
+          "views",
+          "merge",
+          "snapshots"
+        ],
+        "title": "StoreCapabilitiesModel"
+      },
+      "StoreCheckModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "ok",
+          "message",
+          "latency_ms"
+        ],
+        "title": "StoreCheckModel"
+      },
+      "StoreCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z_][a-z0-9_]*$",
+            "title": "Name",
+            "default": "lake"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "Store type key from the service catalog."
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "Type-specific settings; secrets go to .env."
+          },
+          "sandbox": {
+            "type": "boolean",
+            "title": "Sandbox",
+            "description": "Use the type's sandbox preset as settings.",
+            "default": false
+          },
+          "make_default": {
+            "type": "boolean",
+            "title": "Make Default",
+            "description": "Make it the primary store.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "StoreCreate"
+      },
+      "StoreModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Catalog name in SQL: store.schema.table."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "lakehouse",
+              "warehouse"
+            ],
+            "title": "Category"
+          },
+          "primary": {
+            "type": "boolean",
+            "title": "Primary",
+            "description": "Target of pipelines and models."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/StoreCapabilitiesModel"
+          },
+          "info": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Info",
+            "description": "Catalog, location, ... (secrets masked)."
+          },
+          "settings": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Settings",
+            "description": "As in stores.yml (secrets masked)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "title",
+          "category",
+          "primary",
+          "status",
+          "error",
+          "capabilities",
+          "info",
+          "settings"
+        ],
+        "title": "StoreModel",
+        "description": "A store of a project."
+      },
+      "StoreRefModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "StoreRefModel"
+      },
+      "StoreTypeModel": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "lakehouse",
+              "warehouse"
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/StoreCapabilitiesModel"
+          },
+          "settings_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Schema",
+            "description": "JSON Schema of the settings (null = nothing to configure)."
+          },
+          "transforms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transforms",
+            "description": "Transform engines that work on this store (null = all)."
+          },
+          "zero_config": {
+            "type": "boolean",
+            "title": "Zero Config",
+            "description": "Works with empty settings (local data)."
+          },
+          "sandbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SandboxPresetModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preset for the local sandbox, if the type has one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "category",
+          "description",
+          "capabilities",
+          "zero_config"
+        ],
+        "title": "StoreTypeModel",
+        "description": "A store type that can be added to a project."
       },
       "TableDetail": {
         "properties": {
@@ -4921,6 +7975,52 @@
         "type": "object",
         "title": "TableWidget",
         "description": "Paginated result table."
+      },
+      "TemplateModel": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "description"
+        ],
+        "title": "TemplateModel"
+      },
+      "TransformTypeModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "description"
+        ],
+        "title": "TransformTypeModel"
       },
       "ValidationError": {
         "properties": {

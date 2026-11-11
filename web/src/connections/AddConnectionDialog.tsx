@@ -8,6 +8,7 @@ import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
 import { EmptyState, ErrorState, QueryState } from "../components/States";
 import { errorMessage } from "../lib/errors";
+import { SandboxToggle } from "../sandbox/SandboxPreset";
 import { fieldAria } from "../lib/forms";
 import { CheckResult } from "./CheckResult";
 import { ConnectorForm } from "./ConnectorForm";
@@ -98,6 +99,8 @@ interface Draft {
   test: boolean;
   url: string;
   values: ConnectorValues;
+  /** Use the connector's sandbox preset instead of the form values. */
+  sandbox: boolean;
 }
 
 function buildRequest(source: Source, draft: Draft, replace: boolean): ConnectionCreate {
@@ -109,7 +112,14 @@ function buildRequest(source: Source, draft: Draft, replace: boolean): Connectio
   };
   return source.kind === "url"
     ? { ...base, url: draft.url.trim() }
-    : { ...base, connector: source.connector.key, values: toPayloadValues(source.connector, draft.values) };
+    : {
+        ...base,
+        connector: source.connector.key,
+        values:
+          draft.sandbox && source.connector.sandbox
+            ? (source.connector.sandbox.settings as ConnectorValues)
+            : toPayloadValues(source.connector, draft.values),
+      };
 }
 
 function Result({
@@ -135,7 +145,7 @@ function Result({
       <div className="notice notice-ok" role="status">
         <div className="notice-title">
           <Icon name="check" />
-          Connection <span className="mono">{connection.name}</span> {result.replaced ? "replaced" : "saved"}
+          Source <span className="mono">{connection.name}</span> {result.replaced ? "replaced" : "saved"}
         </div>
         <div className="mono small url-wrap">{connection.url}</div>
       </div>
@@ -211,7 +221,7 @@ export function AddConnectionDialog({
   onBrowse: (name: string) => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Add connection" size="lg">
+    <Dialog open={open} onClose={onClose} title="Add source" size="lg">
       <Wizard onClose={onClose} onCreated={onCreated} onQuery={onQuery} onBrowse={onBrowse} />
     </Dialog>
   );
@@ -230,7 +240,14 @@ function Wizard({
 }) {
   const create = useCreateConnection();
   const [source, setSource] = useState<Source | null>(null);
-  const [draft, setDraft] = useState<Draft>({ name: "", description: "", test: true, url: "", values: {} });
+  const [draft, setDraft] = useState<Draft>({
+    name: "",
+    description: "",
+    test: true,
+    url: "",
+    values: {},
+    sandbox: false,
+  });
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<ConnectionCreated | null>(null);
   /** The saved connection is being edited: the next submit replaces it. */
@@ -238,8 +255,11 @@ function Wizard({
 
   const nameError = validateConnectionName(draft.name);
   const fieldErrors = useMemo(
-    () => (source?.kind === "connector" ? validateValues(source.connector, draft.values) : {}),
-    [source, draft.values],
+    () =>
+      source?.kind === "connector" && !(draft.sandbox && source.connector.sandbox)
+        ? validateValues(source.connector, draft.values)
+        : {},
+    [source, draft.values, draft.sandbox],
   );
   const urlError =
     source?.kind === "url"
@@ -256,7 +276,11 @@ function Wizard({
     setSource(next);
     setSubmitted(false);
     create.reset();
-    setDraft((d) => ({ ...d, values: next.kind === "connector" ? initialValues(next.connector) : {} }));
+    setDraft((d) => ({
+      ...d,
+      sandbox: false,
+      values: next.kind === "connector" ? initialValues(next.connector) : {},
+    }));
   };
 
   const submit = (replace: boolean) => {
@@ -331,7 +355,7 @@ function Wizard({
       <div className="form-grid">
         <Field
           id={nameId}
-          label="Connection name"
+          label="Source name"
           required
           error={shownNameError}
           help={
@@ -395,12 +419,24 @@ function Wizard({
           />
         </Field>
       ) : (
-        <ConnectorForm
-          connector={source.connector}
-          values={draft.values}
-          errors={submitted ? fieldErrors : {}}
-          onChange={(name, value) => setDraft((d) => ({ ...d, values: { ...d.values, [name]: value } }))}
-        />
+        <>
+          {source.connector.sandbox ? (
+            <SandboxToggle
+              id="conn-sandbox"
+              preset={source.connector.sandbox}
+              checked={draft.sandbox}
+              onChange={(sandbox) => setDraft((d) => ({ ...d, sandbox }))}
+            />
+          ) : null}
+          {draft.sandbox && source.connector.sandbox ? null : (
+            <ConnectorForm
+              connector={source.connector}
+              values={draft.values}
+              errors={submitted ? fieldErrors : {}}
+              onChange={(name, value) => setDraft((d) => ({ ...d, values: { ...d.values, [name]: value } }))}
+            />
+          )}
+        </>
       )}
 
       <label className="check-row">

@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness and basic deployment facts.
+         * @description Liveness plus basic deployment facts; never opens a project.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -24,7 +24,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sql": {
+    "/api/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hub Info
+         * @description The hub this server runs.
+         */
+        get: operations["hub_info_api_hub_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description Projects of the hub (read from their files; stores are not opened).
+         */
+        get: operations["list_projects_api_projects_get"];
+        put?: never;
+        /**
+         * Create Project
+         * @description Create a project and its first services: store, transform engine, sources, sample data.
+         *
+         *     Nothing is left behind if the store cannot be opened. Unreachable sources and a failed
+         *     sample load are reported in the response instead.
+         */
+        post: operations["create_project_api_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project
+         * @description One project with its stores and object counts (opens the project).
+         */
+        get: operations["get_project_api_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Project
+         * @description Delete a project: its directory with pipelines, models and local data.
+         *
+         *     Data in external stores (a Postgres warehouse, an Iceberg catalog, S3) is not touched.
+         */
+        delete: operations["delete_project_api_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Project
+         * @description Change the display name, description or labels (the id is immutable).
+         */
+        patch: operations["update_project_api_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Service Catalog
+         * @description Everything that can be enabled in a project: store types, transform engines,
+         *     connectors, dashboard providers, sample datasets and project templates.
+         */
+        get: operations["service_catalog_api_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Datasets
+         * @description Sample datasets that can be loaded into a project.
+         */
+        get: operations["list_datasets_api_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/sql": {
         parameters: {
             query?: never;
             header?: never;
@@ -37,14 +155,14 @@ export interface paths {
          * Run Sql
          * @description Execute SQL against the lake with a row limit and timeout.
          */
-        post: operations["run_sql_api_sql_post"];
+        post: operations["run_sql_api_projects__project_id__sql_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/queries/{query_id}:cancel": {
+    "/api/projects/{project_id}/queries/{query_id}:cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -57,14 +175,14 @@ export interface paths {
          * Cancel Query
          * @description Interrupt a running query started with the same ``query_id``.
          */
-        post: operations["cancel_query_api_queries__query_id__cancel_post"];
+        post: operations["cancel_query_api_projects__project_id__queries__query_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/catalog/schemas": {
+    "/api/projects/{project_id}/catalog/schemas": {
         parameters: {
             query?: never;
             header?: never;
@@ -73,9 +191,9 @@ export interface paths {
         };
         /**
          * Schemas
-         * @description Schemas in the lake with their table counts.
+         * @description Schemas of a store with their table counts.
          */
-        get: operations["schemas_api_catalog_schemas_get"];
+        get: operations["schemas_api_projects__project_id__catalog_schemas_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -84,7 +202,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/catalog/tables": {
+    "/api/projects/{project_id}/catalog/tables": {
         parameters: {
             query?: never;
             header?: never;
@@ -93,9 +211,9 @@ export interface paths {
         };
         /**
          * Tables
-         * @description Tables and views in the lake.
+         * @description Tables and views of a store.
          */
-        get: operations["tables_api_catalog_tables_get"];
+        get: operations["tables_api_projects__project_id__catalog_tables_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -104,7 +222,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/catalog/tables/{schema}/{table}": {
+    "/api/projects/{project_id}/catalog/tables/{schema}/{table}": {
         parameters: {
             query?: never;
             header?: never;
@@ -115,7 +233,7 @@ export interface paths {
          * Table Detail
          * @description One table with its columns.
          */
-        get: operations["table_detail_api_catalog_tables__schema___table__get"];
+        get: operations["table_detail_api_projects__project_id__catalog_tables__schema___table__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -124,7 +242,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/catalog/snapshots": {
+    "/api/projects/{project_id}/catalog/snapshots": {
         parameters: {
             query?: never;
             header?: never;
@@ -133,9 +251,11 @@ export interface paths {
         };
         /**
          * Snapshots
-         * @description Lake snapshots (newest first), for time travel with ``AT (VERSION => n)``.
+         * @description Snapshots of a store (newest first), for time travel with ``AT (VERSION => n)``.
+         *
+         *     Empty for stores without snapshots (see the store's ``capabilities``).
          */
-        get: operations["snapshots_api_catalog_snapshots_get"];
+        get: operations["snapshots_api_projects__project_id__catalog_snapshots_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -144,7 +264,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pipelines": {
+    "/api/projects/{project_id}/stores": {
         parameters: {
             query?: never;
             header?: never;
@@ -152,39 +272,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Pipelines
-         * @description Pipelines in ``pipelines/`` with schedule, next and last run.
+         * List Stores
+         * @description Stores of the project, primary first, with their live status.
          */
-        get: operations["list_pipelines_api_pipelines_get"];
+        get: operations["list_stores_api_projects__project_id__stores_get"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipelines/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         /**
-         * Get Pipeline
-         * @description One pipeline with its parsed spec and the models it builds.
+         * Add Store
+         * @description Add a store and attach it. Nothing is saved if the store cannot be attached.
          */
-        get: operations["get_pipeline_api_pipelines__name__get"];
-        put?: never;
-        post?: never;
+        post: operations["add_store_api_projects__project_id__stores_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/pipelines/{name}:run": {
+    "/api/projects/{project_id}/stores/{name}:test": {
         parameters: {
             query?: never;
             header?: never;
@@ -194,97 +298,60 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run Pipeline
-         * @description Queue a run; poll ``GET /api/runs/{run_id}`` for progress.
+         * Test Store
+         * @description Cheap health check; failures are reported with ``ok: false`` (not an error).
          */
-        post: operations["run_pipeline_api_pipelines__name__run_post"];
+        post: operations["test_store_api_projects__project_id__stores__name__test_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/runs": {
+    "/api/projects/{project_id}/stores/{name}:set-default": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Runs
-         * @description Run history, newest first.
-         */
-        get: operations["list_runs_api_runs_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Set Default
+         * @description Make a store the primary one: pipelines and models write to it from now on.
+         *
+         *     Existing tables are not moved, and run history starts fresh in the new store's
+         *     state. The project is reopened to apply the change.
+         */
+        post: operations["set_default_api_projects__project_id__stores__name__set_default_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}": {
+    "/api/projects/{project_id}/stores/{name}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Run
-         * @description One run with per-step statistics and its log.
-         */
-        get: operations["get_run_api_runs__run_id__get"];
+        get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove Store
+         * @description Detach a secondary store and remove it from stores.yml (its data is kept).
+         */
+        delete: operations["remove_store_api_projects__project_id__stores__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Models
-         * @description SQL models in ``models/`` in execution order.
-         */
-        get: operations["list_models_api_models_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/models/{schema}/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Model
-         * @description One model with raw and compiled SQL.
-         */
-        get: operations["get_model_api_models__schema___name__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connections": {
+    "/api/projects/{project_id}/connections": {
         parameters: {
             query?: never;
             header?: never;
@@ -295,7 +362,7 @@ export interface paths {
          * List Connections
          * @description Connections defined in ``connections.yml``.
          */
-        get: operations["list_connections_api_connections_get"];
+        get: operations["list_connections_api_projects__project_id__connections_get"];
         put?: never;
         /**
          * Create Connection
@@ -304,14 +371,14 @@ export interface paths {
          *     Secrets typed into a form are written to the project's ``.env`` and only referenced
          *     from the URL. An unreachable source is still saved: see ``check``.
          */
-        post: operations["create_connection_api_connections_post"];
+        post: operations["create_connection_api_projects__project_id__connections_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/connections/{name}": {
+    "/api/projects/{project_id}/connections/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -322,20 +389,20 @@ export interface paths {
          * Get Connection
          * @description One connection.
          */
-        get: operations["get_connection_api_connections__name__get"];
+        get: operations["get_connection_api_projects__project_id__connections__name__get"];
         put?: never;
         post?: never;
         /**
          * Delete Connection
          * @description Remove a connection from connections.yml (its secrets stay in .env).
          */
-        delete: operations["delete_connection_api_connections__name__delete"];
+        delete: operations["delete_connection_api_projects__project_id__connections__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/connections/{name}:test": {
+    "/api/projects/{project_id}/connections/{name}:test": {
         parameters: {
             query?: never;
             header?: never;
@@ -348,14 +415,14 @@ export interface paths {
          * Test Connection
          * @description Cheap reachability check; failures are reported with ``ok: false`` (not an error).
          */
-        post: operations["test_connection_api_connections__name__test_post"];
+        post: operations["test_connection_api_projects__project_id__connections__name__test_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/connections/{name}/objects": {
+    "/api/projects/{project_id}/connections/{name}/objects": {
         parameters: {
             query?: never;
             header?: never;
@@ -366,7 +433,7 @@ export interface paths {
          * List Objects
          * @description Tables of a database connection or object keys of a store connection.
          */
-        get: operations["list_objects_api_connections__name__objects_get"];
+        get: operations["list_objects_api_projects__project_id__connections__name__objects_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -375,7 +442,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/plugins": {
+    "/api/projects/{project_id}/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pipelines
+         * @description Pipelines in ``pipelines/`` with schedule, next and last run.
+         */
+        get: operations["list_pipelines_api_projects__project_id__pipelines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/pipelines/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pipeline
+         * @description One pipeline with its parsed spec and the models it builds.
+         */
+        get: operations["get_pipeline_api_projects__project_id__pipelines__name__get"];
+        /**
+         * Put Pipeline
+         * @description Create or replace ``pipelines/<name>.yml`` from a spec (e.g. an ingestion job).
+         *
+         *     The spec is validated like a hand-written file; its schedule takes effect at once.
+         */
+        put: operations["put_pipeline_api_projects__project_id__pipelines__name__put"];
+        post?: never;
+        /**
+         * Delete Pipeline
+         * @description Delete ``pipelines/<name>.yml`` (tables it loaded and its run history are kept).
+         */
+        delete: operations["delete_pipeline_api_projects__project_id__pipelines__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/pipelines/{name}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Pipeline
+         * @description Queue a run; poll ``GET /api/runs/{run_id}`` for progress.
+         */
+        post: operations["run_pipeline_api_projects__project_id__pipelines__name__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description Run history, newest first.
+         */
+        get: operations["list_runs_api_projects__project_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description One run with per-step statistics and its log.
+         */
+        get: operations["get_run_api_projects__project_id__runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description SQL models in ``models/`` in execution order.
+         */
+        get: operations["list_models_api_projects__project_id__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/models/{schema}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model
+         * @description One model with raw and compiled SQL.
+         */
+        get: operations["get_model_api_projects__project_id__models__schema___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Files
+         * @description Editable files of the project: conventional folders and top-level config files.
+         */
+        get: operations["list_files_api_projects__project_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description Read a text file (YAML, SQL, CSV, Markdown) with its validation problems.
+         */
+        get: operations["read_file_api_projects__project_id__files_content_get"];
+        /**
+         * Write File
+         * @description Create or overwrite a file.
+         *
+         *     ``platybus.yml``, ``stores.yml`` and ``connections.yml`` must stay valid (400
+         *     otherwise); other files are saved and their problems returned.
+         */
+        put: operations["write_file_api_projects__project_id__files_content_put"];
+        post?: never;
+        /**
+         * Delete File
+         * @description Delete a file (or an empty folder) inside the project folders.
+         */
+        delete: operations["delete_file_api_projects__project_id__files_content_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/datasets/{name}:load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load
+         * @description Load a sample dataset into a schema of the project's primary store.
+         *
+         *     Existing tables of the dataset in that schema are replaced.
+         */
+        post: operations["load_api_projects__project_id__datasets__name__load_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/plugins": {
         parameters: {
             query?: never;
             header?: never;
@@ -386,7 +676,7 @@ export interface paths {
          * List Plugins
          * @description Installed plugins and how this project uses them.
          */
-        get: operations["list_plugins_api_plugins_get"];
+        get: operations["list_plugins_api_projects__project_id__plugins_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -395,7 +685,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/plugins/{name}/settings": {
+    "/api/projects/{project_id}/plugins/{name}/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -407,7 +697,7 @@ export interface paths {
          * Put Settings
          * @description Save a plugin's settings to plugins.yml (secrets to .env) and apply them.
          */
-        put: operations["put_settings_api_plugins__name__settings_put"];
+        put: operations["put_settings_api_projects__project_id__plugins__name__settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -415,7 +705,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/plugin-selection": {
+    "/api/projects/{project_id}/plugin-selection": {
         parameters: {
             query?: never;
             header?: never;
@@ -426,12 +716,12 @@ export interface paths {
          * Get Selection
          * @description Which transform engine and dashboard providers the project uses.
          */
-        get: operations["get_selection_api_plugin_selection_get"];
+        get: operations["get_selection_api_projects__project_id__plugin_selection_get"];
         /**
          * Put Selection
          * @description Choose the transform engine and/or the dashboard providers (saved to plugins.yml).
          */
-        put: operations["put_selection_api_plugin_selection_put"];
+        put: operations["put_selection_api_projects__project_id__plugin_selection_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -439,7 +729,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors": {
+    "/api/projects/{project_id}/connectors": {
         parameters: {
             query?: never;
             header?: never;
@@ -450,7 +740,7 @@ export interface paths {
          * List Connectors
          * @description Installed connectors with the form fields needed to add a connection.
          */
-        get: operations["list_connectors_api_connectors_get"];
+        get: operations["list_connectors_api_projects__project_id__connectors_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -459,7 +749,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard-providers": {
+    "/api/projects/{project_id}/dashboard-providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -470,7 +760,7 @@ export interface paths {
          * List Providers
          * @description Dashboard providers enabled for this project (native and web views).
          */
-        get: operations["list_providers_api_dashboard_providers_get"];
+        get: operations["list_providers_api_projects__project_id__dashboard_providers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -479,7 +769,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard-providers/{name}/dashboards": {
+    "/api/projects/{project_id}/dashboard-providers/{name}/dashboards": {
         parameters: {
             query?: never;
             header?: never;
@@ -490,7 +780,7 @@ export interface paths {
          * Provider Dashboards
          * @description Dashboards offered by one provider.
          */
-        get: operations["provider_dashboards_api_dashboard_providers__name__dashboards_get"];
+        get: operations["provider_dashboards_api_projects__project_id__dashboard_providers__name__dashboards_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -499,7 +789,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboards": {
+    "/api/projects/{project_id}/dashboards": {
         parameters: {
             query?: never;
             header?: never;
@@ -510,7 +800,7 @@ export interface paths {
          * List Dashboards
          * @description Dashboards in ``dashboards/``; invalid files are listed with an ``error``.
          */
-        get: operations["list_dashboards_api_dashboards_get"];
+        get: operations["list_dashboards_api_projects__project_id__dashboards_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -519,7 +809,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboards/{dashboard_id}": {
+    "/api/projects/{project_id}/dashboards/{dashboard_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -530,7 +820,7 @@ export interface paths {
          * Get Dashboard
          * @description Full dashboard spec with every widget's SQL.
          */
-        get: operations["get_dashboard_api_dashboards__dashboard_id__get"];
+        get: operations["get_dashboard_api_projects__project_id__dashboards__dashboard_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -539,7 +829,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
+    "/api/projects/{project_id}/dashboards/{dashboard_id}/widgets/{widget_id}:query": {
         parameters: {
             query?: never;
             header?: never;
@@ -552,14 +842,14 @@ export interface paths {
          * Query Widget
          * @description Run a widget's query with filter values; results are cached per lake snapshot.
          */
-        post: operations["query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post"];
+        post: operations["query_widget_api_projects__project_id__dashboards__dashboard_id__widgets__widget_id__query_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/dashboards/{dashboard_id}/filters/{name}/options": {
+    "/api/projects/{project_id}/dashboards/{dashboard_id}/filters/{name}/options": {
         parameters: {
             query?: never;
             header?: never;
@@ -570,7 +860,7 @@ export interface paths {
          * Filter Options
          * @description Choices of a select filter (static options or the ``options_sql`` result).
          */
-        get: operations["filter_options_api_dashboards__dashboard_id__filters__name__options_get"];
+        get: operations["filter_options_api_projects__project_id__dashboards__dashboard_id__filters__name__options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -958,6 +1248,20 @@ export interface components {
              */
             error?: string | null;
         };
+        /** DashboardTypeModel */
+        DashboardTypeModel: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /**
+             * Configurable
+             * @description Needs settings (an external tool's URL).
+             */
+            configurable: boolean;
+        };
         /** DashboardWidgetModel */
         DashboardWidgetModel: {
             /** Id */
@@ -996,6 +1300,70 @@ export interface components {
              */
             spec: components["schemas"]["KpiWidget"] | components["schemas"]["LineWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["AreaWidget"] | components["schemas"]["PieWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["MarkdownWidget"];
         };
+        /** DatasetLoadRequest */
+        DatasetLoadRequest: {
+            /**
+             * Name
+             * @description Dataset key (taken from the path if omitted).
+             */
+            name?: string | null;
+            /**
+             * Schema
+             * @description Target schema (default: the dataset's own).
+             */
+            schema?: string | null;
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            };
+        };
+        /** DatasetModel */
+        DatasetModel: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Size */
+            size: string;
+            /** Default Schema */
+            default_schema: string;
+            /** Tables */
+            tables: components["schemas"]["DatasetTableModel"][];
+            /**
+             * Options Schema
+             * @description JSON Schema of the load options (null = none).
+             */
+            options_schema?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** DatasetResultModel */
+        DatasetResultModel: {
+            /** Dataset */
+            dataset: string;
+            /** Store */
+            store: string;
+            /** Schema */
+            schema: string;
+            /**
+             * Tables
+             * @description Loaded tables and their row counts.
+             */
+            tables: {
+                [key: string]: number;
+            };
+            /** Elapsed Ms */
+            elapsed_ms: number;
+        };
+        /** DatasetTableModel */
+        DatasetTableModel: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
         /**
          * DateRange
          * @description An explicit, inclusive date range.
@@ -1030,6 +1398,55 @@ export interface components {
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /** FileContentModel */
+        FileContentModel: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+            /** Size */
+            size: number;
+            /**
+             * Modified At
+             * Format: date-time
+             */
+            modified_at: string;
+            /**
+             * Problems
+             * @description Validation problems of the content.
+             */
+            problems: string[];
+        };
+        /** FileEntryModel */
+        FileEntryModel: {
+            /**
+             * Path
+             * @description POSIX path relative to the project root.
+             */
+            path: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "dir";
+            /** Size */
+            size: number | null;
+            /** Modified At */
+            modified_at: string | null;
+        };
+        /** FileWrite */
+        FileWrite: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+            /**
+             * Create
+             * @description Create the file if it does not exist.
+             * @default true
+             */
+            create: boolean;
         };
         FilterDefault: ("all_time" | "today" | "last_7_days" | "last_30_days" | "last_90_days" | "last_365_days" | "this_month" | "this_year") | components["schemas"]["DateRange"] | components["schemas"]["FilterScalar"];
         FilterInput: components["schemas"]["DateRange"] | string | number | boolean | null;
@@ -1110,12 +1527,33 @@ export interface components {
         HealthResponse: {
             /**
              * Status
-             * @description 'ok' when the engine is attached.
+             * @description 'ok' when the server is up.
              */
             status: string;
             /** Version */
             version: string;
-            /** Project */
+            /**
+             * Hub
+             * @description Hub name.
+             * @default
+             */
+            hub: string;
+            /**
+             * Single
+             * @description True when the server runs one project directly (no hub.yml).
+             * @default true
+             */
+            single: boolean;
+            /**
+             * Projects
+             * @description Project ids.
+             */
+            projects?: string[];
+            /**
+             * Project
+             * @description Default project (behind the un-scoped /api/* shortcuts).
+             * @default
+             */
             project: string;
             /**
              * Mode
@@ -1124,18 +1562,43 @@ export interface components {
             mode: string;
             /**
              * Catalog
-             * @description Catalog backend: sqlite or postgres.
+             * @description Catalog backend of the default project's primary store.
+             * @default
              */
             catalog: string;
             /**
              * Storage
-             * @description Object store root URI.
+             * @description Location of the default project's primary store.
+             * @default
              */
             storage: string;
             /**
              * Auth
              * @description Whether the API requires a bearer token.
              */
+            auth: boolean;
+        };
+        /** HubInfo */
+        HubInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /**
+             * Single
+             * @description True when the server runs one project directly (no hub.yml).
+             */
+            single: boolean;
+            /**
+             * Default Project
+             * @description Project behind the un-scoped /api/* shortcuts.
+             */
+            default_project?: string | null;
+            /** Projects */
+            projects: number;
+            /** Auth */
             auth: boolean;
         };
         JsonScalar: string | number | boolean | null;
@@ -1539,6 +2002,16 @@ export interface components {
              */
             transform?: string | null;
         };
+        /** PipelineWrite */
+        PipelineWrite: {
+            /**
+             * Spec
+             * @description Pipeline spec as in pipelines/<name>.yml (the `name` key is optional).
+             */
+            spec: {
+                [key: string]: unknown;
+            };
+        };
         /** PluginModel */
         PluginModel: {
             /** Name */
@@ -1613,6 +2086,203 @@ export interface components {
             settings: {
                 [key: string]: unknown;
             };
+        };
+        /** ProjectCounts */
+        ProjectCounts: {
+            /** Sources */
+            sources: number;
+            /** Pipelines */
+            pipelines: number;
+            /** Models */
+            models: number;
+            /** Stores */
+            stores: number;
+        };
+        /**
+         * ProjectCreate
+         * @description Create a project and, optionally, its first services in one request.
+         */
+        ProjectCreate: {
+            /**
+             * Id
+             * @description Immutable project id.
+             */
+            id: string;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Labels */
+            labels?: {
+                [key: string]: string;
+            };
+            /**
+             * Template
+             * @description demo adds a small runnable pipeline with models.
+             * @default empty
+             * @enum {string}
+             */
+            template: "empty" | "demo";
+            /**
+             * Example
+             * @description A bundled example, e.g. jaffle-shop.
+             */
+            example?: string | null;
+            /** @description Primary store (default: a local DuckLake). */
+            store?: components["schemas"]["ProjectStoreCreate"] | null;
+            /**
+             * Transform
+             * @description Transform engine (default: dbt).
+             */
+            transform?: string | null;
+            /** Sources */
+            sources?: components["schemas"]["ProjectSourceCreate"][];
+            /** @description Sample dataset to load. */
+            dataset?: components["schemas"]["DatasetLoadRequest"] | null;
+        };
+        /** ProjectCreated */
+        ProjectCreated: {
+            project: components["schemas"]["ProjectDetail"];
+            /** Warnings */
+            warnings: string[];
+            store_check: components["schemas"]["StoreCheckModel"] | null;
+            /** Source Checks */
+            source_checks: components["schemas"]["ConnectionCheckModel"][];
+            dataset: components["schemas"]["DatasetResultModel"] | null;
+            /**
+             * Dataset Error
+             * @description Why the sample data did not load.
+             */
+            dataset_error?: string | null;
+        };
+        /** ProjectDetail */
+        ProjectDetail: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /**
+             * Path
+             * @description Project directory on the server.
+             */
+            path: string;
+            /**
+             * External
+             * @description Registered from outside the hub directory.
+             */
+            external: boolean;
+            /**
+             * Status
+             * @description ready = open; closed = not opened yet; error = cannot be opened.
+             * @enum {string}
+             */
+            status: "ready" | "closed" | "error";
+            /** Error */
+            error: string | null;
+            /** @description Primary store. */
+            store?: components["schemas"]["StoreRefModel"] | null;
+            /**
+             * Transform
+             * @description Active transform engine.
+             */
+            transform?: string | null;
+            /** Stores */
+            stores: components["schemas"]["StoreModel"][];
+            counts: components["schemas"]["ProjectCounts"];
+        };
+        /** ProjectSourceCreate */
+        ProjectSourceCreate: {
+            /** Name */
+            name: string;
+            /** Connector */
+            connector: string;
+            /** Values */
+            values?: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description?: string | null;
+            /**
+             * Sandbox
+             * @description Use the connector's sandbox preset.
+             * @default false
+             */
+            sandbox: boolean;
+        };
+        /** ProjectStoreCreate */
+        ProjectStoreCreate: {
+            /**
+             * Name
+             * @default lake
+             */
+            name: string;
+            /** Type */
+            type: string;
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sandbox
+             * @description Use the store type's sandbox preset.
+             * @default false
+             */
+            sandbox: boolean;
+        };
+        /** ProjectSummary */
+        ProjectSummary: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /**
+             * Path
+             * @description Project directory on the server.
+             */
+            path: string;
+            /**
+             * External
+             * @description Registered from outside the hub directory.
+             */
+            external: boolean;
+            /**
+             * Status
+             * @description ready = open; closed = not opened yet; error = cannot be opened.
+             * @enum {string}
+             */
+            status: "ready" | "closed" | "error";
+            /** Error */
+            error: string | null;
+            /** @description Primary store. */
+            store?: components["schemas"]["StoreRefModel"] | null;
+            /**
+             * Transform
+             * @description Active transform engine.
+             */
+            transform?: string | null;
+        };
+        /** ProjectUpdate */
+        ProjectUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Labels */
+            labels?: {
+                [key: string]: string;
+            } | null;
         };
         /** RunDetail */
         RunDetail: {
@@ -1748,12 +2418,47 @@ export interface components {
              */
             error?: string | null;
         };
+        /** SandboxPresetModel */
+        SandboxPresetModel: {
+            /**
+             * Services
+             * @description Sandbox services that must be running.
+             */
+            services: string[];
+            /**
+             * Settings
+             * @description Settings that connect to them.
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
         /** SchemaModel */
         SchemaModel: {
             /** Name */
             name: string;
             /** Table Count */
             table_count: number;
+        };
+        /**
+         * ServiceCatalog
+         * @description Everything that can be enabled in a project, by plane.
+         */
+        ServiceCatalog: {
+            /** Stores */
+            stores: components["schemas"]["StoreTypeModel"][];
+            /** Transforms */
+            transforms: components["schemas"]["TransformTypeModel"][];
+            /** Connectors */
+            connectors: components["schemas"]["ConnectorModel"][];
+            /** Dashboards */
+            dashboards: components["schemas"]["DashboardTypeModel"][];
+            /** Datasets */
+            datasets: components["schemas"]["DatasetModel"][];
+            /** Templates */
+            templates: components["schemas"]["TemplateModel"][];
+            /** Examples */
+            examples: string[];
         };
         /** SnapshotModel */
         SnapshotModel: {
@@ -1774,6 +2479,11 @@ export interface components {
             author: string | null;
             /** Commit Message */
             commit_message: string | null;
+            /**
+             * Version
+             * @description Exact value to use in AT (VERSION => ...); use this, not snapshot_id, which may lose precision in JavaScript.
+             */
+            version: string;
         };
         /** SqlRequest */
         SqlRequest: {
@@ -1835,6 +2545,163 @@ export interface components {
             models: number;
             /** Checks */
             checks: number;
+        };
+        /** StoreCapabilitiesModel */
+        StoreCapabilitiesModel: {
+            /**
+             * Replace Table
+             * @description CREATE OR REPLACE TABLE is atomic.
+             */
+            replace_table: boolean;
+            /**
+             * Views
+             * @description Views exist; otherwise view models become tables.
+             */
+            views: boolean;
+            /**
+             * Merge
+             * @description MERGE INTO is available.
+             */
+            merge: boolean;
+            /**
+             * Snapshots
+             * @description Snapshot listing and time travel.
+             */
+            snapshots: boolean;
+        };
+        /** StoreCheckModel */
+        StoreCheckModel: {
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Latency Ms */
+            latency_ms: number;
+        };
+        /** StoreCreate */
+        StoreCreate: {
+            /**
+             * Name
+             * @default lake
+             */
+            name: string;
+            /**
+             * Type
+             * @description Store type key from the service catalog.
+             */
+            type: string;
+            /**
+             * Settings
+             * @description Type-specific settings; secrets go to .env.
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sandbox
+             * @description Use the type's sandbox preset as settings.
+             * @default false
+             */
+            sandbox: boolean;
+            /**
+             * Make Default
+             * @description Make it the primary store.
+             * @default false
+             */
+            make_default: boolean;
+        };
+        /**
+         * StoreModel
+         * @description A store of a project.
+         */
+        StoreModel: {
+            /**
+             * Name
+             * @description Catalog name in SQL: store.schema.table.
+             */
+            name: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "lakehouse" | "warehouse";
+            /**
+             * Primary
+             * @description Target of pipelines and models.
+             */
+            primary: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "error";
+            /** Error */
+            error: string | null;
+            capabilities: components["schemas"]["StoreCapabilitiesModel"];
+            /**
+             * Info
+             * @description Catalog, location, ... (secrets masked).
+             */
+            info: {
+                [key: string]: string;
+            };
+            /**
+             * Settings
+             * @description As in stores.yml (secrets masked).
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
+        /** StoreRefModel */
+        StoreRefModel: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /**
+         * StoreTypeModel
+         * @description A store type that can be added to a project.
+         */
+        StoreTypeModel: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "lakehouse" | "warehouse";
+            /** Description */
+            description: string;
+            capabilities: components["schemas"]["StoreCapabilitiesModel"];
+            /**
+             * Settings Schema
+             * @description JSON Schema of the settings (null = nothing to configure).
+             */
+            settings_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Transforms
+             * @description Transform engines that work on this store (null = all).
+             */
+            transforms?: string[] | null;
+            /**
+             * Zero Config
+             * @description Works with empty settings (local data).
+             */
+            zero_config: boolean;
+            /** @description Preset for the local sandbox, if the type has one. */
+            sandbox?: components["schemas"]["SandboxPresetModel"] | null;
         };
         /** TableDetail */
         TableDetail: {
@@ -1927,6 +2794,24 @@ export interface components {
              * @default 25
              */
             page_size: number;
+        };
+        /** TemplateModel */
+        TemplateModel: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+        };
+        /** TransformTypeModel */
+        TransformTypeModel: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2024,14 +2909,336 @@ export interface operations {
             };
         };
     };
-    run_sql_api_sql_post: {
+    hub_info_api_hub_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubInfo"];
+                };
+            };
+        };
+    };
+    list_projects_api_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"][];
+                };
+            };
+        };
+    };
+    create_project_api_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_api_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_api_projects__project_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Required: confirms deleting the project directory and local data. */
+                purge?: boolean;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_api_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    service_catalog_api_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCatalog"];
+                };
+            };
+        };
+    };
+    list_datasets_api_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetModel"][];
+                };
+            };
+        };
+    };
+    run_sql_api_projects__project_id__sql_post: {
         parameters: {
             query?: {
                 /** @description Result format. */
                 format?: "json" | "csv" | "parquet";
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -2080,12 +3287,14 @@ export interface operations {
             };
         };
     };
-    cancel_query_api_queries__query_id__cancel_post: {
+    cancel_query_api_projects__project_id__queries__query_id__cancel_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 query_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2111,11 +3320,17 @@ export interface operations {
             };
         };
     };
-    schemas_api_catalog_schemas_get: {
+    schemas_api_projects__project_id__catalog_schemas_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Store to browse (default: the project's primary store). */
+                store?: string | null;
+            };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2129,16 +3344,39 @@ export interface operations {
                     "application/json": components["schemas"]["SchemaModel"][];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    tables_api_catalog_tables_get: {
+    tables_api_projects__project_id__catalog_tables_get: {
         parameters: {
             query?: {
                 /** @description Only tables of this schema. */
                 schema?: string | null;
+                /** @description Store to browse (default: the project's primary store). */
+                store?: string | null;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2172,13 +3410,18 @@ export interface operations {
             };
         };
     };
-    table_detail_api_catalog_tables__schema___table__get: {
+    table_detail_api_projects__project_id__catalog_tables__schema___table__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Store to browse (default: the project's primary store). */
+                store?: string | null;
+            };
             header?: never;
             path: {
                 schema: string;
                 table: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2213,15 +3456,20 @@ export interface operations {
             };
         };
     };
-    snapshots_api_catalog_snapshots_get: {
+    snapshots_api_projects__project_id__catalog_snapshots_get: {
         parameters: {
             query?: {
                 /** @description schema.table to filter by. */
                 table?: string | null;
                 limit?: number;
+                /** @description Store to browse (default: the project's primary store). */
+                store?: string | null;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2246,11 +3494,515 @@ export interface operations {
             };
         };
     };
-    list_pipelines_api_pipelines_get: {
+    list_stores_api_projects__project_id__stores_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_store_api_projects__project_id__stores_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_store_api_projects__project_id__stores__name__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCheckModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_api_projects__project_id__stores__name__set_default_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreModel"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_store_api_projects__project_id__stores__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connections_api_projects__project_id__connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_connection_api_projects__project_id__connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connection_api_projects__project_id__connections__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connection_api_projects__project_id__connections__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connection_api_projects__project_id__connections__name__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCheckModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_objects_api_projects__project_id__connections__name__objects_get: {
+        parameters: {
+            query?: {
+                /** @description Only names starting with this prefix. */
+                prefix?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionObjectsModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_pipelines_api_projects__project_id__pipelines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2264,14 +4016,25 @@ export interface operations {
                     "application/json": components["schemas"]["PipelineSummary"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    get_pipeline_api_pipelines__name__get: {
+    get_pipeline_api_projects__project_id__pipelines__name__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2306,12 +4069,100 @@ export interface operations {
             };
         };
     };
-    run_pipeline_api_pipelines__name__run_post: {
+    put_pipeline_api_projects__project_id__pipelines__name__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_pipeline_api_projects__project_id__pipelines__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_pipeline_api_projects__project_id__pipelines__name__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2368,7 +4219,7 @@ export interface operations {
             };
         };
     };
-    list_runs_api_runs_get: {
+    list_runs_api_projects__project_id__runs_get: {
         parameters: {
             query?: {
                 /** @description Only runs of this pipeline. */
@@ -2378,7 +4229,10 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2403,12 +4257,14 @@ export interface operations {
             };
         };
     };
-    get_run_api_runs__run_id__get: {
+    get_run_api_projects__project_id__runs__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 run_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2443,11 +4299,14 @@ export interface operations {
             };
         };
     };
-    list_models_api_models_get: {
+    list_models_api_projects__project_id__models_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2470,15 +4329,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    get_model_api_models__schema___name__get: {
+    get_model_api_projects__project_id__models__schema___name__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 schema: string;
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2513,11 +4383,19 @@ export interface operations {
             };
         };
     };
-    list_connections_api_connections_get: {
+    list_files_api_projects__project_id__files_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Folder to list; empty = project root. */
+                folder?: string;
+                /** @description Whole tree instead of one folder. */
+                recursive?: boolean;
+            };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2528,31 +4406,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectionModel"][];
-                };
-            };
-        };
-    };
-    create_connection_api_connections_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConnectionCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionCreated"];
+                    "application/json": components["schemas"]["FileEntryModel"][];
                 };
             };
             /** @description Bad Request */
@@ -2562,46 +4416,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_connection_api_connections__name__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionModel"];
                 };
             };
             /** @description Not Found */
@@ -2624,12 +4438,123 @@ export interface operations {
             };
         };
     };
-    delete_connection_api_connections__name__delete: {
+    read_file_api_projects__project_id__files_content_get: {
+        parameters: {
+            query: {
+                /** @description File path relative to the project. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_file_api_projects__project_id__files_content_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_api_projects__project_id__files_content_delete: {
+        parameters: {
+            query: {
+                /** @description File or empty folder to delete. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2642,6 +4567,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -2662,16 +4596,22 @@ export interface operations {
             };
         };
     };
-    test_connection_api_connections__name__test_post: {
+    load_api_projects__project_id__datasets__name__load_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DatasetLoadRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -2679,7 +4619,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectionCheckModel"];
+                    "application/json": components["schemas"]["DatasetResultModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Not Found */
@@ -2702,63 +4651,14 @@ export interface operations {
             };
         };
     };
-    list_objects_api_connections__name__objects_get: {
-        parameters: {
-            query?: {
-                /** @description Only names starting with this prefix. */
-                prefix?: string;
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectionObjectsModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_plugins_api_plugins_get: {
+    list_plugins_api_projects__project_id__plugins_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2772,14 +4672,25 @@ export interface operations {
                     "application/json": components["schemas"]["PluginModel"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    put_settings_api_plugins__name__settings_put: {
+    put_settings_api_projects__project_id__plugins__name__settings_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2827,11 +4738,14 @@ export interface operations {
             };
         };
     };
-    get_selection_api_plugin_selection_get: {
+    get_selection_api_projects__project_id__plugin_selection_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2845,13 +4759,25 @@ export interface operations {
                     "application/json": components["schemas"]["PluginSelection"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    put_selection_api_plugin_selection_put: {
+    put_selection_api_projects__project_id__plugin_selection_put: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -2898,11 +4824,14 @@ export interface operations {
             };
         };
     };
-    list_connectors_api_connectors_get: {
+    list_connectors_api_projects__project_id__connectors_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2916,13 +4845,25 @@ export interface operations {
                     "application/json": components["schemas"]["ConnectorModel"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    list_providers_api_dashboard_providers_get: {
+    list_providers_api_projects__project_id__dashboard_providers_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2936,14 +4877,25 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardProviderModel"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    provider_dashboards_api_dashboard_providers__name__dashboards_get: {
+    provider_dashboards_api_projects__project_id__dashboard_providers__name__dashboards_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -2987,11 +4939,14 @@ export interface operations {
             };
         };
     };
-    list_dashboards_api_dashboards_get: {
+    list_dashboards_api_projects__project_id__dashboards_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3005,14 +4960,25 @@ export interface operations {
                     "application/json": components["schemas"]["DashboardSummaryModel"][];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
-    get_dashboard_api_dashboards__dashboard_id__get: {
+    get_dashboard_api_projects__project_id__dashboards__dashboard_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 dashboard_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -3056,13 +5022,15 @@ export interface operations {
             };
         };
     };
-    query_widget_api_dashboards__dashboard_id__widgets__widget_id__query_post: {
+    query_widget_api_projects__project_id__dashboards__dashboard_id__widgets__widget_id__query_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 dashboard_id: string;
                 widget_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
@@ -3119,13 +5087,15 @@ export interface operations {
             };
         };
     };
-    filter_options_api_dashboards__dashboard_id__filters__name__options_get: {
+    filter_options_api_projects__project_id__dashboards__dashboard_id__filters__name__options_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 dashboard_id: string;
                 name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
             };
             cookie?: never;
         };
