@@ -18,6 +18,7 @@ from platybus.deploy.state import (
     clear_state,
     read_state,
     running_server,
+    server_status,
 )
 from platybus.errors import AlreadyExistsError, DeployError, NotFoundError
 
@@ -111,10 +112,24 @@ def start_detached(project: Served, host: str, port: int, *, wait: float = 60.0)
 
 
 def stop_lite(project: Served, *, timeout: float = 10.0) -> ServerState | None:
-    """Stop a lite server started for this project. Returns its state, or ``None``."""
+    """Stop the lite server started for this hub or project. Returns its state, or ``None``.
+
+    The recorded PID is only signalled after the server answered ``/api/health`` as this
+    hub/project: a stale state file must never get an unrelated process killed.
+    """
     state = read_state(project)
     if state is None or state.mode != "lite" or state.pid is None:
         return None
+    status, _ = server_status(project)
+    if status == "stopped":  # stale state file: the server is gone
+        clear_state(project)
+        return state
+    if status == "unresponsive":
+        raise DeployError(
+            f"process {state.pid} recorded for this server does not answer at {state.url}; "
+            "not stopping it because it may be an unrelated process. Stop it yourself, "
+            f"then delete {project.state_dir / 'server.json'}"
+        )
     try:
         os.kill(state.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError, OSError):
