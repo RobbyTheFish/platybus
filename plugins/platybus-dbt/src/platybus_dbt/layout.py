@@ -1,10 +1,15 @@
 """Where the dbt project of a Platybus project lives, and when it changed.
 
-Two layouts are supported:
+Three layouts are supported:
 
 - **native** — ``dbt_project.yml`` sits in the Platybus project root (what
   ``platybus init`` creates when the dbt plugin is installed). dbt runs on the root
   as is; only its artifacts and logs are redirected to ``.platybus/dbt/``.
+- **mirrored** — a native project whose stores need the macro overrides of
+  :mod:`platybus_dbt.overrides`. dbt only lets the *root project* override an adapter's
+  materializations, and Platybus never writes into the user's ``macros/``: the dbt
+  files are copied to ``.platybus/dbt/project`` and the generated macro file is added
+  to the copy. Relative paths (and so model ids and compiled paths) stay the same.
 - **generated** — the project has no ``dbt_project.yml`` (it was written for the ``sql``
   engine). A minimal dbt project is generated in ``.platybus/dbt/project``: ``models/``
   and ``macros/`` are mirrored into it (copies, so no path tricks are needed on any OS),
@@ -26,6 +31,7 @@ import yaml
 
 from platybus.config.loader import Project
 from platybus.errors import ConfigError
+from platybus_dbt.overrides import HELPER_MACROS, OVERRIDES_FILE, materialization_key
 from platybus_dbt.profile import PROFILE_NAME
 
 DBT_PROJECT_FILE = "dbt_project.yml"
@@ -57,6 +63,10 @@ _SOURCE_CALL = re.compile(
     r"""(['"])(?P<table>[A-Za-z_][A-Za-z0-9_]*)\3\s*\)"""
 )
 _MACRO_DEF = re.compile(r"{%-?\s*macro\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(")
+_MATERIALIZATION_DEF = re.compile(r"{%-?\s*materialization\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*,")
+#: Directory dbt installs packages into (``packages-install-path``).
+_PACKAGES_KEY, _PACKAGES_DEFAULT = "packages-install-path", "dbt_packages"
+_MACRO_PATHS_KEY = "macro-paths"
 
 #: ``ref('schema.name')`` / ``ref('schema', 'name')`` of the ``sql`` engine. dbt model
 #: names are unique per project, so the model name alone identifies the model (a
@@ -105,6 +115,14 @@ class DbtLayout:
     watched: tuple[Path, ...]
     #: dbt project name (``name:`` in ``dbt_project.yml``).
     name: str
+    #: A native project copied to ``project_dir`` so that macros can be added to it.
+    mirrored: bool = False
+    #: Directories (relative to the root) copied into a mirrored project.
+    mirror_dirs: tuple[str, ...] = ()
+    #: Macro path (relative) that receives the generated store macros.
+    macro_dir: str = "macros"
+    #: Text of the store macro overrides added to the project (``None`` = not needed).
+    overrides: str | None = None
 
     @property
     def logs_dir(self) -> Path:
