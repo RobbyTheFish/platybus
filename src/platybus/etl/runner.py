@@ -1,7 +1,8 @@
 """Pipeline runner: seeds → extracts → models (transform plugin) → checks, with run history.
 
-See docs/ARCHITECTURE.md, "Request flow: pipeline run". Watermarks are committed only
-after every step succeeded, so a failed run re-extracts the same window next time.
+See docs/ARCHITECTURE.md, "Request flow: pipeline run". An extract's watermark is
+committed right after its rows are loaded: if a later step (a model, a check) fails,
+the next run must not load the same rows again.
 Only one run per pipeline executes at a time in a process (:data:`LOCKS`).
 """
 
@@ -168,7 +169,13 @@ class _Run:
                 connector_factory=self.connector_factory,
             )
             if out.watermark is not None:
+                # The rows are in the target now, so the watermark moves with them:
+                # committing it only after the whole run would re-load (and, without
+                # a key, duplicate) these rows whenever a later step failed.
+                commit_watermarks(self.engine, [out.watermark])
                 self.watermarks.append(out.watermark)
+                mark = out.watermark
+                self.info(f"watermark {mark.target}.{mark.cursor_column} = {mark.value}")
             return out.rows, out.message, "success"
 
         return action
@@ -342,9 +349,6 @@ def _run_reserved(
             models = load_transform(project, dict(spec.vars)) if needs_models else None
             selected = select_models(spec, models, select) if models is not None else []
             worker.execute(worker.plan(models, selected, only_selected_checks=bool(select)))
-            commit_watermarks(engine, worker.watermarks)
-            for mark in worker.watermarks:
-                run.add_log("info", f"watermark {mark.target}.{mark.cursor_column} = {mark.value}")
             run.status = "success"
         except Exception as exc:
             message = exc.message if isinstance(exc, PlatybusError) else repr(exc)
@@ -354,8 +358,6 @@ def _run_reserved(
             run.error = mask(worker.safe(message))
             if not isinstance(exc, _StepFailedError | CheckFailedError):
                 run.add_log("error", run.error)
-            if worker.watermarks:
-                run.add_log("info", "watermarks not advanced (run failed)")
         finally:
             if worker.transform_plan is not None:
                 try:

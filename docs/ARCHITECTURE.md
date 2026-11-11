@@ -100,7 +100,8 @@ and `platybus_meta` (runs, watermarks, dashboard cache metadata).
 3. Models: the active transform plugin plans one step per model (dbt, or the `sql`
    engine: render Jinja, build the DAG from `ref()`), executed in topological order.
 4. Checks run; failures mark the run failed (configurable `warn`/`error`).
-5. Watermarks committed only after success.
+5. An extract's watermark is committed right after its rows are loaded, so a later
+   failure (a model, a check) never makes the next run load the same rows again.
 
 ## Security
 
