@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
@@ -95,15 +96,59 @@ def serves(health: dict[str, object], name: str) -> bool:
     return listed or health.get("project") == name or health.get("hub") == name
 
 
-def running_server(project: Served) -> ServerState | None:
-    """State of a live server started for this hub or project, or ``None``."""
+def pid_alive(pid: int | None) -> bool:
+    """Whether a process with this id exists (never signals it)."""
+    if pid is None or pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined,unused-ignore]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+#: How long discovery waits for /api/health. A busy server must not look stopped.
+DISCOVERY_TIMEOUT = 3.0
+
+
+def server_status(project: Served) -> tuple[str, ServerState | None]:
+    """``("running", state)``, ``("unresponsive", state)`` or ``("stopped", None)``.
+
+    *unresponsive* means the recorded server exists but does not answer as this hub or
+    project: its process is alive (lite) or it was deployed with compose (full). Callers
+    must not treat that as "no server" and silently open the stores themselves.
+    """
     state = read_state(project)
     if state is None:
-        return None
+        return "stopped", None
     try:
-        health = check_health(state.url)
+        health = check_health(state.url, timeout=DISCOVERY_TIMEOUT)
     except (OSError, ValueError):
-        return None
-    if not serves(health, project.name):
-        return None
-    return state
+        health = None
+    if health is not None and serves(health, project.name):
+        return "running", state
+    if state.mode == "full" or pid_alive(state.pid):
+        return "unresponsive", state
+    return "stopped", None
+
+
+def running_server(project: Served) -> ServerState | None:
+    """State of a live server started for this hub or project, or ``None``."""
+    status, state = server_status(project)
+    return state if status == "running" else None

@@ -22,7 +22,7 @@ from urllib.parse import quote
 from platybus import errors
 from platybus.config.loader import Project
 from platybus.connectors.base import ConnectionCheck
-from platybus.deploy.state import ServerState, running_server
+from platybus.deploy.state import ServerState, server_status
 from platybus.engine import Engine
 from platybus.engine.serialize import to_json_rows
 
@@ -358,15 +358,28 @@ class RemoteClient:
         )
 
 
+def _unresponsive(what: str, state: ServerState) -> errors.DeployError:
+    return errors.DeployError(
+        f"the Platybus server of {what} at {state.url} is not responding. Commands go "
+        "through the running server so that only one process writes to the stores; wait "
+        "and retry, restart it (`platybus down`, `platybus up`), or pass --local to open "
+        "the stores in this process anyway"
+    )
+
+
 def find_server(project: Project) -> tuple[ServerState, str | None] | None:
     """The running server that serves ``project`` and the API token it expects.
 
     Either the project is served directly (state in its own ``.platybus/``) or by the
-    hub whose directory contains it.
+    hub whose directory contains it. Raises :class:`DeployError` when such a server
+    exists but does not respond: falling back to an in-process engine then would write
+    to the stores behind the server's back.
     """
-    state = running_server(project)
-    if state is not None:
+    status, state = server_status(project)
+    if state is not None and status == "running":
         return state, project.config.server.token
+    if state is not None and status == "unresponsive":
+        raise _unresponsive(f"project '{project.name}'", state)
     from platybus.hub import Hub
 
     try:
@@ -375,10 +388,12 @@ def find_server(project: Project) -> tuple[ServerState, str | None] | None:
         return None
     if hub is None or all(ref.path != project.root for ref in hub.refs()):
         return None
-    state = running_server(hub)
-    if state is None:
-        return None
-    return state, hub.config.server.token
+    status, state = server_status(hub)
+    if state is not None and status == "running":
+        return state, hub.config.server.token
+    if state is not None and status == "unresponsive":
+        raise _unresponsive(f"hub '{hub.name}'", state)
+    return None
 
 
 @contextmanager
