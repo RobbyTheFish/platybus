@@ -222,7 +222,7 @@ def test_retries_exhausted_fails_run(
     assert "hunter2" not in run.error
 
 
-def test_failed_run_does_not_advance_watermark(
+def test_later_failure_does_not_reload_extracted_rows(
     engine: Engine, setup: Callable[[str], Project], src_table: MakeSrc, write: Writer
 ) -> None:
     src_table("orders", _orders(range(0, 3)))
@@ -239,13 +239,17 @@ def test_failed_run_does_not_advance_watermark(
     run = run_pipeline(engine, project, "p")
     assert run.status == "failed"
     assert [s.status for s in run.steps][:2] == ["success", "failed"]
-    assert get_watermark(engine, "p", "raw.o") is None
-    assert "watermarks not advanced" in run.log
-    # The next (successful) run re-extracts the same window; rows land twice only
-    # because incremental without key appends — that's why merge/key exists.
+    # Regression: the watermark used to be committed only when the whole run
+    # succeeded, so every run failing after the extract appended the same rows again.
+    mark = get_watermark(engine, "p", "raw.o")
+    assert mark is not None and mark.value == "2026-01-01 02:00:00"
+    rerun = run_pipeline(engine, project, "p")
+    assert rerun.status == "failed" and rerun.steps[0].rows == 0
+    assert engine.execute("select count(*) from raw.o").scalar() == 3
     write("models/marts/broken.sql", "select 1 as ok")
     run = run_pipeline(engine, project, "p")
     assert run.ok, run.error
+    assert engine.execute("select count(*) from raw.o").scalar() == 3
     marks = list_watermarks(engine, "p")
     assert [(m.target, m.value) for m in marks] == [("raw.o", "2026-01-01 02:00:00")]
 
