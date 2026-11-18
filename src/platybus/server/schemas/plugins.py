@@ -6,12 +6,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from platybus.plugins.base import PluginKind
+
 
 class PluginModel(BaseModel):
     name: str
-    kind: Literal["connector", "transform", "dashboards"] | None = Field(
-        None, description="Null when the plugin failed to load."
-    )
+    kind: PluginKind | None = Field(None, description="Null when the plugin failed to load.")
     title: str
     description: str
     package: str | None = Field(None, description="Python distribution providing the plugin.")
