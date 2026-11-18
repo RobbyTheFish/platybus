@@ -86,7 +86,27 @@ def raw_duckdb() -> duckdb.DuckDBPyConnection:
 
 
 @pytest.fixture(scope="session")
-def postgres_server() -> Iterator[DbServer]:
+def postgres_server(_postgres: tuple[DockerContainer, DbServer]) -> DbServer:
+    return _postgres[1]
+
+
+@pytest.fixture(scope="session")
+def postgres_database(_postgres: tuple[DockerContainer, DbServer]) -> Callable[[str], DbServer]:
+    """Factory: create a dedicated database (one per test module) on the shared server."""
+
+    def create(name: str) -> DbServer:
+        container, s = _postgres
+        res = container.exec(
+            ["psql", "-U", PG_USER, "-d", PG_DB, "-c", f'create database "{name}"']
+        )
+        assert res.exit_code == 0, res.output
+        return DbServer(s.host, s.port, s.user, s.password, name)
+
+    return create
+
+
+@pytest.fixture(scope="session")
+def _postgres() -> Iterator[tuple[DockerContainer, DbServer]]:
     container = (
         DockerContainer("postgres:16-alpine")
         .with_env("POSTGRES_USER", PG_USER)
@@ -125,7 +145,7 @@ def postgres_server() -> Iterator[DbServer]:
                 ["psql", "-U", PG_USER, "-d", PG_DB, "-c", f"create database {database}"]
             )
             assert res.exit_code == 0, res.output
-        yield server
+        yield container, server
     finally:
         container.stop()
 
