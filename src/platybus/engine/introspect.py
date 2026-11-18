@@ -6,6 +6,10 @@ from dataclasses import dataclass
 
 from platybus.engine.core import Engine
 from platybus.errors import NotFoundError
+from platybus.sqlutil import quote_qualified
+
+#: (name, type) DuckDB reports for the columns of a table whose metadata is not loaded yet.
+_UNLOADED = ("__", "UNKNOWN")
 
 
 @dataclass(frozen=True)
@@ -108,16 +112,20 @@ def list_columns(
 ) -> list[ColumnInfo]:
     get_table(engine, schema, table, store)
     catalog, _ = _catalog(engine, store)
+    query = """
+        SELECT column_name, data_type, is_nullable, column_index, comment
+          FROM duckdb_columns()
+         WHERE database_name = ? AND schema_name = ? AND table_name = ?
+         ORDER BY column_index
+    """
+    params = [catalog, schema, table]
     with engine.connection() as con:
-        rows = con.execute(
-            """
-            SELECT column_name, data_type, is_nullable, column_index, comment
-              FROM duckdb_columns()
-             WHERE database_name = ? AND schema_name = ? AND table_name = ?
-             ORDER BY column_index
-            """,
-            [catalog, schema, table],
-        ).fetchall()
+        rows = con.execute(query, params).fetchall()
+        if any(r[0] == _UNLOADED[0] and r[1] == _UNLOADED[1] for r in rows):
+            # Catalogs that load table metadata lazily (Iceberg) list a placeholder
+            # column until the table is bound once.
+            con.execute(f"SELECT * FROM {quote_qualified(catalog, schema, table)} LIMIT 0")
+            rows = con.execute(query, params).fetchall()
     return [
         ColumnInfo(name=r[0], type=r[1], nullable=bool(r[2]), position=int(r[3]), comment=r[4])
         for r in rows
