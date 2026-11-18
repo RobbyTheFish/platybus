@@ -329,3 +329,19 @@ def test_plugin_declares_store_and_sandbox() -> None:
     assert service.ports == {18181: 8181} and service.depends_on == ("s3",)
     backend = spec.factory  # the factory validates settings
     assert callable(backend)
+
+
+def test_store_plugins_fit_the_plugin_api_model() -> None:
+    """Regression: /api/plugins rejected plugins of kind 'store' (HTTP 500)."""
+    from platybus.server.schemas.plugins import PluginModel
+
+    model = PluginModel(
+        name=plugin.name,
+        kind=plugin.kind,
+        title=plugin.title,
+        description=plugin.description,
+        version=None,
+        active=False,
+        configured=True,
+    )
+    assert model.kind == "store"
