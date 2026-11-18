@@ -95,9 +95,13 @@ def test_services_are_healthy_and_bound_to_loopback(sandbox: Sandbox) -> None:
     assert sandbox.status.error is None
     assert sandbox.status.state in ("running", "partial")  # partial: other plugins' services
     ports = _docker(
-        "ps", "--filter", f"label=com.docker.compose.project={PROJECT_NAME}", "--format", "{{.Ports}}"
+        "ps",
+        "--filter",
+        f"label=com.docker.compose.project={PROJECT_NAME}",
+        "--format",
+        "{{.Ports}}",
     )
-    assert "127.0.0.1:" in ports and "0.0.0.0" not in ports and "[::]" not in ports
+    assert "127.0.0.1:" in ports and "0.0.0.0" not in ports  # noqa: S104 and "[::]" not in ports
     logs = sandbox.runner.logs("s3", tail=50)
     assert any("bucket platybus ready" in line for line in logs)
     assert all(SANDBOX_PASSWORD not in line for line in logs)

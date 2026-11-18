@@ -9,7 +9,7 @@ import typer
 from platybus.cli._context import current_project
 from platybus.cli._output import console, fail, print_json, render_table
 from platybus.client import RemoteClient, find_server
-from platybus.datasets import dataset_specs, load_dataset
+from platybus.datasets import DatasetSpec, dataset_specs, load_dataset
 from platybus.engine import Engine
 
 app = typer.Typer(help="Sample datasets: ready-made tables to try a project with.")
@@ -35,40 +35,44 @@ def datasets(
     """
     if ctx.invoked_subcommand is not None:
         return
-    rows = [
-        {
-            "key": spec.key,
-            "title": spec.title,
-            "description": spec.description,
-            "size": spec.size,
-            "default_schema": spec.default_schema,
-            "tables": [{"name": t.name, "description": t.description} for t in spec.tables],
-            "options_schema": (
-                spec.options_model.model_json_schema() if spec.options_model is not None else None
-            ),
-        }
-        for spec in dataset_specs()
-    ]
+    specs = dataset_specs()
     if as_json:
-        print_json(rows)
+        print_json([_row(spec) for spec in specs])
         return
-    if not rows:
+    if not specs:
         console.print("no sample datasets installed (try: pip install platybus-samples)")
         return
     render_table(
         ["dataset", "title", "schema", "tables", "size", "options"],
         [
             [
-                r["key"],
-                r["title"],
-                r["default_schema"],
-                ", ".join(t["name"] for t in r["tables"]),  # type: ignore[union-attr]
-                r["size"],
-                _options_help(r["options_schema"]),  # type: ignore[arg-type]
+                spec.key,
+                spec.title,
+                spec.default_schema,
+                ", ".join(t.name for t in spec.tables),
+                spec.size,
+                _options_help(_options_schema(spec)),
             ]
-            for r in rows
+            for spec in specs
         ],
     )
+
+
+def _options_schema(spec: DatasetSpec) -> dict[str, Any] | None:
+    return spec.options_model.model_json_schema() if spec.options_model is not None else None
+
+
+def _row(spec: DatasetSpec) -> dict[str, Any]:
+    """The same shape as an item of ``GET /api/datasets``."""
+    return {
+        "key": spec.key,
+        "title": spec.title,
+        "description": spec.description,
+        "size": spec.size,
+        "default_schema": spec.default_schema,
+        "tables": [{"name": t.name, "description": t.description} for t in spec.tables],
+        "options_schema": _options_schema(spec),
+    }
 
 
 @app.command("load")

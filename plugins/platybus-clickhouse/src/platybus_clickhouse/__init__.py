@@ -1,14 +1,13 @@
 """Platybus plugin: ClickHouse connector."""
 
 from platybus.plugins import ConnectorSpec, FormField, Plugin
+from platybus.sandbox import SANDBOX_PASSWORD, SANDBOX_USER
 from platybus.stores import SandboxPreset
 from platybus_clickhouse.connector import ClickHouseConnector
 from platybus_clickhouse.sandbox import (
     CLICKHOUSE_DATABASE,
     CLICKHOUSE_PORT,
     CLICKHOUSE_SERVICE,
-    SANDBOX_PASSWORD,
-    SANDBOX_USER,
 )
 
 plugin = Plugin(

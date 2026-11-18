@@ -49,8 +49,15 @@ clickhouse = ["platybus-clickhouse"]
 mysql = ["platybus-mysql"]
 sqlite = ["platybus-sqlite"]
 files = ["platybus-files"]
+samples = ["platybus-samples"]
 # What `platybus init` projects expect out of the box.
-standard = ["platybus-dbt", "platybus-dashboards", "platybus-postgres", "platybus-files"]
+standard = [
+    "platybus-dbt",
+    "platybus-dashboards",
+    "platybus-postgres",
+    "platybus-files",
+    "platybus-samples",
+]
 all = [
     "platybus-dbt",
     "platybus-sqlmodels",
@@ -62,6 +69,7 @@ all = [
     "platybus-mysql",
     "platybus-sqlite",
     "platybus-files",
+    "platybus-samples",
 ]
 
 [project.urls]
@@ -97,6 +105,7 @@ platybus-clickhouse = { workspace = true }
 platybus-mysql = { workspace = true }
 platybus-sqlite = { workspace = true }
 platybus-files = { workspace = true }
+platybus-samples = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -157,5 +166,5 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["platybus", "platybus_dashboards", "platybus_sqlmodels", "platybus_postgres", "platybus_mysql", "platybus_sqlite", "platybus_files", "platybus_superset", "platybus_redash", "platybus_dbt", "platybus_clickhouse"]
+source = ["platybus", "platybus_dashboards", "platybus_sqlmodels", "platybus_postgres", "platybus_mysql", "platybus_sqlite", "platybus_files", "platybus_superset", "platybus_redash", "platybus_dbt", "platybus_clickhouse", "platybus_samples"]
 branch = true

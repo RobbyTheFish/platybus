@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 class PluginModel(BaseModel):
     name: str
-    kind: Literal["connector", "transform", "dashboards"] | None = Field(
+    kind: Literal["connector", "transform", "dashboards", "store", "datasets"] | None = Field(
         None, description="Null when the plugin failed to load."
     )
     title: str
