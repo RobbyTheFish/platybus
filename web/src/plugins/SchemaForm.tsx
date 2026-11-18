@@ -15,6 +15,7 @@ import {
   type ListField,
   type Row,
   type ScalarField,
+  type SchemaField,
 } from "./schema";
 
 function defaultHint(field: ScalarField): string | undefined {
@@ -156,6 +157,102 @@ function ListEditor({
 }
 
 /**
+ * The controls of a JSON-Schema form without a `<form>` or a submit button, for forms
+ * whose state lives in a parent (the create-project wizard, the add-store dialog).
+ * `errors` are the messages to show now, keyed like `validateDraft`.
+ */
+export function SchemaFields({
+  idPrefix,
+  fields,
+  draft,
+  settings = {},
+  errors,
+  onChange,
+}: {
+  idPrefix: string;
+  fields: SchemaField[];
+  draft: Draft;
+  /** Current settings from the server (secrets masked); empty for a new object. */
+  settings?: PluginSettings;
+  errors: Record<string, string>;
+  onChange: (name: string, value: Draft[string]) => void;
+}) {
+  return (
+    <div className="form-grid">
+      {fields.map((field) => {
+        const id = `${idPrefix}-${field.name}`;
+        const value = draft[field.name];
+        if (field.kind === "list") {
+          return (
+            <div className="form-wide" key={field.name}>
+              <ListEditor
+                field={field}
+                idPrefix={idPrefix}
+                rows={Array.isArray(value) ? value : []}
+                errors={errors}
+                onChange={(rows) => onChange(field.name, rows)}
+              />
+              {errors[field.name] ? (
+                <p className="field-error" role="alert">
+                  {errors[field.name]}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+        const error = errors[field.name];
+        if (field.kind === "json") {
+          return (
+            <div className="form-wide" key={field.name}>
+              <Field id={id} label={field.label} required={field.required} help={field.description} error={error}>
+                <textarea
+                  {...fieldAria(id, { help: field.description, error, required: field.required })}
+                  className="input textarea mono"
+                  rows={4}
+                  spellCheck={false}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(e) => onChange(field.name, e.target.value)}
+                />
+              </Field>
+            </div>
+          );
+        }
+        const stored = field.kind === "secret" && hasStoredSecret(settings, field.name);
+        const help =
+          field.kind === "secret" ? (
+            <>
+              {field.description ? `${field.description} ` : ""}
+              {stored ? "A value is stored; type a new one to replace it." : "Stored in .env, never shown again."}
+            </>
+          ) : (
+            field.description
+          );
+        return (
+          <Field
+            key={field.name}
+            id={id}
+            label={field.label}
+            required={field.required}
+            help={help}
+            error={error}
+            inline={field.kind === "boolean"}
+          >
+            <ScalarControl
+              field={field}
+              id={id}
+              value={Array.isArray(value) ? "" : (value ?? "")}
+              stored={stored}
+              error={error}
+              onChange={(next) => onChange(field.name, next)}
+            />
+          </Field>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * Settings form generated from a JSON Schema (strings, numbers, booleans, enums,
  * secrets and lists of small objects; anything else is edited as JSON).
  */
@@ -188,8 +285,7 @@ export function SchemaForm({
     () => (serverError && !dirty ? parseServerErrors(serverError, fields) : { byField: {}, rest: "" }),
     [serverError, dirty, fields],
   );
-  const errorOf = (name: string): string | undefined =>
-    (submitted ? clientErrors[name] : undefined) ?? server.byField[name];
+  const shown: Record<string, string> = { ...server.byField, ...(submitted ? clientErrors : {}) };
 
   const set = (name: string, value: Draft[string]) => {
     setDirty(true);
@@ -206,77 +302,14 @@ export function SchemaForm({
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      <div className="form-grid">
-        {fields.map((field) => {
-          const id = `${idPrefix}-${field.name}`;
-          const value = draft[field.name];
-          if (field.kind === "list") {
-            return (
-              <div className="form-wide" key={field.name}>
-                <ListEditor
-                  field={field}
-                  idPrefix={idPrefix}
-                  rows={Array.isArray(value) ? value : []}
-                  errors={submitted ? clientErrors : {}}
-                  onChange={(rows) => set(field.name, rows)}
-                />
-                {server.byField[field.name] ? (
-                  <p className="field-error" role="alert">
-                    {server.byField[field.name]}
-                  </p>
-                ) : null}
-              </div>
-            );
-          }
-          const error = errorOf(field.name);
-          if (field.kind === "json") {
-            return (
-              <div className="form-wide" key={field.name}>
-                <Field id={id} label={field.label} required={field.required} help={field.description} error={error}>
-                  <textarea
-                    {...fieldAria(id, { help: field.description, error, required: field.required })}
-                    className="input textarea mono"
-                    rows={4}
-                    spellCheck={false}
-                    value={typeof value === "string" ? value : ""}
-                    onChange={(e) => set(field.name, e.target.value)}
-                  />
-                </Field>
-              </div>
-            );
-          }
-          const stored = field.kind === "secret" && hasStoredSecret(settings, field.name);
-          const help =
-            field.kind === "secret" ? (
-              <>
-                {field.description ? `${field.description} ` : ""}
-                {stored ? "A value is stored; type a new one to replace it." : "Stored in .env, never shown again."}
-              </>
-            ) : (
-              field.description
-            );
-          return (
-            <Field
-              key={field.name}
-              id={id}
-              label={field.label}
-              required={field.required}
-              help={help}
-              error={error}
-              inline={field.kind === "boolean"}
-            >
-              <ScalarControl
-                field={field}
-                id={id}
-                value={Array.isArray(value) ? "" : (value ?? "")}
-                stored={stored}
-                error={error}
-                onChange={(next) => set(field.name, next)}
-              />
-            </Field>
-          );
-        })}
-      </div>
+      <SchemaFields
+        idPrefix={idPrefix}
+        fields={fields}
+        draft={draft}
+        settings={settings}
+        errors={shown}
+        onChange={set}
+      />
       {server.rest ? (
         <div className="notice notice-error" role="alert">
           <div className="notice-title">

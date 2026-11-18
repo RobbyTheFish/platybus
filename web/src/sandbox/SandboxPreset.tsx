@@ -1,17 +1,9 @@
 import { Link } from "react-router";
 
-import { isSandboxMissing, useSandbox, useStartSandbox } from "../api/hooks/sandbox";
-import type { SandboxPreset, SandboxStatus } from "../api/types";
+import { isSandboxMissing, missingServices, useSandbox, useStartSandbox } from "../api/hooks/sandbox";
+import type { SandboxPreset } from "../api/types";
 import { Icon } from "../components/Icon";
 import { errorMessage } from "../lib/errors";
-
-/** Services of a preset that are not up (running and healthy) right now. */
-export function missingServices(preset: SandboxPreset, status: SandboxStatus | undefined): string[] {
-  const up = new Set(
-    (status?.services ?? []).filter((s) => s.state === "running" && s.healthy).map((s) => s.name),
-  );
-  return preset.services.filter((name) => !up.has(name));
-}
 
 /** Whether the sandbox services a preset needs are running; offers to start them. */
 export function SandboxPresetStatus({ preset }: { preset: SandboxPreset }) {

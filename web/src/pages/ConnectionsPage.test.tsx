@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ConnectionCreated, ConnectionSummary, Connector } from "../api/types";
-import { apiError, json, mockApi, renderApp, type Call } from "../test/utils";
+import { apiError, inProject, json, mockApi, renderApp, type Call } from "../test/utils";
 import { ConnectionsPage } from "./ConnectionsPage";
 
 const SECRET = "hunter2!";
@@ -92,16 +92,16 @@ function SqlProbe() {
 function renderPage() {
   return renderApp(
     <Routes>
-      <Route path="/connections" element={<ConnectionsPage />} />
-      <Route path="/sql" element={<SqlProbe />} />
+      <Route path="/p/test/sources" element={<ConnectionsPage />} />
+      <Route path="/p/test/sql" element={<SqlProbe />} />
     </Routes>,
-    "/connections",
+    inProject("/sources"),
   );
 }
 
 async function openForm(connectorTitle: RegExp) {
-  await userEvent.click(await screen.findByRole("button", { name: /Add connection/ }));
-  const dialog = await screen.findByRole("dialog", { name: "Add connection" });
+  await userEvent.click(await screen.findByRole("button", { name: /Add source/ }));
+  const dialog = await screen.findByRole("dialog", { name: "Add source" });
   await userEvent.click(await within(dialog).findByRole("button", { name: connectorTitle }));
   return dialog;
 }
@@ -141,10 +141,10 @@ describe("connections page", () => {
     expect(within(dialog).getByText("Host is required.")).toBeInTheDocument();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
-    await userEvent.type(within(dialog).getByLabelText(/^Connection name/), "Ware-house");
+    await userEvent.type(within(dialog).getByLabelText(/^Source name/), "Ware-house");
     expect(within(dialog).getByText(/lowercase letters, digits and underscores only/)).toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText(/^Connection name/));
-    await userEvent.type(within(dialog).getByLabelText(/^Connection name/), "warehouse");
+    await userEvent.clear(within(dialog).getByLabelText(/^Source name/));
+    await userEvent.type(within(dialog).getByLabelText(/^Source name/), "warehouse");
     await userEvent.type(within(dialog).getByLabelText("Description"), "Main DB");
     await userEvent.type(within(dialog).getByLabelText(/^Host/), "db");
     await userEvent.type(within(dialog).getByLabelText(/^Database/), "shop");
@@ -187,7 +187,7 @@ describe("connections page", () => {
     });
     renderPage();
     const dialog = await openForm(/Local files/);
-    await userEvent.type(within(dialog).getByLabelText(/^Connection name/), "shop");
+    await userEvent.type(within(dialog).getByLabelText(/^Source name/), "shop");
     await userEvent.type(within(dialog).getByLabelText(/^Path/), "data");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save and test" }));
 
@@ -217,7 +217,7 @@ describe("connections page", () => {
     });
     renderPage();
     const dialog = await openForm(/PostgreSQL/);
-    await userEvent.type(within(dialog).getByLabelText(/^Connection name/), "pg");
+    await userEvent.type(within(dialog).getByLabelText(/^Source name/), "pg");
     await userEvent.type(within(dialog).getByLabelText(/^Host/), "127.0.0.1");
     await userEvent.type(within(dialog).getByLabelText(/^Database/), "shop");
     await userEvent.type(within(dialog).getByLabelText("Password"), SECRET);
@@ -231,7 +231,7 @@ describe("connections page", () => {
 
     // edit: same name (locked), secrets cleared, next save replaces
     await userEvent.click(within(dialog).getByRole("button", { name: "Edit and replace" }));
-    expect(within(dialog).getByLabelText(/^Connection name/)).toHaveAttribute("readonly");
+    expect(within(dialog).getByLabelText(/^Source name/)).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText(/^Host/)).toHaveValue("127.0.0.1");
     expect(within(dialog).getByLabelText("Password")).toHaveValue("");
     expect(document.body.innerHTML).not.toContain(SECRET);
@@ -241,7 +241,7 @@ describe("connections page", () => {
 
     // delete straight from the failed result
     await userEvent.click(within(dialog).getByRole("button", { name: /Delete/ }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add connection" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add source" })).not.toBeInTheDocument());
     expect(list).toEqual([]);
   });
 
@@ -250,7 +250,7 @@ describe("connections page", () => {
     renderPage();
     const dialog = await openForm(/Advanced: enter a raw URL/);
     expect(within(dialog).getByText(/\$\{ENV_VAR\}/)).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText(/^Connection name/), "feed");
+    await userEvent.type(within(dialog).getByLabelText(/^Source name/), "feed");
     await userEvent.type(within(dialog).getByLabelText(/^URL/), "broker:9092");
     await userEvent.click(within(dialog).getByLabelText("Test the connection after saving"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -272,7 +272,7 @@ describe("connections page", () => {
   it("explains how to install connectors when no plugin provides one", async () => {
     server({ connectors: [] });
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /Add connection/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Add source/ }));
     expect(await screen.findByText("No connector plugins installed")).toBeInTheDocument();
     expect(screen.getByText("pip install 'platybus[standard]'")).toBeInTheDocument();
   });
@@ -280,8 +280,8 @@ describe("connections page", () => {
   it("filters the connector cards by search", async () => {
     server({});
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /Add connection/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Add connection" });
+    await userEvent.click(await screen.findByRole("button", { name: /Add source/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Add source" });
     await within(dialog).findByRole("button", { name: /PostgreSQL/ });
     await userEvent.type(within(dialog).getByLabelText("Search connectors"), "folder");
     expect(within(dialog).queryByRole("button", { name: /PostgreSQL/ })).not.toBeInTheDocument();
@@ -292,13 +292,13 @@ describe("connections page", () => {
     const { calls } = server({ connections: [shop] });
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Delete shop" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete connection" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete source" });
     expect(dialog).toHaveTextContent(/secrets stay in the project's \.env/);
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText("No connections yet")).toBeInTheDocument();
-    expect(calls.find((c) => c.method === "DELETE")?.path).toBe("/api/connections/shop");
+    expect(await screen.findByText("No sources yet")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "DELETE")?.raw).toBe("/api/projects/test/connections/shop");
   });
 
   it("browses objects with a prefix filter", async () => {

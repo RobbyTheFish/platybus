@@ -4,7 +4,7 @@ import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DashboardEntry, DashboardProvider, DashboardSummary } from "../api/types";
-import { json, mockApi, renderApp } from "../test/utils";
+import { inProject, json, mockApi, renderApp } from "../test/utils";
 import { DashboardsPage } from "./DashboardsPage";
 import { FRAME_TIMEOUT_MS, WebviewDashboard } from "./WebviewDashboard";
 
@@ -43,12 +43,12 @@ function server(providers: DashboardProvider[] | null = [native, redash, superse
 function renderAt(path: string) {
   return renderApp(
     <Routes>
-      <Route path="/dashboards" element={<DashboardsPage />} />
-      <Route path="/dashboards/:id" element={<div>native dashboard page</div>} />
-      <Route path="/dashboards/p/:provider/:id" element={<WebviewDashboard />} />
-      <Route path="/plugins" element={<div>plugins page</div>} />
+      <Route path="/p/test/dashboards" element={<DashboardsPage />} />
+      <Route path="/p/test/dashboards/:id" element={<div>native dashboard page</div>} />
+      <Route path="/p/test/dashboards/p/:provider/:id" element={<WebviewDashboard />} />
+      <Route path="/p/test/settings/plugins" element={<div>plugins page</div>} />
     </Routes>,
-    path,
+    inProject(path),
   );
 }
 
@@ -68,17 +68,17 @@ describe("dashboards with providers", () => {
       "Supersetweb view",
     ]);
     expect(within(tabs).getByRole("tab", { name: /Platybus/ })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByRole("link", { name: /Sales/ })).toHaveAttribute("href", "/dashboards/sales");
+    expect(await screen.findByRole("link", { name: /Sales/ })).toHaveAttribute("href", "/p/test/dashboards/sales");
   });
 
   it("remembers the selected provider in the URL and lists its dashboards", async () => {
     server();
     renderAt("/dashboards");
     await userEvent.click(await screen.findByRole("tab", { name: /Superset/ }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/dashboards?provider=superset");
+    expect(screen.getByTestId("location")).toHaveTextContent("/p/test/dashboards?provider=superset");
 
     const link = await screen.findByRole("link", { name: /KPIs/ });
-    expect(link).toHaveAttribute("href", "/dashboards/p/superset/7");
+    expect(link).toHaveAttribute("href", "/p/test/dashboards/p/superset/7");
     expect(screen.getByText("Weekly numbers")).toBeInTheDocument();
     // entries with an error (or without a safe URL) show the message instead of a link
     expect(screen.getByText("HTTP 403 from Superset")).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("dashboards with providers", () => {
     expect(await screen.findByText("Redash is not configured")).toBeInTheDocument();
     expect(screen.getByText(/url: Field required/)).toBeInTheDocument();
     const cta = screen.getByRole("link", { name: /Configure Redash/ });
-    expect(cta).toHaveAttribute("href", "/plugins?configure=redash");
+    expect(cta).toHaveAttribute("href", "/p/test/settings/plugins?configure=redash");
     // its dashboards are not requested (the server would answer 404)
     expect(calls.some((c) => c.path.includes("/redash/dashboards"))).toBe(false);
     await userEvent.click(cta);
@@ -124,7 +124,7 @@ describe("dashboards with providers", () => {
     server([]);
     renderAt("/dashboards");
     expect(await screen.findByText("No dashboard provider is enabled")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open plugins/ })).toHaveAttribute("href", "/plugins");
+    expect(screen.getByRole("link", { name: /Open plugins/ })).toHaveAttribute("href", "/p/test/settings/plugins");
   });
 });
 
@@ -144,7 +144,7 @@ describe("web-view dashboard", () => {
     expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
 
     expect(screen.getByRole("heading", { name: "KPIs" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Superset/ })).toHaveAttribute("href", "/dashboards?provider=superset");
+    expect(screen.getByRole("link", { name: /Superset/ })).toHaveAttribute("href", "/p/test/dashboards?provider=superset");
     for (const link of screen.getAllByRole("link", { name: /Open in (a )?new tab/ })) {
       expect(link).toHaveAttribute("href", frame.src);
       expect(link).toHaveAttribute("target", "_blank");
@@ -198,6 +198,6 @@ describe("web-view dashboard", () => {
     server();
     renderAt("/dashboards/p/redash/1");
     expect(await screen.findByText("Redash is not configured")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Configure Redash/ })).toHaveAttribute("href", "/plugins?configure=redash");
+    expect(screen.getByRole("link", { name: /Configure Redash/ })).toHaveAttribute("href", "/p/test/settings/plugins?configure=redash");
   });
 });

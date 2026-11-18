@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from "react-router";
 import { downloadBlob, isApiError } from "../api/client";
 import { useCatalogColumns } from "../api/hooks/catalog";
 import { cancelQuery, exportSql, newQueryId, runSql, type ExportFormat } from "../api/hooks/sql";
-import type { SqlResponse } from "../api/types";
+import { useStores } from "../api/hooks/stores";
+import { useProjectId } from "../api/project";
+import type { SqlResponse, Store } from "../api/types";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { ResultsGrid } from "../components/ResultsGrid";
@@ -13,16 +15,53 @@ import { formatDateTime, formatMs, formatNumber } from "../lib/format";
 import { SqlEditor } from "../sql/SqlEditor";
 import { addHistory, clearHistory, loadHistory, type HistoryEntry } from "../sql/history";
 
-const DRAFT_KEY = "platybus.sql.draft";
+const DRAFT_PREFIX = "platybus.sql.draft";
 const DEFAULT_SQL = "-- Ctrl/Cmd+Enter runs the query (or the selection)\nselect 42 as answer";
 const ROW_LIMITS = [100, 1000, 10000, 100000];
 
-function readDraft(): string {
+function draftKey(project: string): string {
+  return `${DRAFT_PREFIX}.${project}`;
+}
+
+function readDraft(project: string): string {
   try {
-    return localStorage.getItem(DRAFT_KEY) ?? DEFAULT_SQL;
+    return localStorage.getItem(draftKey(project)) ?? DEFAULT_SQL;
   } catch {
     return DEFAULT_SQL;
   }
+}
+
+/** How tables of each store are addressed: the primary store is the default catalog. */
+function SqlHint({ stores }: { stores: Store[] }) {
+  const others = stores.filter((s) => !s.primary);
+  const primary = stores.find((s) => s.primary);
+  return (
+    <>
+      DuckDB SQL over the project&apos;s stores.{" "}
+      {primary ? (
+        <>
+          Tables of <span className="mono">{primary.name}</span> (primary) are <code>schema.table</code>
+        </>
+      ) : (
+        <>
+          Tables are <code>schema.table</code>
+        </>
+      )}
+      {others.length > 0 ? (
+        <>
+          ; other stores and sources are <code>store.schema.table</code> (
+          {others.map((s, i) => (
+            <span key={s.name}>
+              {i > 0 ? ", " : ""}
+              <span className="mono">{s.name}</span>
+            </span>
+          ))}
+          )
+        </>
+      ) : null}
+      . Tables autocomplete from the catalog.
+    </>
+  );
 }
 
 interface NavState {
@@ -33,26 +72,28 @@ interface NavState {
 export default function SqlPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const project = useProjectId();
+  const stores = useStores();
   const nav = (location.state ?? {}) as NavState;
-  const [sql, setSql] = useState<string>(() => nav.sql ?? readDraft());
+  const [sql, setSql] = useState<string>(() => nav.sql ?? readDraft(project));
   const [selection, setSelection] = useState("");
   const [maxRows, setMaxRows] = useState(1000);
   const [result, setResult] = useState<SqlResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
-  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory(project));
   const [showHistory, setShowHistory] = useState(false);
   const tables = useCatalogColumns();
   const autoRan = useRef(false);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, sql);
+      localStorage.setItem(draftKey(project), sql);
     } catch {
       // ignore
     }
-  }, [sql]);
+  }, [project, sql]);
 
   const run = useCallback(
     async (text: string) => {
@@ -61,10 +102,10 @@ export default function SqlPage() {
       setRunningId(queryId);
       setError(null);
       try {
-        const res = await runSql({ sql: text, max_rows: maxRows, query_id: queryId });
+        const res = await runSql(project, { sql: text, max_rows: maxRows, query_id: queryId });
         setResult(res);
         setHistory(
-          addHistory({
+          addHistory(project, {
             sql: text,
             at: new Date().toISOString(),
             ok: true,
@@ -75,12 +116,12 @@ export default function SqlPage() {
       } catch (err) {
         setResult(null);
         setError(err);
-        setHistory(addHistory({ sql: text, at: new Date().toISOString(), ok: false }));
+        setHistory(addHistory(project, { sql: text, at: new Date().toISOString(), ok: false }));
       } finally {
         setRunningId(null);
       }
     },
-    [maxRows, runningId],
+    [maxRows, project, runningId],
   );
 
   // "Query this version" from the catalog navigates here with {sql, run: true}
@@ -93,7 +134,7 @@ export default function SqlPage() {
   }, [nav.sql, nav.run, run, navigate, location.pathname]);
 
   const cancel = async () => {
-    if (runningId) await cancelQuery(runningId).catch(() => undefined);
+    if (runningId) await cancelQuery(project, runningId).catch(() => undefined);
   };
 
   const doExport = async (format: ExportFormat) => {
@@ -101,7 +142,7 @@ export default function SqlPage() {
     setExporting(format);
     setError(null);
     try {
-      const blob = await exportSql({ sql: text, max_rows: 1_000_000 }, format);
+      const blob = await exportSql(project, { sql: text, max_rows: 1_000_000 }, format);
       downloadBlob(blob, `result.${format}`);
     } catch (err) {
       setError(err);
@@ -117,7 +158,7 @@ export default function SqlPage() {
     <div className="page page-sql">
       <PageHeader
         title="SQL editor"
-        subtitle="Query the lake with DuckDB SQL. Tables autocomplete from the catalog."
+        subtitle={<SqlHint stores={stores.data ?? []} />}
         actions={
           <button
             type="button"
@@ -229,7 +270,7 @@ export default function SqlPage() {
                   type="button"
                   className="btn btn-ghost btn-xs"
                   onClick={() => {
-                    clearHistory();
+                    clearHistory(project);
                     setHistory([]);
                   }}
                 >

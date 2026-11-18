@@ -11,16 +11,8 @@ import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { ResultsGrid } from "../components/ResultsGrid";
 import { EmptyState, QueryState, Skeleton } from "../components/States";
-import { formatDateTime, formatNumber, quoteIdent } from "../lib/format";
-
-/**
- * How a table of `store` is written in SQL: the primary store is the default catalog,
- * every other store is addressed as `store.schema.table`.
- */
-export function qualifiedName(store: Store | undefined, schema: string, table: string): string {
-  const base = `${quoteIdent(schema)}.${quoteIdent(table)}`;
-  return store && !store.primary ? `${quoteIdent(store.name)}.${base}` : base;
-}
+import { formatDateTime, formatNumber } from "../lib/format";
+import { qualifiedName } from "../stores/model";
 
 function SchemaNode({
   schema,

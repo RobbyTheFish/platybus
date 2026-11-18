@@ -81,7 +81,7 @@ function RunOptions({ name, models, onClose }: { name: string; models: ModelSumm
       onSubmit={(e) => {
         e.preventDefault();
         runPipeline.mutate(
-          { name, request: { select: selected.size > 0 ? [...selected] : null, full_refresh: fullRefresh } },
+          { name, request: { select: selected.size > 0 ? [...selected] : null, full_refresh: fullRefresh, trigger: "manual" } },
           { onSuccess: (accepted) => navigate(path(`/runs/${encodeURIComponent(accepted.run_id)}`)) },
         );
       }}

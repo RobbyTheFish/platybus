@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { useDashboardProviders, useProviderDashboards } from "../api/hooks/plugins";
+import { useProjectPath } from "../api/project";
 import { Icon } from "../components/Icon";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { safeHttpUrl } from "../lib/url";
@@ -63,13 +64,14 @@ function Frame({ url, title, nonce }: { url: string; title: string; nonce: numbe
 
 /** One dashboard of a web-view provider, embedded in an iframe that fills the page. */
 export function WebviewDashboard() {
+  const path = useProjectPath();
   const { provider: providerName = "", id = "" } = useParams();
   const providers = useDashboardProviders();
   const provider = providers.data?.find((p) => p.name === providerName);
   const entries = useProviderDashboards(providerName, Boolean(provider) && !provider?.error);
   const [nonce, setNonce] = useState(0);
 
-  const back = `/dashboards?provider=${encodeURIComponent(providerName)}`;
+  const back = path(`/dashboards?provider=${encodeURIComponent(providerName)}`);
   const entry = entries.data?.find((e) => e.id === id);
   const url = safeHttpUrl(entry?.url);
   const title = entry?.title ?? id;
@@ -80,7 +82,7 @@ export function WebviewDashboard() {
   else if (!provider) {
     body = (
       <EmptyState title={`The provider “${providerName}” is not enabled`}>
-        Enable it on the <Link to="/plugins">Plugins</Link> page.
+        Enable it on the <Link to={path("/settings/plugins")}>Plugins</Link> page.
       </EmptyState>
     );
   } else if (provider.error) {
@@ -88,7 +90,7 @@ export function WebviewDashboard() {
       <EmptyState title={`${provider.title} is not configured`}>
         <pre className="card-error-text">{provider.error}</pre>
         <div className="empty-actions">
-          <Link className="btn btn-primary" to={`/plugins?configure=${encodeURIComponent(provider.name)}`}>
+          <Link className="btn btn-primary" to={path(`/settings/plugins?configure=${encodeURIComponent(provider.name)}`)}>
             <Icon name="settings" /> Configure {provider.title}
           </Link>
         </div>

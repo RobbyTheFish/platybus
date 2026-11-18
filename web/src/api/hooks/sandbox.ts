@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, isApiError } from "../client";
-import type { SandboxLogs, SandboxStatus } from "../types";
+import type { SandboxLogs, SandboxPreset, SandboxStatus } from "../types";
 
 export const sandboxKeys = {
   status: ["sandbox"] as const,
@@ -16,13 +16,19 @@ export function isSandboxMissing(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
 }
 
+/** Containers are still coming up: keep polling until running or error. */
+export function isSettling(status: SandboxStatus | undefined): boolean {
+  if (!status) return false;
+  return status.state === "starting" || status.services.some((s) => s.state === "starting");
+}
+
 export function useSandbox(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: sandboxKeys.status,
     queryFn: ({ signal }) => api<SandboxStatus>("/api/sandbox", { signal }),
     enabled: options.enabled ?? true,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.state === "starting" ? SANDBOX_POLL_MS : false),
+    refetchInterval: (query) => (isSettling(query.state.data) ? SANDBOX_POLL_MS : false),
   });
 }
 
@@ -53,4 +59,12 @@ export function useSandboxLogs(service: string | null, tail = 200) {
     staleTime: 0,
     retry: false,
   });
+}
+
+/** Services of a preset that are not up (running and healthy) right now. */
+export function missingServices(preset: SandboxPreset, status: SandboxStatus | undefined): string[] {
+  const up = new Set(
+    (status?.services ?? []).filter((s) => s.state === "running" && s.healthy).map((s) => s.name),
+  );
+  return preset.services.filter((name) => !up.has(name));
 }
