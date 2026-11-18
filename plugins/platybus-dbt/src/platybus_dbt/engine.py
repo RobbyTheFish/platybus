@@ -99,8 +99,8 @@ class DbtContext:
     def __init__(self, project: Project, variables: Mapping[str, Any] | None = None) -> None:
         self.project = project
         self.settings: DbtSettings = load_settings(project)
-        self.layout: DbtLayout = resolve_layout(project)
         self.profile: DbtProfile = build_profile(project, self.settings)
+        self.layout: DbtLayout = resolve_layout(project, self.profile.capabilities)
         self.variables: dict[str, Any] = {**project.config.vars, **(variables or {})}
         self.vars_json = json.dumps(self.variables, sort_keys=True, default=str)
         self.lake = self.profile.lake
@@ -556,6 +556,11 @@ def _model_action(
     run: _DbtRun, engine: Engine, model: DbtModel, manifest: Manifest
 ) -> Callable[[], StepOutcome]:
     materialized = model.info.materialized
+    primary = run.context.profile.primary
+    note = materialized
+    if materialized == "view" and primary is not None and not primary.capabilities.views:
+        # The store macros (platybus_dbt.overrides) built it as a table.
+        materialized, note = "table", f"table ({primary.type} stores have no views)"
 
     def action() -> StepOutcome:
         result, done = run.wait(model.unique_id)
@@ -567,7 +572,7 @@ def _model_action(
             rows = result.rows
             if rows is None and materialized not in ("view", "ephemeral"):
                 rows = _count_rows(engine, manifest.lake, model)
-            return rows, f"{materialized} ({result.message or 'OK'})", "success"
+            return rows, f"{note} ({result.message or 'OK'})", "success"
         if result.status in ("skipped", "skip"):
             raise PipelineError("skipped by dbt: an upstream model or test failed")
         raise PipelineError(run.context.safe(result.message or f"dbt status {result.status}"))

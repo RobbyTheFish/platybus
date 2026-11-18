@@ -65,8 +65,8 @@ plugin = Plugin(
             "no snapshots.",
             settings_model=PostgresSettings,
             capabilities=PostgresStore.capabilities,
-            # Both transform engines are verified on this store (sql and dbt).
-            transforms=None,
+            # Both transform engines are verified on this store (integration tests).
+            transforms=("sql", "dbt"),
             sandbox=SandboxPreset(
                 services=("postgres",),
                 settings={

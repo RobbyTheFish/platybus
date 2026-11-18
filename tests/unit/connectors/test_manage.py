@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from platybus.config import Project
+from platybus.config import Project, load_project
 from platybus.connectors import manage
 from platybus.errors import AlreadyExistsError, ConfigError, NotFoundError
 
@@ -98,6 +98,20 @@ def test_add_and_remove_connection_on_disk(project: Project, project_dir: Path) 
 def test_add_connection_validation(project: Project, name: str, url: str, match: str) -> None:
     with pytest.raises(ConfigError, match=match):
         manage.add_connection(project, name, url)
+
+
+def test_connection_cannot_take_a_store_name(project_dir: Path) -> None:
+    """Stores and connections are attached by name: they share one namespace."""
+    (project_dir / "stores.yml").write_text(
+        "default: lake\nstores:\n  lake: {type: ducklake}\n  wh: {type: duckdb}\n",
+        encoding="utf-8",
+    )
+    project = load_project(project_dir)
+    with pytest.raises(ConfigError, match="already the name of a store"):
+        manage.add_connection(project, "wh", "postgres://h/db")
+    assert not project.connections_file.is_file() or "wh" not in (
+        project.connections_file.read_text(encoding="utf-8")
+    )
 
 
 def test_literal_secret_warning(project: Project) -> None:

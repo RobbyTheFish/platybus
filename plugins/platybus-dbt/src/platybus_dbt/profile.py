@@ -34,8 +34,9 @@ PROFILE_NAME = "platybus"
 TARGET_NAME = "platybus"
 #: Schema of models that sit directly under ``models/`` (same as the ``sql`` engine).
 DEFAULT_SCHEMA = "main"
-#: dbt-duckdb plugin that attaches the stores inside the worker.
-ATTACH_PLUGIN = "platybus_dbt.attach"
+#: dbt-duckdb plugin that attaches the stores inside the worker (``attach.py``, which the
+#: worker registers under this name: see ``_worker.ATTACH_MODULE``).
+ATTACH_PLUGIN = "platybus_dbt_attach"
 #: Environment variable of the dbt process carrying the attach statements (JSON, secret).
 ENV_ATTACH = "PLATYBUS_DBT_ATTACH"
 
@@ -94,9 +95,8 @@ def supports_dbt(store_type: str) -> bool:
 
 
 def _statements(store: StoreBackend) -> list[str]:
-    prepare = getattr(store, "prepare", None)
-    if callable(prepare):
-        prepare()  # local side effects (directories) the attach statements rely on
+    # No ``prepare()`` here (it may create an S3 bucket): the core engine has attached
+    # the stores, and so prepared them, before anything asks dbt to build.
     try:
         return list(store.attach_sql())
     except NotImplementedError:

@@ -48,7 +48,7 @@ _HELPERS = """\
     {#- A table in the store of `this`: dbt-duckdb's build-aside-and-rename where the
         store can do it, otherwise DROP + CREATE in place. -#}
     {%- if platybus_store_caps(this).replace_table -%}
-        {{ return(dbt_duckdb.materialization_table_duckdb()) }}
+        {{ return(dbt.materialization_table_duckdb()) }}
     {%- endif -%}
     {{ return(platybus_rebuild_table()) }}
 {% endmacro %}
@@ -104,7 +104,7 @@ _TABLE = """\
 _INCREMENTAL = """\
 {% materialization incremental, adapter='duckdb', supported_languages=['sql', 'python'] %}
     {%- if platybus_store_caps(this).replace_table -%}
-        {{ return(dbt_duckdb.materialization_incremental_duckdb()) }}
+        {{ return(dbt.materialization_incremental_duckdb()) }}
     {%- endif -%}
     {#- No table swap in this store: (re)build in place, then append or delete+insert. -#}
     {%- set target_relation = this.incorporate(type='table') -%}
@@ -121,7 +121,8 @@ _INCREMENTAL = """\
             ~ this.database ~ "'; use append or delete+insert"
         ) %}
     {%- endif -%}
-    {%- set predicates = config.get('predicates', none) or config.get('incremental_predicates', none) -%}
+    {%- set predicates = config.get('predicates', none)
+            or config.get('incremental_predicates', none) -%}
     {%- set temp_relation = make_temp_relation(target_relation) -%}
     {{ run_hooks(pre_hooks, inside_transaction=False) }}
     {{ run_hooks(pre_hooks, inside_transaction=True) }}
@@ -129,7 +130,9 @@ _INCREMENTAL = """\
     {%- set dest_columns = adapter.get_columns_in_relation(existing_relation) -%}
     {%- set key = none if strategy == 'append' else unique_key -%}
     {% call statement('main') -%}
-        {{ get_delete_insert_merge_sql(target_relation, temp_relation, key, dest_columns, predicates) }}
+        {{ get_delete_insert_merge_sql(
+            target_relation, temp_relation, key, dest_columns, predicates
+        ) }}
     {%- endcall %}
     {{ run_hooks(post_hooks, inside_transaction=True) }}
     {% do persist_docs(target_relation, model) %}

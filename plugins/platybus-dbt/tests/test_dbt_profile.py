@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 import yaml
 from dbt_testkit import load_dbt_project, write
@@ -15,6 +17,8 @@ from platybus.config import Project
 from platybus.errors import ConfigError
 from platybus.plugins.registry import active_transform_name, get_plugin
 from platybus.scaffold import create_project
+from platybus.stores import StoreCapabilities, create_store
+from platybus_dbt.attach import attach_stores
 from platybus_dbt.engine import DbtContext
 from platybus_dbt.layout import (
     GENERATED_MACROS_FILE,
@@ -25,7 +29,8 @@ from platybus_dbt.layout import (
     synthesized_sources,
     template_macro,
 )
-from platybus_dbt.profile import build_profile
+from platybus_dbt.overrides import OVERRIDES_FILE, render_overrides
+from platybus_dbt.profile import ENV_ATTACH, DbtProfile, build_profile
 from platybus_dbt.settings import DbtSettings, load_settings
 
 
@@ -43,6 +48,11 @@ def output(text: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------- profile
+def attach_payload(profile: DbtProfile) -> dict[str, Any]:
+    payload: dict[str, Any] = json.loads(profile.env[ENV_ATTACH])
+    return payload
+
+
 def test_profile_for_lite_runtime(tmp_path: Path) -> None:
     project = make_project(tmp_path / "p")
     profile = build_profile(project, load_settings(project))
@@ -53,20 +63,23 @@ def test_profile_for_lite_runtime(tmp_path: Path) -> None:
     assert out["database"] == "lake"
     assert out["schema"] == "main"
     assert out["threads"] == 1
-    assert out["extensions"] == ["ducklake", "sqlite"]
     assert out["settings"] == {"TimeZone": "UTC"}
-    assert "secrets" not in out
-    (attach,) = out["attach"]
+    assert out["plugins"] == [{"module": "platybus_dbt_attach"}]
+    assert "secrets" not in out and "extensions" not in out
+    # dbt-duckdb only accepts a listed database; the plugin has attached it already.
+    assert out["attach"] == [{"path": ":memory:", "alias": "lake", "is_ducklake": True}]
+
+    # The worker replays exactly what the core engine runs to attach the store.
+    payload = attach_payload(profile)
+    (store,) = payload["stores"]
+    assert store["name"] == "lake" and store["required"] is True
+    assert store["statements"] == create_store(project, "lake").attach_sql()
     catalog = (project.state_dir / "catalog.sqlite").resolve().as_posix()
-    assert attach["path"] == f"ducklake:sqlite:{catalog}"
-    assert attach["alias"] == "lake"
-    assert attach["is_ducklake"] is True
-    data_path = (project.state_dir / "data" / "lake").resolve().as_posix() + "/"
-    assert attach["options"] == {"data_path": data_path, "data_inlining_row_limit": 0}
-    assert "\\" not in attach["path"] + data_path  # forward slashes on Windows too
-    assert profile.env == {}
+    assert any(f"ducklake:sqlite:{catalog}" in s for s in store["statements"])
+    assert payload["redact"] == []
     assert profile.secrets == []
     assert profile.lake == "lake"
+    assert profile.capabilities == {"lake": StoreCapabilities(snapshots=True)}
 
 
 def test_profile_for_postgres_catalog_and_s3_store(
@@ -88,34 +101,17 @@ def test_profile_for_postgres_catalog_and_s3_store(
     out = output(profile.text)
 
     assert out["database"] == "warehouse"
-    assert out["threads"] == 6
-    assert out["extensions"] == ["ducklake", "postgres", "httpfs"]
-    (attach,) = out["attach"]
-    assert attach["path"] == "ducklake:postgres:{{ env_var('PLATYBUS_DBT_CATALOG_DSN') }}"
-    assert attach["alias"] == "warehouse"
-    assert attach["options"] == {"data_path": "s3://bucket/pre/lake/", "data_inlining_row_limit": 0}
-    (secret,) = out["secrets"]
-    assert secret == {
-        "type": "s3",
-        "name": "platybus_store_warehouse",
-        "region": "us-east-1",
-        "url_style": "path",
-        "use_ssl": False,
-        "scope": "s3://bucket",
-        "endpoint": "seaweed:8333",
-        "key_id": "{{ env_var('PLATYBUS_DBT_S3_KEY_ID') }}",
-        "secret": "{{ env_var('PLATYBUS_DBT_S3_SECRET') }}",
-    }
-    # secrets travel in the environment of the dbt process, never in the file
-    assert profile.env == {
-        "PLATYBUS_DBT_CATALOG_DSN": "dbname=lakedb host=db port=5432 user=lake "
-        "password='pg-s3cret word'",
-        "PLATYBUS_DBT_S3_KEY_ID": "AKIAEXAMPLEKEY",
-        "PLATYBUS_DBT_S3_SECRET": "s3-very-secret",
-    }
+    assert out["threads"] == 6  # a Postgres catalog takes concurrent writers
+    assert out["attach"] == [{"path": ":memory:", "alias": "warehouse", "is_ducklake": True}]
+    statements = attach_payload(profile)["stores"][0]["statements"]
+    assert statements == create_store(project, "warehouse").attach_sql()
+    assert any("CREATE OR REPLACE SECRET" in s and "s3-very-secret" in s for s in statements)
+    # secrets travel to the dbt process in memory, never in the file
     for value in ("pg-s3cret", "AKIAEXAMPLEKEY", "s3-very-secret"):
         assert value not in profile.text
+        assert value in profile.env[ENV_ATTACH]
     assert sorted(profile.secrets) == ["pg-s3cret word", "s3-very-secret"]
+    assert sorted(attach_payload(profile)["redact"]) == ["pg-s3cret word", "s3-very-secret"]
     assert "s3-very-secret" not in repr(profile)
 
     context = DbtContext(project)
@@ -123,9 +119,10 @@ def test_profile_for_postgres_catalog_and_s3_store(
     assert path == project.state_dir / "dbt" / "profiles.yml"
     on_disk = path.read_text(encoding="utf-8")
     assert "s3-very-secret" not in on_disk and "pg-s3cret" not in on_disk
-    assert context.env["PLATYBUS_DBT_S3_SECRET"] == "s3-very-secret"
+    assert "s3-very-secret" in context.env[ENV_ATTACH]
     assert context.safe("boom: s3-very-secret / pg-s3cret word") == "boom: *** / ***"
     assert context.lake == "warehouse"
+    assert not context.layout.mirrored  # DuckLake needs no macro overrides
 
 
 def test_profile_for_aws_s3_with_session_token(
@@ -136,15 +133,9 @@ def test_profile_for_aws_s3_with_session_token(
     monkeypatch.setenv("AWS_SESSION_TOKEN", "env-session-token")
     project = make_project(tmp_path / "p", "storage:\n  url: s3://bucket?region=eu-west-1\n")
     profile = build_profile(project, load_settings(project))
-    (secret,) = output(profile.text)["secrets"]
-    assert secret["region"] == "eu-west-1"
-    assert secret["url_style"] == "vhost"
-    assert secret["use_ssl"] is True
-    assert "endpoint" not in secret
-    assert secret["session_token"] == "{{ env_var('PLATYBUS_DBT_S3_SESSION_TOKEN') }}"
-    assert profile.env["PLATYBUS_DBT_S3_SESSION_TOKEN"] == "env-session-token"
-    assert "env-session-token" not in profile.text
-    assert output(profile.text)["attach"][0]["options"]["data_path"] == "s3://bucket/lake/"
+    (secret,) = [s for s in attach_payload(profile)["stores"][0]["statements"] if "SECRET" in s]
+    assert "env-session-token" in secret and "eu-west-1" in secret
+    assert "env-session-token" not in profile.text and "env-secret-value" not in profile.text
 
 
 def test_profile_rejects_unknown_catalog(tmp_path: Path) -> None:
@@ -170,6 +161,187 @@ def test_profile_file_is_rewritten_only_on_change(tmp_path: Path) -> None:
     build_profile(renamed, load_settings(renamed)).write(tmp_path / "out")
     assert path.stat().st_mtime_ns != 1_000_000_000
     assert output(path.read_text(encoding="utf-8"))["database"] == "warehouse"
+
+
+PG_STORES = """\
+default: wh
+stores:
+  wh:
+    type: postgres
+    host: db.internal
+    port: 6543
+    database: dwh
+    user: builder
+    password: ${WH_PASSWORD}
+  lake:
+    type: ducklake
+"""
+
+
+def pg_project(root: Path, config: str = "") -> Project:
+    root.mkdir(parents=True, exist_ok=True)
+    write(root, "stores.yml", PG_STORES)
+    write(root, ".env", "WH_PASSWORD=wh-Pa55-secret\n")
+    return make_project(root, config)
+
+
+def test_profile_for_a_postgres_primary_store(tmp_path: Path) -> None:
+    project = pg_project(tmp_path / "p", "plugins:\n  settings:\n    dbt: {threads: 4}\n")
+    profile = build_profile(project, load_settings(project))
+    out = output(profile.text)
+
+    assert out["database"] == "wh"
+    assert out["threads"] == 4  # nothing single-writer in the primary store
+    assert out["attach"] == [{"path": ":memory:", "alias": "wh"}]  # not DuckLake
+    assert [s.name for s in profile.stores] == ["wh", "lake"]  # primary first
+    assert [s.required for s in profile.stores] == [True, False]
+    assert profile.primary is not None and profile.primary.type == "postgres"
+    assert not profile.capabilities["wh"].views
+
+    payload = attach_payload(profile)
+    assert [s["name"] for s in payload["stores"]] == ["wh", "lake"]
+    assert payload["stores"][0]["statements"] == create_store(project, "wh").attach_sql()
+    assert payload["redact"] == ["wh-Pa55-secret"]
+    assert "wh-Pa55-secret" not in profile.text and "db.internal" not in profile.text
+    assert profile.secrets == ["wh-Pa55-secret"]
+
+
+def test_profile_skips_secondary_stores_dbt_cannot_share(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    write(
+        root,
+        "stores.yml",
+        "default: lake\nstores:\n  lake: {type: ducklake}\n"
+        "  local: {type: duckdb}\n"  # one writer process: the server holds it
+        "  broken: {type: postgres, host: h}\n",  # invalid settings (no database)
+    )
+    project = make_project(root)
+    profile = build_profile(project, load_settings(project))
+    assert [s.name for s in profile.stores] == ["lake"]
+
+
+def test_dbt_fails_fast_on_a_duckdb_primary_store(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    write(root, "stores.yml", "default: wh\nstores:\n  wh: {type: duckdb}\n")
+    project = make_project(root)
+    with pytest.raises(ConfigError, match=r"dbt engine cannot build models in the 'duckdb'") as err:
+        build_profile(project, load_settings(project))
+    assert "sql" in err.value.message  # says what to use instead
+    with pytest.raises(ConfigError, match="duckdb"):
+        DbtContext(project)
+
+
+def test_dbt_files_never_hold_store_credentials(tmp_path: Path) -> None:
+    """Profile, generated/mirrored project and state: no password, no host."""
+    root = tmp_path / "p"
+    create_project(root)
+    write(root, "stores.yml", PG_STORES)
+    write(root, ".env", "WH_PASSWORD=wh-Pa55-secret\n")
+    project = load_dbt_project(root)
+    context = DbtContext(project)
+    context.profile.write(context.layout.work_dir)
+    sync_generated(context.layout)
+    files = [p for p in context.layout.work_dir.rglob("*") if p.is_file()]
+    assert files
+    for file in files:
+        text = file.read_text(encoding="utf-8", errors="replace")
+        assert "wh-Pa55-secret" not in text, file
+    assert "wh-Pa55-secret" in context.env[ENV_ATTACH]  # handed to the worker in memory
+
+
+# ---------------------------------------------------------------------- store macros
+def test_overrides_follow_the_store_capabilities() -> None:
+    full = StoreCapabilities(snapshots=True)
+    assert render_overrides({"lake": full}) is None
+    pg = StoreCapabilities(replace_table=True, views=False, merge=True, snapshots=False)
+    text = render_overrides({"wh": pg, "lake": full})
+    assert text is not None
+    assert "{% materialization view, adapter='duckdb' %}" in text
+    assert "materialization table," not in text  # Postgres swaps tables by rename fine
+    assert "materialization incremental," not in text
+    assert '"wh": {"views": false' in text and '"lake": {"views": true' in text
+    no_replace = StoreCapabilities(replace_table=False, views=False, merge=True)
+    text = render_overrides({"ice": no_replace}, {"materialization:view"})
+    assert text is not None
+    assert "materialization view," not in text  # the project overrides it itself
+    assert "materialization table," in text and "materialization incremental," in text
+
+
+def test_native_project_is_mirrored_for_stores_without_views(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    create_project(root)
+    write(root, "stores.yml", PG_STORES)
+    write(root, ".env", "WH_PASSWORD=x\n")
+    write(root, "dbt_packages/pkg/dbt_project.yml", "name: pkg\n")
+    project = load_dbt_project(root)
+    context = DbtContext(project)
+    layout = context.layout
+    assert layout.mirrored and not layout.generated
+    assert layout.project_dir == project.state_dir / "dbt" / "project"
+    assert {"models", "macros", "dbt_packages"} <= set(layout.mirror_dirs)
+    sync_generated(layout)
+    copy = layout.project_dir
+    assert (copy / "dbt_project.yml").read_text(encoding="utf-8") == (
+        root / "dbt_project.yml"
+    ).read_text(encoding="utf-8")
+    assert (copy / "models" / "staging" / "stg_orders.sql").is_file()
+    assert (copy / "dbt_packages" / "pkg" / "dbt_project.yml").is_file()
+    assert (copy / "macros" / OVERRIDES_FILE).is_file()
+    assert not (root / "macros" / OVERRIDES_FILE).exists()  # the user's files are untouched
+    assert sorted(p.name for p in (root / "macros").iterdir()) == ["generate_schema_name.sql"]
+
+    # A removed model disappears from the copy; the generated macros stay.
+    (root / "models" / "staging" / "stg_orders.sql").unlink()
+    sync_generated(layout)
+    assert not (copy / "models" / "staging" / "stg_orders.sql").exists()
+    assert (copy / "macros" / OVERRIDES_FILE).is_file()
+    before = fingerprint(layout, "x")
+    assert fingerprint(resolve_layout(project), "x") != before  # overrides are part of it
+
+
+def test_generated_project_gets_the_store_macros(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    write(root, "stores.yml", PG_STORES)
+    write(root, ".env", "WH_PASSWORD=x\n")
+    write(root, "models/staging/a.sql", "select 1 as id")
+    project = make_project(root)
+    context = DbtContext(project)
+    assert context.layout.generated and context.layout.overrides is not None
+    sync_generated(context.layout)
+    assert (context.layout.project_dir / "macros" / OVERRIDES_FILE).is_file()
+    assert (context.layout.project_dir / "macros" / GENERATED_MACROS_FILE).is_file()
+
+
+def test_attach_plugin_replays_statements_and_redacts(tmp_path: Path) -> None:
+    db = (tmp_path / "x.duckdb").as_posix()
+    con = duckdb.connect()
+    raw = json.dumps(
+        {
+            "stores": [
+                {"name": "x", "required": True, "statements": [f"ATTACH '{db}' AS x"]},
+                {"name": "gone", "required": False, "statements": ["ATTACH 'nope://a' AS g"]},
+            ],
+            "redact": ["Pa55"],
+        }
+    )
+    assert attach_stores(con, raw) == ["x"]  # a broken secondary store is skipped
+    names = con.execute("SELECT database_name FROM duckdb_databases()").fetchall()
+    assert ("x",) in names
+    bad = json.dumps(
+        {
+            "stores": [{"name": "wh", "required": True, "statements": ["SELECT 'Pa55'::INT"]}],
+            "redact": ["Pa55"],
+        }
+    )
+    with pytest.raises(RuntimeError, match="cannot attach store 'wh'") as err:
+        attach_stores(con, bad)
+    assert "Pa55" not in str(err.value)
+    with pytest.raises(RuntimeError, match="platybus run"):
+        attach_stores(con, None)
+    con.close()
 
 
 # ---------------------------------------------------------------------- settings

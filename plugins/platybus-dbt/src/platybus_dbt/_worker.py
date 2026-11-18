@@ -19,17 +19,34 @@ in the middle of a command.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import queue
 import sys
 import threading
+from pathlib import Path
 from typing import IO, Any
 
 #: Events whose structured payload the parent needs (the rest only carry their text).
 DATA_EVENTS = frozenset({"NodeFinished"})
 #: Purely cosmetic console events.
 SKIPPED_EVENTS = frozenset({"Formatting"})
+#: Module name of the dbt-duckdb plugin that attaches the stores (``attach.py`` next to
+#: this script, registered under a top-level name so dbt-duckdb can import it without
+#: importing the ``platybus_dbt`` package, and so Platybus, into the dbt process).
+ATTACH_MODULE = "platybus_dbt_attach"
+
+
+def _register_attach_plugin() -> None:
+    spec = importlib.util.spec_from_file_location(
+        ATTACH_MODULE, Path(__file__).with_name("attach.py")
+    )
+    if spec is None or spec.loader is None:
+        raise ImportError("attach.py not found next to the dbt worker")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[ATTACH_MODULE] = module
+    spec.loader.exec_module(module)
 
 
 def _reader(commands: queue.Queue[dict[str, Any]]) -> None:
@@ -66,6 +83,8 @@ def main() -> int:
         from google.protobuf.json_format import (  # type: ignore[import-untyped]
             MessageToDict,
         )
+
+        _register_attach_plugin()
     except Exception as exc:
         emit({"type": "fatal", "error": f"cannot import dbt: {type(exc).__name__}: {exc}"})
         return 1

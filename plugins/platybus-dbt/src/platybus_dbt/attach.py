@@ -1,9 +1,11 @@
 """dbt-duckdb plugin: attach the project's stores inside the dbt worker process.
 
-Loaded by dbt-duckdb (``plugins: [{module: platybus_dbt.attach}]`` in the generated
-profile), never by Platybus itself. When dbt-duckdb opens its DuckDB database it calls
-:meth:`Plugin.configure_connection`, which replays the attach statements of the stores
-(``StoreBackend.attach_sql()``) that Platybus put into the process environment.
+Loaded by dbt-duckdb inside the dbt worker (``plugins: [{module: platybus_dbt_attach}]``
+in the generated profile; the worker registers this file under that name), never by
+Platybus itself. It imports nothing from Platybus. When dbt-duckdb opens its DuckDB
+database it calls :meth:`Plugin.configure_connection`, which replays the attach
+statements of the stores (``StoreBackend.attach_sql()``) that Platybus put into the
+process environment.
 
 The statements and any error text derived from them may contain credentials: nothing
 here logs them, and errors are redacted before they are raised.
@@ -53,7 +55,7 @@ def attach_stores(conn: Any, raw: str | None) -> list[str]:
     return attached
 
 
-class Plugin(BasePlugin):  # type: ignore[misc]
+class Plugin(BasePlugin):
     """Attaches the Platybus stores before dbt-duckdb uses the connection."""
 
     def configure_connection(self, conn: Any) -> None:
