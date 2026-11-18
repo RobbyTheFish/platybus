@@ -26,15 +26,18 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # Fixed-size arrays become lists.
     (re.compile(r"\[\d+\]"), "[]"),
     (re.compile(r"\bTIMESTAMP_(?:NS|MS|S)\b" + _END), "TIMESTAMP"),
-    (re.compile(r"(?<![A-Z_])TIME WITH TIME ZONE" + _END), "TIME"),
+    # Iceberg has no time with an offset; text keeps the offset (casting to TIME drops it).
+    (re.compile(r"(?<![A-Z_])TIME WITH TIME ZONE" + _END), "VARCHAR"),
     (re.compile(r"\b(?:TINYINT|SMALLINT|UTINYINT|USMALLINT)\b" + _END), "INTEGER"),
     (re.compile(r"\bUINTEGER\b" + _END), "BIGINT"),
     (re.compile(r"\bUBIGINT\b" + _END), "DECIMAL(20,0)"),
     (re.compile(r"\bUHUGEINT\b" + _END), "DECIMAL(38,0)"),
-    (re.compile(r"\b(?:JSON|INTERVAL|BIT)\b" + _END), "VARCHAR"),
+    (re.compile(r"\b(?:JSON|INTERVAL|BIT|BIGNUM|VARINT)\b" + _END), "VARCHAR"),
 )
 
 _QUOTED = re.compile(r'("(?:[^"]|"")*")')
+#: A tagged union anywhere in a type: the whole column is stored as text.
+_UNION = re.compile(r"\bUNION\(")
 
 
 def storable_type(duckdb_type: str) -> str:
@@ -51,6 +54,8 @@ def storable_type(duckdb_type: str) -> str:
     'TIMESTAMP WITH TIME ZONE'
     """
     parts = _QUOTED.split(duckdb_type)
+    if any(_UNION.search(part) for part in parts[::2]):
+        return "VARCHAR"
     for index in range(0, len(parts), 2):  # odd items are quoted identifiers
         text = parts[index]
         for pattern, replacement in _RULES:

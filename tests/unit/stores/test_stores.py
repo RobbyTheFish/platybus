@@ -24,6 +24,7 @@ from platybus.stores import (
     StoreCapabilities,
     StoreContext,
     StoreSpec,
+    TableWriter,
     create_store,
     manage,
     register_store,
@@ -197,6 +198,34 @@ def test_fallbacks_for_limited_store(tmp_path: Path) -> None:
     upsert(con, store, "s", "t", "select 2 as id, 'z' as v union all select 3, 'n'", ["id"])
     rows = con.execute("select id, v from lim.s.t order by id").fetchall()
     assert rows == [(1, "b"), (2, "z"), (3, "n")]
+    con.close()
+
+
+class WritingStore(LimitedStore):
+    """A store with its own table writer (like Iceberg's cast-and-swap)."""
+
+    def __init__(self, name: str, path: Path) -> None:
+        super().__init__(name, path)
+        self.calls: list[tuple[str, str]] = []
+
+    def create_table_as(
+        self, con: duckdb.DuckDBPyConnection, schema: str, name: str, select_sql: str
+    ) -> None:
+        self.calls.append((f"{schema}.{name}", select_sql))
+        con.execute(f'CREATE OR REPLACE TABLE "{self.name}"."{schema}"."{name}" AS {select_sql}')
+
+
+def test_create_table_as_delegates_to_a_table_writer(tmp_path: Path) -> None:
+    store = WritingStore("lim", tmp_path / "lim.duckdb")
+    assert isinstance(store, TableWriter)
+    assert not isinstance(LimitedStore("x", tmp_path / "x.duckdb"), TableWriter)
+    con = duckdb.connect()
+    store.attach(con)
+    con.execute("create schema lim.s")
+    create_table_as(con, store, "s", "t", "select 1 as id")
+    create_table_as(con, store, "s", "t", "select 2 as id")
+    assert store.calls == [("s.t", "select 1 as id"), ("s.t", "select 2 as id")]
+    assert con.execute("select id from lim.s.t").fetchall() == [(2,)]
     con.close()
 
 
