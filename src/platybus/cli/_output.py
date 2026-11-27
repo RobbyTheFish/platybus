@@ -15,7 +15,8 @@ from rich.table import Table
 from platybus.errors import PlatybusError
 
 console = Console()
-err_console = Console(stderr=True)
+# Errors are never hard-wrapped: piped into logs or CI they must stay greppable.
+err_console = Console(stderr=True, soft_wrap=True)
 
 
 class CliState:

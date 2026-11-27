@@ -167,3 +167,13 @@ def test_standalone_project_still_works(project_dir: Path) -> None:
     assert code == 0 and json.loads(out)[0]["name"] == "lake"
     code, out = invoke("projects")
     assert code == 1 and "not inside a hub" in out
+
+
+def test_errors_are_not_hard_wrapped(capsys: pytest.CaptureFixture[str]) -> None:
+    """Regression: piped (non-terminal) errors were wrapped at 80 columns, splitting words."""
+    from platybus.cli._output import fail
+
+    message = "/very/long/" + "x" * 120 + " is already a hub"
+    fail(message)
+    err = capsys.readouterr().err
+    assert message in err and err.count("\n") == 1
