@@ -51,6 +51,7 @@ SQL engine.
 
 - **Built-in S3** — SeaweedFS in full mode, local FS in lite mode, or any external S3 by URL.
 - **Relational analytical tables** — DuckDB + [DuckLake](https://ducklake.select): Parquet on S3, ACID, snapshots, time travel.
+- **Pluggable stores** — keep tables in DuckLake, a DuckDB file or a [PostgreSQL](docs/stores/postgres.md) database (`stores.yml`, [docs/stores](docs/stores/README.md)); the same pipelines and models run on each.
 - **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `s3://`, `gs://`, `https://…csv|parquet`.
 - **ETL as code** — YAML pipelines (full / append / incremental / merge), models built by [dbt](docs/plugins/dbt.md) (default) or a lightweight dbt-style SQL engine, checks, cron schedules.
 - **Dashboards as code** — YAML + SQL, rendered with ECharts; or your existing Superset / Redash as [web views](docs/plugins/webview-dashboards.md); SQL editor and catalog browser in the web UI.
