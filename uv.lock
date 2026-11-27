@@ -1821,7 +1821,7 @@ requires-dist = [{ name = "platybus", editable = "." }]
 
 [[package]]
 name = "platybus-postgres"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "plugins/platybus-postgres" }
 dependencies = [
     { name = "platybus" },
