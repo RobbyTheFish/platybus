@@ -1,13 +1,20 @@
-"""Platybus plugin: PostgreSQL connector."""
+"""Platybus plugin: PostgreSQL as a source (connector) and as a warehouse (store)."""
 
 from platybus.plugins import ConnectorSpec, FormField, Plugin
+from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
+from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
+from platybus.stores import SandboxPreset, StoreSpec
 from platybus_postgres.connector import PostgresConnector
+from platybus_postgres.store import PostgresSettings, PostgresStore, postgres_store
+
+SANDBOX_HOST = "127.0.0.1"
 
 plugin = Plugin(
     name="postgres",
     kind="connector",
     title="PostgreSQL",
-    description="Attach PostgreSQL databases read-only (DuckDB postgres extension, pushdown).",
+    description="PostgreSQL through the DuckDB postgres extension: a read-only source "
+    "(connector, with pushdown) and a read-write warehouse (store).",
     connectors=(
         ConnectorSpec(
             cls=PostgresConnector,
@@ -35,8 +42,43 @@ plugin = Plugin(
                     help="Schema used for unqualified table names in extracts.",
                 ),
             ),
+            sandbox=SandboxPreset(
+                services=("postgres",),
+                settings={
+                    "host": SANDBOX_HOST,
+                    "port": str(POSTGRES_PORT),
+                    "database": POSTGRES_SOURCE_DB,
+                    "username": SANDBOX_USER,
+                    "password": SANDBOX_PASSWORD,
+                },
+            ),
+        ),
+    ),
+    stores=(
+        StoreSpec(
+            key="postgres",
+            title="PostgreSQL",
+            category="warehouse",
+            factory=postgres_store,
+            description="Tables in a PostgreSQL database, written by DuckDB: any Postgres "
+            "client can read them. No views through DuckDB (view models become tables), "
+            "no snapshots.",
+            settings_model=PostgresSettings,
+            capabilities=PostgresStore.capabilities,
+            # Both transform engines are verified on this store (integration tests).
+            transforms=("sql", "dbt"),
+            sandbox=SandboxPreset(
+                services=("postgres",),
+                settings={
+                    "host": SANDBOX_HOST,
+                    "port": POSTGRES_PORT,
+                    "database": POSTGRES_WAREHOUSE_DB,
+                    "user": SANDBOX_USER,
+                    "password": SANDBOX_PASSWORD,
+                },
+            ),
         ),
     ),
 )
 
-__all__ = ["PostgresConnector", "plugin"]
+__all__ = ["PostgresConnector", "PostgresSettings", "PostgresStore", "plugin"]

@@ -121,6 +121,12 @@ def validate_name(name: str, project: Project | None = None) -> None:
         reserved.add(project.config.catalog.name)
     if name in reserved:
         raise ConfigError(f"connection name {name!r} is reserved")
+    if project is not None and name in project.stores:
+        # Stores and connections are both attached as DuckDB catalogs by name.
+        raise ConfigError(
+            f"connection name {name!r} is already the name of a store; "
+            "names share one SQL namespace"
+        )
 
 
 def validate_url(name: str, url: str, environ: dict[str, str]) -> list[str]:

@@ -48,7 +48,8 @@ dbt_project.yml         models/      macros/  tests/           <- dbt
 | `models/*.yml` | dbt properties: `sources:`, descriptions, tests |
 | `macros/generate_schema_name.sql` | Makes schema names literal (see below) |
 | `tests/*.sql` | Singular dbt tests |
-| `.platybus/dbt/profiles.yml` | Generated profile for the project's lake — do not edit |
+| `.platybus/dbt/profiles.yml` | Generated profile for the project's stores — do not edit |
+| `.platybus/dbt/project/` | Mirror of the dbt files plus generated store macros, only for stores without views (see [Stores](#stores)) |
 | `.platybus/dbt/target/`, `logs/` | dbt artifacts (manifest, compiled SQL, `run_results.json`) and `dbt.log` |
 
 ### Projects without `dbt_project.yml`
@@ -104,12 +105,14 @@ dbt seeds are not used: the pipeline's `seeds:` section loads the CSV files in `
 
 ## How a pipeline run maps to dbt
 
-- The profile is generated from the resolved storage and catalog (`platybus.yml` /
-  `PLATYBUS_STORAGE_URL` / `PLATYBUS_CATALOG_URL`): an in-memory DuckDB with the DuckLake
-  catalog attached under the catalog name (`lake`), `DATA_PATH` on the store, data inlining
-  off, `TimeZone=UTC`, and an S3 secret for S3 stores. **No secrets are written to disk**:
-  the profile refers to `env_var('PLATYBUS_DBT_…')` and the values are passed to the dbt
-  process only.
+- The profile is generated from the project's [stores](../stores/README.md): an
+  in-memory DuckDB (`path: ":memory:"`, `TimeZone=UTC`) whose `database` is the primary
+  store. The stores are attached inside the dbt worker by a dbt-duckdb plugin that
+  replays exactly the statements the core engine uses (`StoreBackend.attach_sql()`:
+  extensions, secrets, `ATTACH`) — for DuckLake the catalog, `DATA_PATH` and an S3 secret,
+  for PostgreSQL the server. **No connection details are written to disk**: the
+  statements reach the worker in its environment (over its stdin), never in
+  `profiles.yml`, `target/` or the logs.
 - The models selected by the pipeline (`transform.select` / `exclude`, or `--select`; the
   Platybus [selection syntax](../models.md#selection)) are built by **one**
   `dbt build --select <exactly those nodes>` — `dbt run` when tests are off — with
@@ -155,17 +158,35 @@ plugins:
 
 ## Running dbt yourself
 
-The generated profile works for the plain dbt CLI in lite mode (no secrets involved):
+`dbt deps` works as usual (`packages.yml` -> `dbt_packages/`, add it to `.gitignore`).
+The generated profile cannot be used by the plain dbt CLI: it holds no connection
+details, which `platybus run` hands to its own dbt worker. Use `platybus run` /
+`platybus compile`, or write your own profile for ad-hoc dbt commands.
 
-```bash
-dbt deps                                             # packages.yml -> dbt_packages/
-dbt docs generate --profiles-dir .platybus/dbt --profile platybus
-```
+## Stores
 
-These commands write `target/`, `logs/` and `dbt_packages/` into the project root — add
-them to `.gitignore`. With a Postgres catalog or an S3 store the profile needs the
-`PLATYBUS_DBT_*` variables; use `platybus run` instead. Stop the Platybus server before writing to a lite-mode
-(SQLite catalog) lake from another process.
+dbt builds in the project's **primary store**; the other stores are attached too, so
+models can read `store.schema.table`. A store type declares which engines it supports
+(`transforms` in `platybus stores types`):
+
+| Store | dbt | Notes |
+|---|---|---|
+| `ducklake` | yes | unchanged dbt-duckdb behaviour; threads forced to 1 with a SQLite catalog |
+| `postgres` | yes | `view` models are built as tables (the run log says `table (postgres stores have no views)`); see [postgres](../stores/postgres.md) |
+| `duckdb` | no | a DuckDB file has one writer process; dbt fails fast with a message — use the `sql` engine |
+| other plugin stores | when they declare it | any store with `attach_sql()` can be attached; stores without views or atomic replace get the macros below |
+
+When a store lacks something dbt-duckdb's materializations use (views; table swap by
+rename), Platybus adds generated root-project macros (`_platybus_store_macros.sql`):
+`view` becomes a table, and on stores without atomic replace `table` / `incremental`
+are rebuilt in place (DROP + CREATE; incremental: `append` / `delete+insert`). dbt only
+lets the root project override materializations, and Platybus never writes into your
+`macros/`, so the dbt files are mirrored to `.platybus/dbt/project` (a copy refreshed
+before every command; model ids and paths are unchanged) and dbt runs there. A
+materialization you define yourself wins over the generated one.
+
+After each dbt invocation the engine's store caches are refreshed (the Postgres
+extension caches table lists), so the server sees what dbt created at once.
 
 ## Differences from the `sql` engine
 
@@ -193,5 +214,6 @@ them to `.gitignore`. With a Postgres catalog or an S3 store the profile needs t
   unavailable until fixed — that is how dbt works; the error is shown on the pipeline.
 - `--select` lists nodes on the command line: selections of many hundreds of models that
   are neither "all models" should use schemas split across pipelines.
+- dbt `persist_docs` does not work on PostgreSQL stores (no `COMMENT ON` through DuckDB).
 - Environment changes that affect the lake connection restart the worker; other changed
   variables reach dbt (`env_var()`) on the next command.

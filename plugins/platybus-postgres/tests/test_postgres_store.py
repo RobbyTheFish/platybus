@@ -1,0 +1,122 @@
+"""PostgreSQL warehouse store without a server (the server tests are integration tests:
+tests/integration/stores/test_postgres_store.py)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from platybus.config import load_project
+from platybus.errors import CatalogError, ConfigError
+from platybus.plugins import get_plugin
+from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
+from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
+from platybus.stores import StoreCapabilities, create_store, manage, store_spec
+from platybus_postgres.store import SYSTEM_SCHEMAS, PostgresSettings, PostgresStore, secret_name
+
+PASSWORD = "Pg-s3cret'word"
+
+
+def make_store(**settings: object) -> PostgresStore:
+    values: dict[str, object] = {
+        "host": "db.internal",
+        "database": "dwh",
+        "user": "builder",
+        "password": PASSWORD,
+        **settings,
+    }
+    return PostgresStore("wh", PostgresSettings.model_validate(values))
+
+
+def test_store_type_is_registered_with_its_sandbox_preset() -> None:
+    spec = store_spec("postgres")
+    assert spec.category == "warehouse"
+    assert spec.capabilities == StoreCapabilities(
+        replace_table=True, views=False, merge=True, snapshots=False
+    )
+    assert spec.transforms == ("sql", "dbt")
+    assert spec.sandbox is not None and spec.sandbox.services == ("postgres",)
+    assert dict(spec.sandbox.settings) == {
+        "host": "127.0.0.1",
+        "port": POSTGRES_PORT,
+        "database": POSTGRES_WAREHOUSE_DB,
+        "user": SANDBOX_USER,
+        "password": SANDBOX_PASSWORD,
+    }
+    PostgresSettings.model_validate(dict(spec.sandbox.settings))  # a valid configuration
+    (connector,) = get_plugin("postgres", "connector").connectors
+    assert connector.sandbox is not None
+    assert connector.sandbox.settings["database"] == POSTGRES_SOURCE_DB
+
+
+def test_attach_sql_keeps_the_password_in_a_secret() -> None:
+    store = make_store(sslmode="require")
+    install, load, secret, attach = store.attach_sql()
+    assert (install, load) == ("INSTALL postgres", "LOAD postgres")
+    assert secret.startswith(f'CREATE OR REPLACE SECRET "{secret_name("wh")}" (TYPE postgres')
+    assert "PASSWORD 'Pg-s3cret''word'" in secret  # quoted as a SQL literal
+    assert "HOST 'db.internal'" in secret and "PORT 5432" in secret
+    # the ATTACH path is visible in duckdb_databases(): no credentials in it
+    assert PASSWORD not in attach and "builder" not in attach
+    assert attach == (
+        "ATTACH IF NOT EXISTS 'connect_timeout=10 sslmode=require' AS \"wh\" "
+        f'(TYPE postgres, SECRET "{secret_name("wh")}")'
+    )
+    assert "PERSISTENT" not in secret  # an in-memory secret, never written to disk
+
+
+def test_describe_and_secrets() -> None:
+    store = make_store()
+    assert store.describe() == {
+        "catalog": "postgres",
+        "location": "postgres://db.internal:5432/dwh",
+        "user": "builder",
+    }
+    assert PASSWORD not in repr(store.describe())
+    assert store.secrets() == [PASSWORD]
+    assert make_store(password=None).secrets() == []
+    assert make_store(host="::1").location == "postgres://[::1]:5432/dwh"
+    assert store.hidden_schemas == SYSTEM_SCHEMAS
+    assert {"information_schema", "pg_catalog", "pg_toast"} == SYSTEM_SCHEMAS
+
+
+def test_settings_validation() -> None:
+    with pytest.raises(ValueError, match="database"):
+        PostgresSettings.model_validate({"host": "h"})
+    with pytest.raises(ValueError, match="sslmode"):
+        PostgresSettings.model_validate({"host": "h", "database": "d", "sslmode": "sometimes"})
+    with pytest.raises(ValueError, match="port"):
+        PostgresSettings.model_validate({"host": "h", "database": "d", "port": 70000})
+    assert PostgresSettings.model_validate({"host": "h", "database": "d"}).port == 5432
+
+
+def test_attach_failure_is_a_redacted_catalog_error() -> None:
+    # Nothing listens on port 1: the attach fails fast with the driver's message.
+    store = make_store(host="127.0.0.1", port=1, connect_timeout=2)
+    con = duckdb.connect()
+    try:
+        with pytest.raises(CatalogError, match="cannot attach PostgreSQL store 'wh'") as err:
+            store.attach(con)
+    finally:
+        con.close()
+    assert PASSWORD not in err.value.message
+    assert "postgres://127.0.0.1:1/dwh" in err.value.message
+
+
+def test_add_store_moves_the_password_to_dotenv(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "platybus.yml").write_text("name: demo\n", encoding="utf-8")
+    project = load_project(root)
+    manage.add_store(
+        project, "wh", "postgres", {"host": "db", "database": "dwh", "password": PASSWORD}
+    )
+    text = (root / "stores.yml").read_text(encoding="utf-8")
+    assert PASSWORD not in text and "${WH_PASSWORD}" in text
+    reloaded = load_project(root)
+    backend = create_store(reloaded, "wh")
+    assert isinstance(backend, PostgresStore) and backend.settings.password == PASSWORD
+    with pytest.raises(ConfigError, match=r"store bad: invalid configuration"):
+        manage.add_store(reloaded, "bad", "postgres", {"host": "db"})

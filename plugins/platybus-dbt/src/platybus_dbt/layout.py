@@ -1,10 +1,15 @@
 """Where the dbt project of a Platybus project lives, and when it changed.
 
-Two layouts are supported:
+Three layouts are supported:
 
 - **native** — ``dbt_project.yml`` sits in the Platybus project root (what
   ``platybus init`` creates when the dbt plugin is installed). dbt runs on the root
   as is; only its artifacts and logs are redirected to ``.platybus/dbt/``.
+- **mirrored** — a native project whose stores need the macro overrides of
+  :mod:`platybus_dbt.overrides`. dbt only lets the *root project* override an adapter's
+  materializations, and Platybus never writes into the user's ``macros/``: the dbt
+  files are copied to ``.platybus/dbt/project`` and the generated macro file is added
+  to the copy. Relative paths (and so model ids and compiled paths) stay the same.
 - **generated** — the project has no ``dbt_project.yml`` (it was written for the ``sql``
   engine). A minimal dbt project is generated in ``.platybus/dbt/project``: ``models/``
   and ``macros/`` are mirrored into it (copies, so no path tricks are needed on any OS),
@@ -17,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -26,6 +32,8 @@ import yaml
 
 from platybus.config.loader import Project
 from platybus.errors import ConfigError
+from platybus.stores import StoreCapabilities
+from platybus_dbt.overrides import OVERRIDES_FILE, materialization_key, render_overrides
 from platybus_dbt.profile import PROFILE_NAME
 
 DBT_PROJECT_FILE = "dbt_project.yml"
@@ -57,6 +65,10 @@ _SOURCE_CALL = re.compile(
     r"""(['"])(?P<table>[A-Za-z_][A-Za-z0-9_]*)\3\s*\)"""
 )
 _MACRO_DEF = re.compile(r"{%-?\s*macro\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*\(")
+_MATERIALIZATION_DEF = re.compile(r"{%-?\s*materialization\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*,")
+#: Directory dbt installs packages into (``packages-install-path``).
+_PACKAGES_KEY, _PACKAGES_DEFAULT = "packages-install-path", "dbt_packages"
+_MACRO_PATHS_KEY = "macro-paths"
 
 #: ``ref('schema.name')`` / ``ref('schema', 'name')`` of the ``sql`` engine. dbt model
 #: names are unique per project, so the model name alone identifies the model (a
@@ -105,6 +117,14 @@ class DbtLayout:
     watched: tuple[Path, ...]
     #: dbt project name (``name:`` in ``dbt_project.yml``).
     name: str
+    #: A native project copied to ``project_dir`` so that macros can be added to it.
+    mirrored: bool = False
+    #: Directories (relative to the root) copied into a mirrored project.
+    mirror_dirs: tuple[str, ...] = ()
+    #: Macro path (relative) that receives the generated store macros.
+    macro_dir: str = "macros"
+    #: Text of the store macro overrides added to the project (``None`` = not needed).
+    overrides: str | None = None
 
     @property
     def logs_dir(self) -> Path:
@@ -137,28 +157,82 @@ def _read_dbt_project(path: Path) -> dict[str, Any]:
     return data
 
 
-def resolve_layout(project: Project) -> DbtLayout:
+def _path_list(config: Mapping[str, Any], key: str, default: tuple[str, ...]) -> list[str]:
+    value = config.get(key, list(default))
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [str(item) for item in value if isinstance(item, str) and item]
+
+
+def _safe_relative(root: Path, relative: str) -> str | None:
+    """``relative`` as a POSIX path inside ``root`` (``None`` when it points outside)."""
+    try:
+        resolved = (root / relative).resolve()
+        return resolved.relative_to(root.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+
+
+def resolve_layout(
+    project: Project, stores: Mapping[str, StoreCapabilities] | None = None
+) -> DbtLayout:
+    """Where the dbt files are; ``stores`` (capabilities by store name) decides whether
+    the macro overrides of :mod:`platybus_dbt.overrides` are needed."""
     root = project.root
     work_dir = project.state_dir / WORK_DIR
     native = root / DBT_PROJECT_FILE
     if native.is_file():
         config = _read_dbt_project(native)
         watched: list[Path] = [root / name for name in _ROOT_FILES]
+        dirs: list[str] = []
         for key, default in _PATH_KEYS.items():
-            value = config.get(key, list(default))
-            if isinstance(value, str):
-                value = [value]
-            if isinstance(value, list):
-                watched.extend(root / str(item) for item in value if isinstance(item, str))
+            for item in _path_list(config, key, default):
+                watched.append(root / item)
+                dirs.append(item)
+        macro_paths = _path_list(config, _MACRO_PATHS_KEY, _PATH_KEYS[_MACRO_PATHS_KEY])
         name = config.get("name")
+        name = name if isinstance(name, str) and name else GENERATED_NAME
+        overrides = None
+        if stores:
+            defined = set().union(*(_defined_macros(root / d) for d in macro_paths))
+            overrides = render_overrides(stores, defined)
+        if overrides is None:
+            return DbtLayout(
+                root=root,
+                project_dir=root,
+                work_dir=work_dir,
+                generated=False,
+                watched=tuple(watched),
+                name=name,
+            )
+        # Mirror the dbt files (and installed packages) next to the generated macros.
+        packages = config.get(_PACKAGES_KEY, _PACKAGES_DEFAULT)
+        if isinstance(packages, str) and packages:
+            dirs.append(packages)
+        mirror_dirs = tuple(
+            dict.fromkeys(rel for d in dirs if (rel := _safe_relative(root, d)) not in (None, "."))
+        )
+        macro_dir = next(
+            (rel for d in macro_paths if (rel := _safe_relative(root, d)) not in (None, ".")),
+            "macros",
+        )
         return DbtLayout(
             root=root,
-            project_dir=root,
+            project_dir=work_dir / "project",
             work_dir=work_dir,
             generated=False,
             watched=tuple(watched),
-            name=name if isinstance(name, str) and name else GENERATED_NAME,
+            name=name,
+            mirrored=True,
+            mirror_dirs=tuple(sorted(set(mirror_dirs) | {macro_dir})),
+            macro_dir=macro_dir,
+            overrides=overrides,
         )
+    overrides = None
+    if stores:
+        overrides = render_overrides(stores, _defined_macros(root / "macros"))
     return DbtLayout(
         root=root,
         project_dir=work_dir / "project",
@@ -166,6 +240,7 @@ def resolve_layout(project: Project) -> DbtLayout:
         generated=True,
         watched=(root / "models", root / "macros"),
         name=GENERATED_NAME,
+        overrides=overrides,
     )
 
 
@@ -184,6 +259,7 @@ def fingerprint(layout: DbtLayout, *extra: str) -> str:
         digest.update(item.encode("utf-8", "replace"))
         digest.update(b"\0")
     digest.update(b"generated" if layout.generated else b"native")
+    digest.update((layout.overrides or "").encode())
     for path in layout.watched:
         files = [path] if path.is_file() else _walk(path) if path.is_dir() else []
         for file in files:
@@ -282,27 +358,59 @@ def synthesized_sources(models: Path) -> str | None:
 
 
 def _defined_macros(macros: Path) -> set[str]:
+    """Macro names, and ``materialization:<name>`` entries, defined under ``macros``."""
     names: set[str] = set()
     if not macros.is_dir():
         return names
     for file in macros.rglob("*.sql"):
+        if file.name == OVERRIDES_FILE:
+            continue
         try:
-            names.update(
-                m.group("name") for m in _MACRO_DEF.finditer(file.read_text(encoding="utf-8"))
-            )
+            text = file.read_text(encoding="utf-8")
         except OSError:
             continue
+        names.update(m.group("name") for m in _MACRO_DEF.finditer(text))
+        names.update(
+            materialization_key(m.group("name")) for m in _MATERIALIZATION_DEF.finditer(text)
+        )
     return names
 
 
+def _sync_overrides(layout: DbtLayout) -> None:
+    path = layout.project_dir / layout.macro_dir / OVERRIDES_FILE
+    if layout.overrides is None:
+        path.unlink(missing_ok=True)
+    else:
+        _write_if_changed(path, layout.overrides)
+
+
+def _sync_mirrored(layout: DbtLayout) -> None:
+    """Copy a native dbt project into ``project_dir`` and add the store macros to it."""
+    target = layout.project_dir
+    for name in _ROOT_FILES:
+        src, dst = layout.root / name, target / name
+        if src.is_file():
+            _write_if_changed(dst, src.read_text(encoding="utf-8"))
+        else:
+            dst.unlink(missing_ok=True)
+    for rel in layout.mirror_dirs:
+        keep = {OVERRIDES_FILE} if rel == layout.macro_dir else set()
+        _mirror(layout.root / rel, target / rel, keep)
+    _sync_overrides(layout)
+
+
 def sync_generated(layout: DbtLayout) -> None:
-    """Bring the generated dbt project up to date with the project's models and macros."""
+    """Bring a generated or mirrored dbt project up to date with the project's files."""
+    if layout.mirrored:
+        _sync_mirrored(layout)
+        return
     if not layout.generated:
         return
     target = layout.project_dir
     _write_if_changed(target / DBT_PROJECT_FILE, _GENERATED_PROJECT)
     _mirror(layout.root / "models", target / "models", {GENERATED_SOURCES_FILE})
-    _mirror(layout.root / "macros", target / "macros", {GENERATED_MACROS_FILE})
+    _mirror(layout.root / "macros", target / "macros", {GENERATED_MACROS_FILE, OVERRIDES_FILE})
+    _sync_overrides(layout)
 
     sources = synthesized_sources(target / "models")
     sources_file = target / "models" / GENERATED_SOURCES_FILE
