@@ -12,7 +12,7 @@ import duckdb
 from platybus.config.secrets import redact
 from platybus.errors import PipelineError, QueryTimeoutError
 from platybus.sqlutil import quote_ident, quote_qualified
-from platybus.stores.base import StoreBackend, TableWriter
+from platybus.stores.base import StoreBackend, TableWriter, TypeMapper
 
 ObjectKind = Literal["table", "view"]
 
@@ -119,6 +119,34 @@ def merge_statement(target: str, source_sql: str, keys: list[str]) -> str:
 # ---------------------------------------------------------------------- store-aware DDL/DML
 # Stores differ in what they support through DuckDB (see StoreCapabilities); these
 # helpers pick the statement that works and are the only place that knows the fallbacks.
+def storable_select(con: duckdb.DuckDBPyConnection, store: StoreBackend, select_sql: str) -> str:
+    """``select_sql`` with the columns ``store`` cannot hold cast to types it can.
+
+    Only stores implementing :class:`~platybus.stores.base.TypeMapper` change anything.
+    Returns the query unchanged when no column needs a cast, or when it cannot be
+    described (the statement that follows then reports the real error).
+    """
+    if not isinstance(store, TypeMapper):
+        return select_sql
+    try:
+        described = con.execute(f"DESCRIBE SELECT * FROM (\n{select_sql}\n) AS _src").fetchall()
+    except duckdb.Error:
+        return select_sql
+    columns: list[str] = []
+    changed = False
+    for row in described:
+        name, source_type = str(row[0]), str(row[1])
+        target_type = store.storable_type(source_type)
+        if target_type == source_type:
+            columns.append(quote_ident(name))
+        else:
+            changed = True
+            columns.append(f"CAST({quote_ident(name)} AS {target_type}) AS {quote_ident(name)}")
+    if not changed:
+        return select_sql
+    return f"SELECT {', '.join(columns)} FROM (\n{select_sql}\n) AS _src"
+
+
 def create_table_as(
     con: duckdb.DuckDBPyConnection, store: StoreBackend, schema: str, name: str, select_sql: str
 ) -> None:
@@ -131,6 +159,7 @@ def create_table_as(
     if isinstance(store, TableWriter):
         store.create_table_as(con, schema, name, select_sql)
         return
+    select_sql = storable_select(con, store, select_sql)
     target = qualified(store.name, schema, name)
     if store.capabilities.replace_table:
         con.execute(f"CREATE OR REPLACE TABLE {target} AS\n{select_sql}\n")
@@ -150,6 +179,15 @@ def create_view(
     return True
 
 
+def insert_into(
+    con: duckdb.DuckDBPyConnection, store: StoreBackend, schema: str, name: str, source_sql: str
+) -> None:
+    """Append the rows of ``source_sql`` to ``schema.name`` (columns matched by name)."""
+    target = qualified(store.name, schema, name)
+    source_sql = storable_select(con, store, source_sql)
+    con.execute(f"INSERT INTO {target} BY NAME SELECT * FROM (\n{source_sql}\n) AS src")
+
+
 def upsert(
     con: duckdb.DuckDBPyConnection,
     store: StoreBackend,
@@ -160,6 +198,7 @@ def upsert(
 ) -> None:
     """Insert the rows of ``source_sql`` into ``schema.name``, replacing rows with equal keys."""
     target = qualified(store.name, schema, name)
+    source_sql = storable_select(con, store, source_sql)
     if store.capabilities.merge:
         con.execute(merge_statement(target, source_sql, keys))
         return

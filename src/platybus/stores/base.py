@@ -95,6 +95,20 @@ class TableWriter(Protocol):
         ...
 
 
+@runtime_checkable
+class TypeMapper(Protocol):
+    """Optional part of a store backend: column types it cannot hold as they are.
+
+    Before rows are written (create, insert, merge), the ETL casts every column whose
+    type :meth:`storable_type` changes (:func:`platybus.etl.sql.storable_select`).
+    A :class:`TableWriter` store does its own casting on create.
+    """
+
+    def storable_type(self, duckdb_type: str) -> str:
+        """The DuckDB type to cast a column of ``duckdb_type`` to (or the same string)."""
+        ...
+
+
 class BaseStore:
     """Convenience base class for store backends."""
 

@@ -242,6 +242,88 @@ def test_incremental_models_and_failures(tmp_path: Path, warehouse: DbServer) ->
         assert warehouse.password not in broken.error
 
 
+TYPED_MODELS = {
+    "models/marts/typed.sql": (
+        "select id, sum(x) as total, max(x)::uhugeint as utotal, "
+        "any_value('ok'::enum('ok', 'meh')) as mood, "
+        "any_value({'a': id, 'b': 'x'}) as s, any_value(map {'k': id}) as m, "
+        "any_value(union_value(n := id)::union(n integer, s varchar)) as u, "
+        "any_value([[id], [id, 2]]) as ll, any_value([id, 2]::integer[2]) as arr "
+        "from raw.nums group by id"
+    ),
+    "models/marts/typed_inc.sql": (
+        "{{ config(materialized='incremental', unique_key='id') }}\n"
+        "select id, sum(x) as total, any_value({'a': id}) as s from raw.nums group by id"
+    ),
+}
+
+
+def test_types_postgres_cannot_hold_are_cast(tmp_path: Path, warehouse: DbServer) -> None:
+    """HUGEINT keeps its precision (numeric(38,0)); ENUM, STRUCT, MAP, UNION and ragged
+    lists, which the extension rejects or writes as display text, are stored."""
+    fresh_schema(warehouse, "raw", "marts")
+    root = create_project(tmp_path / "p").root
+    use_postgres_primary(root, warehouse, with_lake=False)
+    for rel, text in TYPED_MODELS.items():
+        (root / rel).write_text(text, encoding="utf-8")
+    (root / "pipelines" / "typed.yml").write_text(
+        "name: typed\ntransform:\n  select: ['marts.typed', 'marts.typed_inc']\n",
+        encoding="utf-8",
+    )
+    big = 9_000_000_000_000_000_000  # sum of two of them overflows BIGINT
+    project = load_project(root)
+    with Engine.open(project) as engine:
+        engine.run(f"create table raw.nums as select 1 as id, {big}::decimal(19,0) as x")
+        engine.run(f"insert into raw.nums values (1, {big}), (2, 5)")
+        for attempt in (1, 2):
+            result = run_pipeline(engine, project, "typed")
+            assert result.status == "success", (attempt, result.error)
+        rows = engine.execute(
+            "select id, total, utotal, mood, s, m, u, ll, arr from marts.typed order by id"
+        ).rows()
+        assert rows[0][:4] == (1, 2 * big, big, "ok")
+        assert [json.loads(v) for v in rows[0][4:8]] == [
+            {"a": 1, "b": "x"},
+            {"k": 1},
+            {"n": 1},
+            [[1], [1, 2]],
+        ]
+        assert rows[0][8] == [1, 2]
+        # incremental merge and insert paths cast too
+        engine.run("insert into raw.nums values (3, 1)")
+        result = run_pipeline(engine, project, "typed")
+        assert result.status == "success", result.error
+        inc = engine.execute("select id, total, s from marts.typed_inc order by id").rows()
+        assert [(r[0], r[1], json.loads(r[2])) for r in inc] == [
+            (1, 2 * big, {"a": 1}),
+            (2, 5, {"a": 2}),
+            (3, 1, {"a": 3}),
+        ]
+
+    pg_types = pg_query(
+        warehouse,
+        "select column_name, format_type(atttypid, atttypmod) from pg_attribute a "
+        "join information_schema.columns c on c.column_name = a.attname "
+        "and c.table_schema = 'marts' and c.table_name = 'typed' "
+        "where a.attrelid = 'marts.typed'::regclass and a.attnum > 0 order by a.attnum",
+    )
+    assert pg_types == [
+        ("id", "integer"),
+        ("total", "numeric(38,0)"),
+        ("utotal", "numeric(38,0)"),
+        ("mood", "character varying"),
+        ("s", "json"),
+        ("m", "json"),
+        ("u", "json"),
+        ("ll", "json"),
+        ("arr", "integer[]"),
+    ]
+    # any Postgres client reads the exact value and the JSON
+    assert pg_query(warehouse, "select total::text, s->>'b' from marts.typed where id = 1") == [
+        (str(2 * big), "x")
+    ]
+
+
 def test_cli_sql_and_federated_query(
     tmp_path: Path, warehouse: DbServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:

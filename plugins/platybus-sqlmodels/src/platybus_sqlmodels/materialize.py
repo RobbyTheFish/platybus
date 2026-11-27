@@ -13,6 +13,7 @@ from platybus.etl.sql import (
     create_view,
     drop_if_kind,
     ensure_schema,
+    insert_into,
     object_kind,
     pipeline_error,
     qualified,
@@ -67,7 +68,7 @@ def build_model(
             if model.unique_key:
                 upsert(con, store, model.schema, model.name, sql, model.unique_key)
                 return Outcome(result_count(con), f"incremental merge on {model.unique_key}")
-            con.execute(f"INSERT INTO {target} BY NAME SELECT * FROM (\n{sql}\n) AS src")
+            insert_into(con, store, model.schema, model.name, sql)
             return Outcome(result_count(con), "incremental insert")
         except duckdb.Error as exc:
             log.debug("model failed", model=model.id, error=str(exc))

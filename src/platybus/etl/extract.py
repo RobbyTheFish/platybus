@@ -35,8 +35,8 @@ from platybus.etl.sql import (
     create_table_as,
     drop_if_kind,
     ensure_schema,
+    insert_into,
     object_kind,
-    qualified,
     scalar,
     statement_timeout,
     upsert,
@@ -111,7 +111,6 @@ def _load(
 ) -> str:
     """Write the staged rows into the target; returns a short description."""
     schema, table = split_qualified(step.into)
-    target = qualified(store.name, schema, table)
     stage_ref = quote_qualified("temp", "main", stage)
     if step.mode == "full" or not exists:
         create_table_as(con, store, schema, table, f"SELECT * FROM {stage_ref}")
@@ -119,7 +118,7 @@ def _load(
     if step.keys:  # merge, or incremental with key = upsert
         upsert(con, store, schema, table, f"SELECT * FROM {stage_ref}", step.keys)
         return f"merged on {', '.join(step.keys)}"
-    con.execute(f"INSERT INTO {target} BY NAME SELECT * FROM {stage_ref}")
+    insert_into(con, store, schema, table, f"SELECT * FROM {stage_ref}")
     return "appended"
 
 

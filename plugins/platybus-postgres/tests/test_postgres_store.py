@@ -10,11 +10,20 @@ import pytest
 
 from platybus.config import load_project
 from platybus.errors import CatalogError, ConfigError
+from platybus.etl.sql import storable_select
 from platybus.plugins import get_plugin
 from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
 from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
-from platybus.stores import StoreCapabilities, create_store, manage, store_spec
+from platybus.stores import (
+    StoreCapabilities,
+    TableWriter,
+    TypeMapper,
+    create_store,
+    manage,
+    store_spec,
+)
 from platybus_postgres.store import SYSTEM_SCHEMAS, PostgresSettings, PostgresStore, secret_name
+from platybus_postgres.types import storable_type
 
 PASSWORD = "Pg-s3cret'word"
 
@@ -120,3 +129,51 @@ def test_add_store_moves_the_password_to_dotenv(tmp_path: Path) -> None:
     assert isinstance(backend, PostgresStore) and backend.settings.password == PASSWORD
     with pytest.raises(ConfigError, match=r"store bad: invalid configuration"):
         manage.add_store(reloaded, "bad", "postgres", {"host": "db"})
+
+
+@pytest.mark.parametrize(
+    ("duckdb_type", "stored"),
+    [
+        ("HUGEINT", "DECIMAL(38,0)"),
+        ("UHUGEINT", "DECIMAL(38,0)"),
+        ("HUGEINT[]", "DECIMAL(38,0)[]"),
+        ("ENUM('a', 'b')", "VARCHAR"),
+        ("ENUM('it''s', 'b')[]", "VARCHAR[]"),
+        ("STRUCT(a INTEGER, b VARCHAR)", "JSON"),
+        ("STRUCT(a INTEGER)[]", "JSON"),
+        ("MAP(VARCHAR, INTEGER)", "JSON"),
+        ("UNION(n INTEGER, s VARCHAR)", "JSON"),
+        ("INTEGER[][]", "JSON"),
+        ("INTEGER[3]", "INTEGER[]"),
+        # unchanged: the extension maps these itself
+        ("BIGINT", "BIGINT"),
+        ("DECIMAL(18,3)", "DECIMAL(18,3)"),
+        ("VARCHAR[]", "VARCHAR[]"),
+        ("TIMESTAMP WITH TIME ZONE", "TIMESTAMP WITH TIME ZONE"),
+        ("JSON", "JSON"),
+    ],
+)
+def test_storable_type(duckdb_type: str, stored: str) -> None:
+    assert storable_type(duckdb_type) == stored
+
+
+def test_store_casts_columns_postgres_cannot_hold() -> None:
+    store = make_store()
+    assert isinstance(store, TypeMapper)
+    assert not isinstance(store, TableWriter)  # CREATE OR REPLACE TABLE stays atomic
+    con = duckdb.connect()
+    con.execute("CREATE TYPE mood AS ENUM ('ok', 'meh')")
+    sql = (
+        "SELECT sum(x) AS total, 'ok'::mood AS mood, {'a': 1} AS s, MAP {'k': 1} AS m, "
+        "42 AS n FROM (SELECT 1::BIGINT AS x)"
+    )
+    cast = storable_select(con, store, sql)
+    described = con.execute(f"DESCRIBE {cast}").fetchall()
+    assert [(r[0], r[1]) for r in described] == [
+        ("total", "DECIMAL(38,0)"),
+        ("mood", "VARCHAR"),
+        ("s", "JSON"),
+        ("m", "JSON"),
+        ("n", "INTEGER"),
+    ]
+    assert con.execute(f"SELECT s, m FROM ({cast})").fetchone() == ('{"a":1}', '{"k":1}')

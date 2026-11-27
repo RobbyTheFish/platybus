@@ -69,7 +69,9 @@ aside, swap by `ALTER ... RENAME`, delete+insert or `MERGE`). See
 
 ## Type mapping
 
-What a DuckDB column becomes in Postgres (and reads back as):
+What a DuckDB column becomes in Postgres (and reads back as). Columns the `postgres`
+extension cannot write, or writes lossily, are cast by Platybus before every write
+(table build, insert, merge) of seeds, extracts and SQL models:
 
 | DuckDB | PostgreSQL | Read back as |
 |---|---|---|
@@ -78,24 +80,30 @@ What a DuckDB column becomes in Postgres (and reads back as):
 | `INTEGER` | `integer` | `INTEGER` |
 | `BIGINT`, `UINTEGER` | `bigint` | `BIGINT` |
 | `UBIGINT` | `numeric` | `DECIMAL(20,0)` |
-| `HUGEINT` | `double precision` (**precision loss**) | `DOUBLE` |
+| `HUGEINT`, `UHUGEINT` | `numeric(38,0)` (cast to `DECIMAL(38,0)`) | `DECIMAL(38,0)` |
 | `FLOAT` / `DOUBLE` | `real` / `double precision` | `FLOAT` / `DOUBLE` |
-| `DECIMAL(p,s)` | `numeric` | `DECIMAL(p,s)` |
+| `DECIMAL(p,s)` | `numeric(p,s)` | `DECIMAL(p,s)` |
 | `VARCHAR` | `character varying` | `VARCHAR` |
 | `BLOB` | `bytea` | `BLOB` |
 | `DATE`, `TIME`, `TIMESTAMP` | `date`, `time`, `timestamp` | same |
 | `TIMESTAMPTZ` | `timestamp with time zone` | `TIMESTAMPTZ` |
 | `INTERVAL` | `interval` | `INTERVAL` |
 | `UUID` | `uuid` | `UUID` |
-| `JSON` | `json` | `JSON` |
-| `INTEGER[]` (lists) | arrays (`_int4`, ...) | `INTEGER[]` |
-| `MAP` | `character varying` (text) | `VARCHAR` |
-| `STRUCT` | **not supported** (unnamed composite types) | — |
-| `ENUM` | **not supported** (unnamed enums) | — |
+| `JSON` | `json` | `VARCHAR` (JSON text) |
+| `INTEGER[]` (lists) | arrays (`integer[]`, ...) | `INTEGER[]` |
+| `INTEGER[3]` (fixed-size arrays) | arrays (cast to `INTEGER[]`) | `INTEGER[]` |
+| `ENUM(...)` | `character varying` (cast to `VARCHAR`; lists of enums to `VARCHAR[]`) | `VARCHAR` |
+| `STRUCT`, `MAP`, `UNION`, lists of them | `json` (cast to `JSON`) | `VARCHAR` (JSON text) |
+| lists of lists (`INTEGER[][]`) | `json` (Postgres arrays must be rectangular) | `VARCHAR` (JSON text) |
 
-Cast `STRUCT` / `ENUM` columns (e.g. `to_json(s)`, `e::VARCHAR`) in the model, and cast
-`HUGEINT` results (`sum()` of `BIGINT` returns `HUGEINT`) to `BIGINT` or `DECIMAL(38,0)`
-when exact values matter.
+`sum()` of a `BIGINT` returns a `HUGEINT`, so totals are `numeric(38,0)` and exact. A value
+outside ±(10³⁸−1) does not fit and fails the step with a conversion error instead of
+being rounded. Read JSON columns with `json_extract` / `->>` in DuckDB or the `json`
+operators in Postgres.
+
+The casts apply to Platybus' own writes. The dbt engine creates tables through
+dbt-duckdb: cast such columns in the model there (`to_json(s)`, `e::VARCHAR`,
+`::DECIMAL(38,0)`).
 
 ## Pitfalls
 

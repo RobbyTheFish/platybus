@@ -18,13 +18,14 @@ from platybus.errors import (
     NotFoundError,
 )
 from platybus.etl import run_pipeline
-from platybus.etl.sql import create_table_as, create_view, upsert
+from platybus.etl.sql import create_table_as, create_view, insert_into, storable_select, upsert
 from platybus.stores import (
     BaseStore,
     StoreCapabilities,
     StoreContext,
     StoreSpec,
     TableWriter,
+    TypeMapper,
     create_store,
     manage,
     register_store,
@@ -226,6 +227,37 @@ def test_create_table_as_delegates_to_a_table_writer(tmp_path: Path) -> None:
     create_table_as(con, store, "s", "t", "select 2 as id")
     assert store.calls == [("s.t", "select 1 as id"), ("s.t", "select 2 as id")]
     assert con.execute("select id from lim.s.t").fetchall() == [(2,)]
+    con.close()
+
+
+class MappingStore(LimitedStore):
+    """A store that cannot hold HUGEINT (like Postgres) and maps it to DECIMAL(38,0)."""
+
+    def storable_type(self, duckdb_type: str) -> str:
+        return "DECIMAL(38,0)" if duckdb_type == "HUGEINT" else duckdb_type
+
+
+def test_type_mapper_casts_columns_on_every_write(tmp_path: Path) -> None:
+    store = MappingStore("lim", tmp_path / "lim.duckdb")
+    assert isinstance(store, TypeMapper)
+    assert not isinstance(LimitedStore("x", tmp_path / "x.duckdb"), TypeMapper)
+    con = duckdb.connect()
+    store.attach(con)
+    con.execute("create schema lim.s")
+    total = "select 1 as id, sum(v) as total from (select 7::bigint as v)"
+    assert storable_select(con, LimitedStore("x", tmp_path / "x.duckdb"), total) == total
+    assert storable_select(con, store, "select 'no hugeint' as v") == "select 'no hugeint' as v"
+    assert 'CAST("total" AS DECIMAL(38,0)) AS "total"' in storable_select(con, store, total)
+    # an unparsable query is passed through: the statement itself reports the error
+    assert storable_select(con, store, "select nope") == "select nope"
+
+    create_table_as(con, store, "s", "t", total)
+    types = "select column_name, data_type from duckdb_columns() where table_name = 't'"
+    assert con.execute(types).fetchall() == [("id", "INTEGER"), ("total", "DECIMAL(38,0)")]
+    insert_into(con, store, "s", "t", "select 9::hugeint as total, 2 as id")
+    upsert(con, store, "s", "t", "select 2 as id, 10::hugeint as total", ["id"])
+    rows = con.execute("select id, total from lim.s.t order by id").fetchall()
+    assert rows == [(1, 7), (2, 10)]
     con.close()
 
 

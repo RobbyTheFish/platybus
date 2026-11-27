@@ -28,8 +28,14 @@ from platybus.config.base import StrictModel
 from platybus.config.secrets import redact
 from platybus.errors import CatalogError
 from platybus.sqlutil import quote_ident, quote_literal
-from platybus.stores import BaseStore, StoreBackend, StoreCapabilities, StoreContext
+from platybus.stores import (
+    BaseStore,
+    StoreBackend,
+    StoreCapabilities,
+    StoreContext,
+)
 from platybus_postgres.connector import DEFAULT_CONNECT_TIMEOUT, libpq_value
+from platybus_postgres.types import storable_type
 
 EXTENSION = "postgres"
 #: Postgres system schemas: listed by ``duckdb_tables()`` but not user data.
@@ -149,6 +155,10 @@ class PostgresStore(BaseStore):
 
     def secrets(self) -> list[str]:
         return [self.settings.password] if self.settings.password else []
+
+    def storable_type(self, duckdb_type: str) -> str:
+        """Cast for columns Postgres cannot hold as they are (:class:`TypeMapper`)."""
+        return storable_type(duckdb_type)
 
 
 def postgres_store(context: StoreContext) -> StoreBackend:
