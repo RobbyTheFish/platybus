@@ -16,8 +16,13 @@
   from a cloud-console-style UI, the CLI or plain YAML.
 </p>
 
-> **Status: pre-release (`0.1.0.dev0`).** Milestones M0–M6.6 of the [roadmap](docs/PLAN.md)
-> are done; the next one is the first public release (M7). Install from source for now.
+> **Status: `0.1.0`, release prepared.** Milestones M0–M6.6 of the [roadmap](docs/PLAN.md)
+> are done and M7 is ready in the repository (docs site, benchmark, release workflows); the
+> packages are not on PyPI yet, so install from source for now.
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Creating a project, running SQL and browsing the catalog in the Platybus UI" width="820">
+</p>
 
 ---
 
@@ -151,8 +156,11 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
 |---|---|---|---|---|---|---|---|
 | `ducklake` | lakehouse (Parquet + SQLite/Postgres catalog) | core | ✅ | ✅ | ✅ | ✅ | sql, dbt |
 | `duckdb` | warehouse (one local file) | core | ✅ | ✅ | ✅ | — | sql |
-| `iceberg` | lakehouse (REST catalog + S3) | `platybus-iceberg` | — | — | ✅ | ✅ | sql |
+| `iceberg` | lakehouse (REST catalog + S3) | `platybus-iceberg` | — | ✅¹ | ✅ | ✅ | sql, dbt |
 | `postgres` | warehouse | `platybus-postgres` | — | ✅ | ✅ | — | sql, dbt |
+
+¹ One atomic catalog commit that keeps the table's history (through pyiceberg); not with
+SigV4-signed catalogs, and not for dbt `table` models. See [docs/stores/iceberg.md](docs/stores/iceberg.md).
 
 Pipelines and models adapt to what a store lacks: a `view` model becomes a table (the run
 log says so), MERGE falls back to DELETE + INSERT in one transaction. Configuration is
@@ -222,9 +230,12 @@ uv sync --all-packages --all-extras
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src plugins/*/src
 uv run pytest -m "not integration"         # ~850 unit tests, no Docker
-uv run pytest -m integration               # ~60 tests, needs Docker (testcontainers)
+uv run pytest -m integration               # needs Docker (testcontainers)
 cd web && npm ci && npm run lint && npm run typecheck && npm test
+cd web && npm run build && npm run e2e     # Playwright tests against a real hub
 cd web && npm run dev                      # UI dev server, proxies /api to :8765
+uv run --only-group docs mkdocs serve      # documentation site
+uv run python scripts/benchmark.py --scale 0.1   # TPC-H benchmark (docs/benchmark.md)
 ```
 
 Conventions (Conventional Commits, ADRs, secrets handling, tests for every fix) are in
@@ -246,28 +257,38 @@ Each milestone ends with a checkpoint that must hold before the next one starts.
 | ✅ | **M6** One-command deployment | `platybus up` brings up S3 + Postgres + Platybus with Docker |
 | ✅ | **M6.5** Plugin architecture, UI configuration | sources, transform engine and dashboard providers chosen without touching the core |
 | ✅ | **M6.6** Hub, stores, sandbox | a project on Iceberg or PostgreSQL created from the UI with sandbox data, ingestion and models run, results visible in catalog and SQL |
-| ⬜ | **M7** First release | docs site, benchmark, `v0.1.0` on PyPI and an image on GHCR |
+| 🟡 | **M7** First release | docs site, benchmark, `v0.1.0` on PyPI and an image on GHCR — everything is in the repo; publishing is the last step ([docs/releasing.md](docs/releasing.md)) |
 | ⬜ | **M8** Stretch goals | see below |
 
 ## TODO
 
 **M7 — release**
 
-- [ ] Documentation site (mkdocs-material on GitHub Pages): quickstart, guides for stores and connectors.
-- [ ] Demo GIF in this README; CI, coverage, PyPI and license badges.
-- [ ] Benchmark: TPC-H SF1 through the `tpch` dataset, resource usage section.
-- [ ] `v0.1.0` on PyPI, CHANGELOG, release automation; Docker image on GHCR so `platybus up` works without `--build`.
+- [x] Documentation site (mkdocs-material, deployed to GitHub Pages by `docs.yml`): quickstart, guides for stores and connectors.
+- [x] Demo GIF; CI, docs, PyPI, Python and license badges.
+- [x] Benchmark: TPC-H SF1 and SF0.1 through the `tpch` dataset with resource usage — [docs/benchmark.md](docs/benchmark.md).
+- [x] CHANGELOG, release-please, release workflow (PyPI Trusted Publishing, GHCR image) — [docs/releasing.md](docs/releasing.md).
+- [ ] Publish `v0.1.0`: PyPI trusted publishers, Pages and the `pypi` environment in the repository settings, then the first tag.
+- [ ] Coverage badge (needs a coverage service).
 
-**Known gaps**
+**Known gaps (closed)**
 
-- [ ] Iceberg: atomic table rebuilds (today DROP + RENAME, which also restarts the snapshot history); views; dbt.
-- [ ] Iceberg: verify Polaris and AWS Glue with OAuth2 / SigV4 against live catalogs (only the generated SQL is tested).
-- [ ] PostgreSQL store: HUGEINT is stored as `double precision`; STRUCT and ENUM columns are not supported.
-- [ ] Sandbox: projects using the sandbox DuckLake preset share one lake; give each project its own catalog database and S3 prefix.
-- [ ] UI: keep the create-project wizard on reload; guard unsaved file edits on in-app navigation; accessible names for top-bar links and table checkboxes.
-- [ ] Show host and port in Postgres source check errors.
-- [ ] A changed connection URL may stay bound to the old database until the server restarts.
-- [ ] Playwright end-to-end tests for the main UI flows.
+- [x] Iceberg: atomic table rebuilds in one catalog commit, keeping the snapshot history.
+- [x] Iceberg: dbt verified and enabled; OAuth2 verified against Apache Polaris.
+- [x] PostgreSQL store: HUGEINT kept exact as `numeric(38,0)`; ENUM, STRUCT, MAP and UNION columns stored.
+- [x] Sandbox: every project gets its own DuckLake (catalog schema and S3 prefix) and its own Postgres warehouse database.
+- [x] UI: create-project draft survives reloads (secrets are never stored); unsaved file edits guarded on in-app navigation; accessible names.
+- [x] Postgres connection errors name host, port and database.
+- [x] A changed connection URL is re-attached at once; removed connections are detached.
+- [x] Playwright end-to-end tests for the main UI flows (`npm run e2e`, `e2e` CI job).
+
+**Known gaps (open)**
+
+- [ ] Iceberg views: DuckDB cannot read Iceberg views, so `view` models stay tables.
+- [ ] Iceberg: AWS Glue / SigV4 and credential vending are unverified; SigV4 catalogs fall back to non-atomic rebuilds.
+- [ ] Iceberg sandbox: the REST fixture has one shared namespace registry, so sandbox projects share the Iceberg catalog.
+- [ ] dbt on PostgreSQL: types Postgres cannot hold must be cast in the model (the ETL cast layer does not apply to tables dbt creates).
+- [ ] Integration tests in CI are a placeholder (run on demand); make them run on every push.
 
 **M8 — stretch goals**
 
@@ -291,6 +312,8 @@ Each milestone ends with a checkpoint that must hold before the next one starts.
 | Web UI | [docs/ui.md](docs/ui.md) |
 | CLI reference | [docs/cli.md](docs/cli.md) |
 | Deployment | [docs/deployment.md](docs/deployment.md) |
+| Benchmark | [docs/benchmark.md](docs/benchmark.md) |
+| Releasing | [docs/releasing.md](docs/releasing.md) |
 
 ## License
 

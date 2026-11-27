@@ -1,7 +1,8 @@
 # Platybus — обзор проекта: структура и функции
 
 > Состояние на ветке `feat/mvp` (версия `0.1.0.dev0`): реализованы milestones M0–M6,
-> плагинная архитектура (M6.5) и хаб проектов с хранилищами на выбор (M6.6) из
+> плагинная архитектура (M6.5), хаб проектов с хранилищами на выбор (M6.6) и подготовка
+> релиза M7 (сайт документации, бенчмарк, workflow публикации) из
 > [PLAN.md](PLAN.md). Этот документ — карта проекта: что
 > где лежит и что умеет. Справочники по темам: [cli.md](cli.md),
 > [pipelines.md](pipelines.md), [models.md](models.md), [dashboards.md](dashboards.md),
@@ -97,7 +98,7 @@ dataplatform/
 ├── docker/Dockerfile        # образ: сборка web → сборка ядра с плагинами → runtime
 ├── scripts/                 # generate_jaffle_seeds.py — генератор демо-данных
 ├── docs/                    # документация, ADR, план
-├── .github/workflows/       # ci.yml (lint, mypy, unit ×3 ОС; integration — плейсхолдер, запуск вручную), docker.yml (образ в GHCR)
+├── .github/workflows/       # ci.yml (lint, mypy, unit ×3 ОС, e2e Playwright; integration — плейсхолдер, запуск вручную), docs.yml (сайт на Pages), docker.yml (образ в GHCR), release.yml + release-please.yml (PyPI, GHCR)
 ├── pyproject.toml, uv.lock  # ядро, extras с плагинами, настройки ruff/mypy/pytest
 ├── AGENTS.md, CLAUDE.md     # инструкции для агентов-разработчиков
 └── README.md, LICENSE (MIT)
@@ -279,7 +280,7 @@ upsert; `merge` — `MERGE INTO` по ключу.
 |---|---|---|---|
 | `ducklake` (ядро) | lakehouse | всё, включая снапшоты | `sql`, `dbt` |
 | `duckdb` (ядро) | warehouse | всё, кроме снапшотов; один процесс-писатель | `sql` |
-| `iceberg` | lakehouse, REST-каталог | нет views и атомарного replace; MERGE и снапшоты есть | `sql` |
+| `iceberg` | lakehouse, REST-каталог | нет views; атомарная пересборка одним коммитом каталога (pyiceberg), MERGE и снапшоты есть | `sql`, `dbt` |
 | `postgres` | warehouse | нет views и снапшотов | `sql`, `dbt` |
 
 Подробно: [stores/README.md](stores/README.md), [stores/iceberg.md](stores/iceberg.md),
@@ -399,9 +400,10 @@ my-lake/
 
 | Набор | Объём |
 |---|---|
-| Unit ядра и плагинов (`tests/unit/`, `plugins/*/tests/`) | 851 тест |
-| Интеграционные (Docker, testcontainers): Postgres, MySQL, ClickHouse, SeaweedFS, озеро на S3 с каталогом в Postgres, `jaffle_pg`, полный режим, хранилища Iceberg и PostgreSQL, dbt на PostgreSQL, песочница | 60 тестов |
-| Фронтенд (Vitest) | 103 теста |
+| Unit ядра и плагинов (`tests/unit/`, `plugins/*/tests/`) | около 880 тестов |
+| Интеграционные (Docker, testcontainers): Postgres, MySQL, ClickHouse, SeaweedFS, озеро на S3 с каталогом в Postgres, `jaffle_pg`, полный режим, хранилища Iceberg и PostgreSQL, dbt на PostgreSQL и Iceberg, Apache Polaris (OAuth2), песочница с изоляцией проектов | около 75 тестов |
+| Фронтенд (Vitest) | 111 тестов |
+| E2E (Playwright, настоящий хаб) | 6 сценариев |
 
 Команды: `uv run ruff check . && uv run ruff format --check .`,
 `uv run mypy src plugins/*/src`, `uv run pytest -m "not integration"`,
@@ -426,29 +428,24 @@ my-lake/
 
 | Серьёзность | Проблема |
 |---|---|
-| Средняя | После смены URL подключение может остаться привязанным к прежней базе до перезапуска сервера |
 | Средняя | Пароль каталога Postgres виден в пути ATTACH через `duckdb_databases()` |
-| Средняя | Iceberg: пересборка таблицы (DROP + RENAME) не атомарна и начинает историю снапшотов заново |
-| Низкая | PostgreSQL: HUGEINT сохраняется как `double precision` (теряется точность), STRUCT и ENUM не поддерживаются |
-| Низкая | Ошибка проверки Postgres-источника не показывает хост и порт |
-| Низкая | Проекты, подключённые к DuckLake из песочницы, делят одно озеро (общий каталог и префикс S3) |
+| Низкая | Iceberg: нет views (DuckDB их не читает); каталоги с SigV4 пересобирают таблицы неатомарно |
+| Низкая | Iceberg-песочница: REST fixture держит один общий реестр namespace, проекты делят каталог |
+| Низкая | dbt на PostgreSQL: типы, которых нет в Postgres, нужно кастовать в модели |
 
 Прочее:
 
 - **dbt**: холодный старт около 10 с из-за импорта dbt (движок `sql` — около 1,5 с). В
   lite-режиме dbt работает в один поток: параллельная запись в SQLite-каталог даёт
-  `database is locked`. dbt работает с основным хранилищем PostgreSQL (проверено
-  интеграционными тестами); на Iceberg dbt не предлагается; на хранилище `duckdb` — только
-  движок `sql`. Сгенерированный `profiles.yml` не содержит параметров подключения, поэтому
+  `database is locked`. dbt работает с основными хранилищами PostgreSQL и Iceberg (проверено
+  интеграционными тестами); на хранилище `duckdb` — только движок `sql`. Сгенерированный `profiles.yml` не содержит параметров подключения, поэтому
   для ручного запуска dbt CLI не подходит.
-- **Iceberg**: проверен с `apache/iceberg-rest-fixture`; Polaris, Glue, OAuth и SigV4 —
-  только на уровне сгенерированного SQL. Нет views, в каталоге нет числа строк.
-- **UI**: перезагрузка `/new` начинает мастер заново (секреты в браузере не хранятся);
-  защита от потери правок в Files не срабатывает при переходах внутри приложения.
+- **Iceberg**: проверен с `apache/iceberg-rest-fixture` и Apache Polaris (OAuth2); AWS Glue,
+  SigV4 и выдача учётных данных каталогом не проверены. В каталоге нет числа строк.
 - **Superset и Redash**: встраивание проверено на тестовой странице, не на живых
   экземплярах; оба инструмента по умолчанию ограничивают показ во фрейме.
 - **ClickHouse**: только HTTP-интерфейс и только чтение; в `platybus sql` недоступен.
-- Образ в GHCR не опубликован: на чистой машине `platybus up` требует `--build` или `--image`.
+- Релиз ещё не опубликован (пакеты на PyPI, образ в GHCR): workflow готовы, шаги — в
+  [releasing.md](releasing.md). До публикации на чистой машине `platybus up` требует `--build`.
 - Вычисления выполняются на одной машине — осознанное ограничение DuckDB.
-- Нет e2e-тестов на Playwright; ролей и прав доступа нет (запланировано в M8).
-- M7 не сделан: сайт документации, бенчмарк, релиз на PyPI.
+- Ролей и прав доступа нет (запланировано в M8).
