@@ -1,7 +1,7 @@
 # Apache Iceberg store
 
 Type: `iceberg` · kind: lakehouse · plugin: `platybus-iceberg`
-(`pip install 'platybus[iceberg]'`) · transform engines: `sql`.
+(`pip install 'platybus[iceberg]'`) · transform engines: `sql`, `dbt`.
 
 Tables are [Apache Iceberg](https://iceberg.apache.org) tables: Parquet data files in an
 object store, registered in an **Iceberg REST catalog** (Apache Polaris, Lakekeeper,
@@ -11,7 +11,9 @@ the catalog and reads and writes the tables natively; Platybus builds the `ATTAC
 adapts ETL to what the extension supports.
 
 Verified with DuckDB 1.5 against `apache/iceberg-rest-fixture` 1.10.1 over SeaweedFS
-(`tests/integration/stores/test_iceberg.py`).
+(`tests/integration/stores/test_iceberg.py`, dbt: `plugins/platybus-dbt/tests/test_dbt_iceberg.py`)
+and against Apache Polaris 1.9 with OAuth2 client credentials
+(`tests/integration/stores/test_iceberg_polaris.py`, see [Polaris](#apache-polaris)).
 
 ## Settings
 
@@ -140,9 +142,26 @@ rejected, because neither gives a view the rest of the project can use:
 A view model is therefore a table refreshed on every run. If a view is needed by other
 engines, create it there (Spark, Trino) on top of the table.
 
+## dbt
+
+The dbt engine works on Iceberg (the default template and `jaffle-shop` run twice, with
+tests, incremental models and `--full-refresh`; `test_dbt_iceberg.py`). dbt runs in its
+own process and attaches the catalog with the same statements as Platybus; generated
+macros adapt dbt-duckdb's materializations to what DuckDB can do on Iceberg
+([dbt docs](../plugins/dbt.md#stores)):
+
+| Materialization | On Iceberg with dbt |
+|---|---|
+| `view` | a table (`table (iceberg stores have no views)`) |
+| `table` | DROP + CREATE in place: **not atomic** and the table's snapshot history restarts on every run (the atomic rebuild above needs the `sql` engine, it runs in Platybus itself) |
+| `incremental` | `append` or `delete+insert` (with `unique_key`) in one transaction, as Iceberg commits on the same table; `merge` / `microbatch` strategies are rejected with a message |
+| seeds | loaded by Platybus, so rebuilt atomically like with the `sql` engine |
+
+dbt models are not rewritten: a column of a type Iceberg lacks (`SMALLINT`, `JSON`,
+`UBIGINT`, ...) fails with "not a valid Iceberg Type" — cast it in the model.
+
 ## Limitations
 
-- **No dbt.** The dbt engine cannot target Iceberg through DuckDB; use the `sql` engine.
 - **No views** and no `CREATE OR REPLACE TABLE` in SQL (the SQL editor). ETL rebuilds
   do not need it, see [Rebuilds](#rebuilds).
 - **Delete files stay.** DuckDB writes `MERGE`, `UPDATE` and `DELETE` as merge-on-read

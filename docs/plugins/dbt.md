@@ -173,6 +173,7 @@ models can read `store.schema.table`. A store type declares which engines it sup
 |---|---|---|
 | `ducklake` | yes | unchanged dbt-duckdb behaviour; threads forced to 1 with a SQLite catalog |
 | `postgres` | yes | `view` models are built as tables (the run log says `table (postgres stores have no views)`); see [postgres](../stores/postgres.md) |
+| `iceberg` | yes | `view` models are built as tables; `table` models are rebuilt with DROP + CREATE (not atomic, the table's snapshot history restarts — the `sql` engine rebuilds atomically); incremental `append` / `delete+insert` are Iceberg commits on the same table. Model columns of types Iceberg lacks (`SMALLINT`, `JSON`, ...) must be cast in the model; see [iceberg](../stores/iceberg.md#dbt) |
 | `duckdb` | no | a DuckDB file has one writer process; dbt fails fast with a message — use the `sql` engine |
 | other plugin stores | when they declare it | any store with `attach_sql()` can be attached; stores without views or atomic replace get the macros below |
 

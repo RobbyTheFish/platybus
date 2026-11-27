@@ -318,7 +318,7 @@ def test_plugin_declares_store_and_sandbox() -> None:
     assert plugin.kind == "store"
     (spec,) = plugin.stores
     assert spec.key == "iceberg" and spec.category == "lakehouse"
-    assert spec.transforms == ("sql",)
+    assert spec.transforms == ("sql", "dbt")
     assert spec.settings_model is IcebergSettings
     assert spec.sandbox is not None and spec.sandbox.services == ("s3", "iceberg")
     IcebergSettings.model_validate(dict(spec.sandbox.settings))
