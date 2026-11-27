@@ -115,6 +115,10 @@ class Engine:
         self._created = 0
         self._running: dict[str, _Running] = {}
         self._hooks_done: set[str] = set()
+        #: Attached connections: name -> digest of the URL they are attached with.
+        self._connectors: dict[str, str] = {}
+        #: Connection names of ``connections.yml`` as last seen (detects removals).
+        self._configured: set[str] = set(project.connections) if project else set()
         self._closed = False
         primary_name = primary or stores[0].name
         by_name = {store.name: store for store in stores}
@@ -312,15 +316,41 @@ class Engine:
             self._hooks_done.discard(key)
 
     def attach_connector(self, connector: Connector) -> None:
-        """Attach an external source once per engine (visible to all pooled connections)."""
-        key = f"connector:{connector.name}:{hashlib.sha256(connector.url.raw.encode()).hexdigest()}"
-        try:
-            self.ensure_hook(key, connector.attach)
-        except duckdb.Error as exc:
-            raise ConnectorError(
-                f"cannot attach connection '{connector.name}' ({connector.url.masked}): "
-                f"{redact(str(exc), [*self._secrets, *connector.url.secrets()])}"
-            ) from None
+        """Attach an external source (visible to all pooled connections).
+
+        A connection is attached once per URL: when its URL changed since it was attached
+        (edited in the UI, API or CLI), it is attached again, which replaces the previous
+        attachment of that name.
+        """
+        digest = hashlib.sha256(connector.url.raw.encode()).hexdigest()
+        with self._lock:
+            if self._connectors.get(connector.name) == digest:
+                return
+            try:
+                connector.attach(self._db)
+            except duckdb.Error as exc:
+                # The previous attachment may be gone: attach again on the next use.
+                self._connectors.pop(connector.name, None)
+                raise ConnectorError(
+                    f"cannot attach connection '{connector.name}' ({connector.url.masked}): "
+                    f"{redact(str(exc), [*self._secrets, *connector.url.secrets()])}"
+                ) from None
+            self._connectors[connector.name] = digest
+
+    def detach_connector(self, name: str) -> None:
+        """Detach a connection attached by :meth:`attach_connector` (no-op otherwise)."""
+        with self._lock:
+            if self._connectors.pop(name, None) is None:
+                return
+            with contextlib.suppress(duckdb.Error):
+                self._db.execute(f"DETACH DATABASE IF EXISTS {quote_ident(name)}")
+
+    def _forget_removed(self, current: set[str]) -> None:
+        """Detach connections that were removed from ``connections.yml``."""
+        removed = self._configured - current
+        self._configured = set(current)
+        for name in removed:
+            self.detach_connector(name)
 
     def attach_referenced(self, sql: str) -> list[str]:
         """Attach the connections from ``connections.yml`` that ``sql`` refers to.
@@ -342,6 +372,7 @@ class Engine:
         except PlatybusError as exc:
             log.warning("connections.yml unreadable; using the loaded copy", error=exc.message)
             connections = dict(self.project.connections)
+        self._forget_removed(set(connections))
         names, exact = referenced_connections(
             connections,
             sql,

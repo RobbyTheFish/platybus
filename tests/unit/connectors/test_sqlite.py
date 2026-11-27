@@ -92,3 +92,32 @@ def test_platybus_sql_lazy_attach(project_dir: Path, sqlite_db: Path) -> None:
         assert engine.execute("select count(*) from raw.orders").scalar() == 3
         with pytest.raises(QueryError):
             engine.execute("select * from nothere.main.orders")
+
+
+def test_changed_connection_url_reattaches(project: Project, engine: Engine) -> None:
+    """Regression: after a connection's URL changed, the engine kept the previous
+    attachment (switching back to an earlier URL was skipped) until a restart."""
+    import sqlite3
+
+    from platybus.connectors import manage
+
+    urls = {}
+    for label in ("a", "b"):
+        path = project.root / "data" / f"{label}.sqlite"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(path)
+        db.execute("create table t (v text)")
+        db.execute("insert into t values (?)", (label,))
+        db.commit()
+        db.close()
+        urls[label] = _url(path)
+
+    seen = []
+    for label in ("a", "b", "a", "b"):
+        manage.add_connection(project, "src", urls[label], force=True)
+        seen.append(engine.execute("select v from src.t").rows()[0][0])
+    assert seen == ["a", "b", "a", "b"]
+
+    manage.remove_connection(project, "src")
+    with pytest.raises((ConnectorError, QueryError)):
+        engine.execute("select v from src.t")
