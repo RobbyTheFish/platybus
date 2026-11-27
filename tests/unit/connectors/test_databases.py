@@ -6,7 +6,7 @@ import pytest
 
 from platybus.connectors import CursorFilter, ReadRequest, create_connector
 from platybus.engine import Engine
-from platybus.errors import ConfigError
+from platybus.errors import ConfigError, ConnectorError
 from platybus_mysql.connector import MySQLConnector
 from platybus_postgres.connector import PostgresConnector
 
@@ -120,3 +120,16 @@ def test_unreachable_database_reports_failure(engine: Engine, url: str) -> None:
     assert check.message
     assert not any(a.startswith("platybus_test_") for a in attached)
     assert not any(s.startswith("platybus_conn_platybus_test") for s in secrets)
+
+
+def test_unreachable_postgres_names_host_port_and_database(engine: Engine) -> None:
+    """Regression: the check said ``Unable to connect to Postgres at "connect_timeout=10"``."""
+    conn = create_connector("down", "postgres://bob:topsecret@127.0.0.1:1/shop?connect_timeout=2")
+    with engine.connection() as con:
+        check = conn.test(con)
+    assert check.ok is False
+    assert "Unable to connect to Postgres at 127.0.0.1:1/shop" in check.message
+    assert "connect_timeout" not in check.message and "topsecret" not in check.message
+    with pytest.raises(ConnectorError, match=r"at 127\.0\.0\.1:1/shop") as err:
+        engine.attach_connector(conn)
+    assert "topsecret" not in err.value.message

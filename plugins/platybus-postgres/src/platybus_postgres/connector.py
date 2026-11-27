@@ -10,6 +10,7 @@ Credentials go into a DuckDB secret (never into the ATTACH path, which is visibl
 
 from __future__ import annotations
 
+import re
 from typing import ClassVar
 
 import duckdb
@@ -40,6 +41,26 @@ LIBPQ_OPTIONS = frozenset(
 #: Options consumed by Platybus/DuckDB itself.
 PLATYBUS_OPTIONS = frozenset({"schema"})
 DEFAULT_CONNECT_TIMEOUT = "10"
+DEFAULT_PORT = 5432
+
+#: DuckDB's connect error quotes the ATTACH path, i.e. only the libpq options (host,
+#: port and database come from the secret): ``Unable to connect to Postgres at
+#: "connect_timeout=10": ...``.
+_UNABLE = re.compile(r'(Unable to connect to Postgres at )".*?"(?=:\s|$)', re.DOTALL)
+
+
+def pg_target(host: str | None, port: int | str | None, database: str) -> str:
+    """``host:port/database`` of a server, for messages (never credentials)."""
+    name = host or "localhost"
+    if ":" in name:
+        name = f"[{name}]"
+    return f"{name}:{port or DEFAULT_PORT}/{database}"
+
+
+def explain_error(message: str, target: str) -> str:
+    """A driver error that names the server (``host:port/database``) it failed on."""
+    explained, count = _UNABLE.subn(lambda m: m.group(1) + target, message, count=1)
+    return explained if count else message
 
 
 def libpq_value(value: str) -> str:
@@ -100,9 +121,17 @@ class PostgresConnector(DatabaseConnector):
             f"({', '.join(options)})"
         )
 
+    @property
+    def target(self) -> str:
+        """``host:port/database``, for messages."""
+        return pg_target(self.url.host, self.url.port, self.database)
+
     def _attach_as(self, con: duckdb.DuckDBPyConnection, alias: str) -> None:
         con.execute(self.secret_sql(alias))
-        con.execute(self.attach_sql(alias))
+        try:
+            con.execute(self.attach_sql(alias))
+        except duckdb.Error as exc:
+            raise type(exc)(explain_error(str(exc), self.target)) from None
 
     def _probe(self, con: duckdb.DuckDBPyConnection, alias: str) -> str:
         row = con.execute(

@@ -28,13 +28,13 @@ from platybus.config.base import StrictModel
 from platybus.config.secrets import redact
 from platybus.errors import CatalogError
 from platybus.sqlutil import quote_ident, quote_literal
-from platybus.stores import (
-    BaseStore,
-    StoreBackend,
-    StoreCapabilities,
-    StoreContext,
+from platybus.stores import BaseStore, StoreBackend, StoreCapabilities, StoreContext
+from platybus_postgres.connector import (
+    DEFAULT_CONNECT_TIMEOUT,
+    explain_error,
+    libpq_value,
+    pg_target,
 )
-from platybus_postgres.connector import DEFAULT_CONNECT_TIMEOUT, libpq_value
 from platybus_postgres.types import storable_type
 
 EXTENSION = "postgres"
@@ -131,15 +131,20 @@ class PostgresStore(BaseStore):
             con.execute(self.secret_sql())
             con.execute(self.attach_statement())
         except duckdb.Error as exc:
+            message = redact(explain_error(str(exc), self.target), self.secrets())
             raise CatalogError(
-                f"cannot attach PostgreSQL store '{self.name}' ({self.location}): "
-                f"{redact(str(exc), self.secrets())}"
+                f"cannot attach PostgreSQL store '{self.name}' ({self.location}): {message}"
             ) from None
 
     def refresh(self, con: duckdb.DuckDBPyConnection) -> None:
         """Forget cached schema and table lists, e.g. after another process (the dbt
         worker, any Postgres client) changed the database."""
         con.execute("CALL pg_clear_cache()")
+
+    @property
+    def target(self) -> str:
+        """``host:port/database``, for messages."""
+        return pg_target(self.settings.host, self.settings.port, self.settings.database)
 
     @property
     def location(self) -> str:

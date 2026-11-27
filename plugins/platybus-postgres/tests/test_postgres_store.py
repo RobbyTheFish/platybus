@@ -22,6 +22,7 @@ from platybus.stores import (
     manage,
     store_spec,
 )
+from platybus_postgres.connector import explain_error, pg_target
 from platybus_postgres.store import SYSTEM_SCHEMAS, PostgresSettings, PostgresStore, secret_name
 from platybus_postgres.types import storable_type
 
@@ -112,6 +113,30 @@ def test_attach_failure_is_a_redacted_catalog_error() -> None:
         con.close()
     assert PASSWORD not in err.value.message
     assert "postgres://127.0.0.1:1/dwh" in err.value.message
+    # Regression: the driver's text named only the libpq options of the ATTACH path.
+    assert "Unable to connect to Postgres at 127.0.0.1:1/dwh" in err.value.message
+    assert '"connect_timeout=' not in err.value.message
+
+
+@pytest.mark.parametrize(
+    ("message", "explained"),
+    [
+        (
+            'IO Error: Unable to connect to Postgres at "connect_timeout=10": timeout expired',
+            "IO Error: Unable to connect to Postgres at db.internal:5432/dwh: timeout expired",
+        ),
+        (
+            'IO Error: Unable to connect to Postgres at "connect_timeout=10 sslmode=require '
+            "sslrootcert='C:/a b/ca.pem'\": could not translate host name",
+            "IO Error: Unable to connect to Postgres at db.internal:5432/dwh: "
+            "could not translate host name",
+        ),
+        ("Catalog Error: Table x does not exist", "Catalog Error: Table x does not exist"),
+    ],
+)
+def test_explain_error_names_the_server(message: str, explained: str) -> None:
+    assert explain_error(message, pg_target("db.internal", None, "dwh")) == explained
+    assert pg_target("::1", 6543, "d") == "[::1]:6543/d"
 
 
 def test_add_store_moves_the_password_to_dotenv(tmp_path: Path) -> None:
