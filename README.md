@@ -3,176 +3,286 @@
 </p>
 
 <p align="center">
-  <b>A compact data platform in one command:</b> S3 object storage · lakehouse tables · ETL · dashboards.
+  <b>A hub for small data platforms.</b><br>
+  Create a project, pick where its tables live, connect sources, build models —
+  from a cloud-console-style UI, the CLI or plain YAML.
 </p>
 
-> **Status:** MVP (milestones M0–M6) implemented with a plugin architecture, pre-release —
-> install from source (`uv sync --all-packages --all-extras`); PyPI/GHCR releases come
-> with M7. See the [roadmap](docs/PLAN.md).
+> **Status: pre-release (`0.1.0.dev0`).** Milestones M0–M6.6 of the [roadmap](docs/PLAN.md)
+> are done; the next one is the first public release (M7). Install from source for now.
 
-## Why
+---
 
-Standing up even a small analytics stack usually means wiring MinIO, a warehouse,
-Airflow, dbt and Superset together. Platybus packs the essentials into a small core that
-starts like `dbt` or `airflow standalone`, and everything else — connectors, the model
-engine, dashboards — is a [plugin](docs/plugins/README.md) you add only if you need it:
+## Contents
+
+- [What it is](#what-it-is)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Stores](#stores)
+- [Plugins](#plugins)
+- [Architecture](#architecture)
+- [Development](#development)
+- [Roadmap and checkpoints](#roadmap-and-checkpoints)
+- [TODO](#todo)
+- [Documentation](#documentation)
+
+## What it is
+
+Standing up even a small analytics stack usually means wiring object storage, a warehouse,
+an orchestrator, dbt and a BI tool together. Platybus packs that into one process with a small
+core and everything optional as a plugin.
+
+One Platybus server is a **hub** of **projects**. Each project is a data platform of its own,
+built from three kinds of services — the same idea as a Google Cloud project:
+
+| Service | What it does | Options |
+|---|---|---|
+| **Store** | Where the tables live. Every store is attached to DuckDB as a catalog, so one project can have several and query across them | DuckLake (default, zero config), DuckDB file, Apache Iceberg (REST catalog), PostgreSQL |
+| **Ingestion** | Sources by URL and ingestion jobs: `full`, `append`, `incremental` (cursor) or `merge` (key), on a cron schedule | PostgreSQL, MySQL, SQLite, ClickHouse, S3, GCS, HTTP and local files |
+| **Transform** | Models, data quality checks, run history | dbt (default) or a lightweight dbt-style SQL engine |
+
+Around them: a SQL editor, a catalog browser with snapshots and time travel, dashboards as
+code, a **sandbox** of local test containers and ready-made **sample datasets**.
+
+Everything a project is made of is a file you can keep in git: `platybus.yml`, `stores.yml`,
+`connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets live only
+in `.env` and are masked in logs, the API and the UI.
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.18 (to build the UI), Docker only
+for the sandbox and the integration tests.
 
 ```bash
-uv tool install "platybus[standard]"   # core + dbt, native dashboards, postgres, files, samples
-platybus init my-lake && cd my-lake
-platybus up --lite          # no Docker: local storage + SQLite catalog
-# or
-platybus up                 # docker compose: SeaweedFS (S3) + Postgres catalog + Platybus
-platybus status             # services, URL (http://127.0.0.1:8765)
-platybus down               # stop; --volumes also deletes the data
+git clone https://github.com/RobbyTheFish/platybus.git && cd platybus
+uv sync --all-packages --all-extras          # core + every plugin in plugins/
+cd web && npm ci && npm run build && cd ..   # web UI, bundled into the Python package
 ```
 
-Deployment details (ports, volumes, credentials, external S3/Postgres):
-[docs/deployment.md](docs/deployment.md).
-Try the bundled demo (the classic dbt jaffle-shop):
+### 1. Start a hub
 
 ```bash
-platybus init shop --example jaffle-shop && cd shop
-platybus run jaffle                                   # seeds -> staging views -> marts -> checks
-platybus sql "select * from marts.orders_daily order by day desc limit 7"
-platybus runs                                         # run history
+uv run platybus hub init .tmp/myhub
+cd .tmp/myhub
+uv run platybus up -d                        # http://127.0.0.1:8765
 ```
 
-Pipelines and models: [docs/pipelines.md](docs/pipelines.md), [docs/models.md](docs/models.md),
-CLI: [docs/cli.md](docs/cli.md).
+Open <http://127.0.0.1:8765> and click **Create project**. The wizard goes
+**Basics → Store → Transform → Ingestion → Review**: for a first try pick the *Demo pipeline*
+template, the DuckLake store, the dbt engine and the *Jaffle shop* sample dataset. Then run the
+`demo` pipeline and look at the result in **Catalog** and the **SQL editor**.
 
-Models are built by **dbt** (`platybus-dbt`, in `platybus[standard]`): the project root is
-a dbt project and `platybus run` drives `dbt build` on the lake — see
-[docs/plugins/dbt.md](docs/plugins/dbt.md). Prefer zero start-up cost and no dbt?
-`platybus plugins use --transform sql` switches the same models to the built-in style
-SQL engine.
+The same from the CLI:
+
+```bash
+uv run platybus projects create shop
+uv run platybus -P shop datasets load jaffle_shop
+uv run platybus -P shop sql "select count(*) from jaffle_shop.orders"
+```
+
+### 2. Try Iceberg or PostgreSQL with the sandbox
+
+```bash
+uv run platybus sandbox up        # S3, Postgres, ClickHouse, Iceberg REST catalog (first start pulls images)
+uv run platybus sandbox status
+```
+
+In the wizard choose **Apache Iceberg** or **PostgreSQL** and click **Use sandbox**; the store
+settings are filled in for the local containers. The sandbox Postgres also has a `shop`
+database with source data for ingestion jobs. Details: [docs/sandbox.md](docs/sandbox.md).
+
+### 3. Stop
+
+```bash
+uv run platybus down
+uv run platybus sandbox down      # --volumes also deletes the sandbox data
+```
+
+### A single project without a hub
+
+```bash
+uv run platybus init .tmp/demo --example jaffle-shop && cd .tmp/demo
+uv run platybus up --lite -d      # no Docker: local files + SQLite catalog
+uv run platybus run jaffle        # seeds -> models -> checks
+uv run platybus sql "select * from marts.orders_daily order by day desc limit 7"
+```
+
+`platybus up` without `--lite` runs the project with Docker Compose (SeaweedFS + Postgres +
+Platybus): see [docs/deployment.md](docs/deployment.md).
 
 ## Features
 
-- **Built-in S3** — SeaweedFS in full mode, local FS in lite mode, or any external S3 by URL.
-- **Relational analytical tables** — DuckDB + [DuckLake](https://ducklake.select): Parquet on S3, ACID, snapshots, time travel.
-- **Pluggable stores** — keep tables in DuckLake, a DuckDB file, [Apache Iceberg](docs/stores/iceberg.md) through a REST catalog or a [PostgreSQL](docs/stores/postgres.md) warehouse (`stores.yml`, [docs/stores](docs/stores/README.md)); the same pipelines and models run on each.
-- **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `s3://`, `gs://`, `https://…csv|parquet`.
-- **ETL as code** — YAML pipelines (full / append / incremental / merge), models built by [dbt](docs/plugins/dbt.md) (default) or a lightweight dbt-style SQL engine, checks, cron schedules.
-- **Dashboards as code** — YAML + SQL, rendered with ECharts; or your existing Superset / Redash as [web views](docs/plugins/webview-dashboards.md); SQL editor and catalog browser in the web UI.
-- **Sandbox and sample data** — `platybus sandbox up` starts local S3, Postgres and ClickHouse containers that stores and connectors can point at with one switch ([docs/sandbox.md](docs/sandbox.md)); `platybus datasets load tpch` fills a project with TPC-H, jaffle shop, web events or taxi trips ([docs/datasets.md](docs/datasets.md)).
-- **Modular** — connectors, transform engines and dashboard providers are plugins, picked per project (`platybus plugins`, or the Plugins page). See [docs/plugins](docs/plugins/README.md).
+- **Hub of projects** — create, list, rename, label and delete projects in the UI, the CLI
+  (`platybus projects`) or the API (`/api/projects`); every project resource lives under
+  `/api/projects/{id}/…`. See [docs/hub.md](docs/hub.md).
+- **Stores on demand** — DuckLake, DuckDB, [Apache Iceberg](docs/stores/iceberg.md) and
+  [PostgreSQL](docs/stores/postgres.md); several stores per project and queries across them
+  (`lake.raw.orders join wh.public.customers`). See [Stores](#stores).
+- **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `clickhouse://`,
+  `s3://`, `gs://`, `https://…csv|parquet`, `file://`.
+- **ETL as code** — YAML pipelines with seeds, extracts in four load modes, models, checks and
+  cron schedules; incremental watermarks are committed right after each extract.
+- **Models with dbt or plain SQL** — [dbt](docs/plugins/dbt.md) runs in a persistent worker
+  process against the project's stores (DuckLake and PostgreSQL), passwords never touch the
+  disk; the `sql` engine starts instantly and needs no dbt.
+- **Dashboards as code** — YAML + SQL rendered with ECharts, or existing Superset / Redash
+  embedded as [web views](docs/plugins/webview-dashboards.md).
+- **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse and Iceberg REST
+  containers with one command, bound to `127.0.0.1` only.
+- **Sample datasets** — `tpch` (scale 0.01 / 0.1 / 1), `jaffle_shop`, `web_events`,
+  `taxi_trips`, loadable into any store. See [docs/datasets.md](docs/datasets.md).
+- **Cloud-console UI** — project picker, create-project wizard, per-project Overview,
+  Ingestion, Transform, Store, SQL, Dashboards, Sample data, Files and Settings pages; compact,
+  light and dark, down to phone width. See [docs/ui.md](docs/ui.md).
+- **Modular** — stores, connectors, transform engines, dashboard providers, datasets and
+  sandbox services are plugins discovered through entry points.
+
+## Stores
+
+| Type | Kind | Plugin | Views | Atomic replace | MERGE | Snapshots | Engines |
+|---|---|---|---|---|---|---|---|
+| `ducklake` | lakehouse (Parquet + SQLite/Postgres catalog) | core | ✅ | ✅ | ✅ | ✅ | sql, dbt |
+| `duckdb` | warehouse (one local file) | core | ✅ | ✅ | ✅ | — | sql |
+| `iceberg` | lakehouse (REST catalog + S3) | `platybus-iceberg` | — | — | ✅ | ✅ | sql |
+| `postgres` | warehouse | `platybus-postgres` | — | ✅ | ✅ | — | sql, dbt |
+
+Pipelines and models adapt to what a store lacks: a `view` model becomes a table (the run
+log says so), MERGE falls back to DELETE + INSERT in one transaction. Configuration is
+`stores.yml` in the project:
 
 ```yaml
-# connections.yml
-shop: postgres://analyst:${PG_PASSWORD}@db.local:5432/shop
-partner: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
+default: lake
+stores:
+  lake:
+    type: ducklake
+  wh:
+    type: postgres
+    host: db.internal
+    database: dwh
+    user: dwh
+    password: ${WH_PASSWORD}   # the value is in .env
 ```
 
-## Web UI
+More: [docs/stores/README.md](docs/stores/README.md).
 
-`platybus up` serves a cloud-console-style UI at <http://localhost:8765> (guide:
-[docs/ui.md](docs/ui.md)). The hub home lists **projects**; **Create project** is a wizard
-(basics → store → transform engine → sources and sample data → review). Inside a project
-(`/p/<id>/…`) the left navigation follows the planes: **Ingestion** (sources, ingestion jobs
-built by picking tables and load modes), **Transform** (models with raw and compiled SQL,
-engine switch, pipelines, runs with steps and logs), **Store** (stores with capabilities,
-catalog with snapshots and "query this version"), then the **SQL editor**, **Dashboards**
-(YAML + SQL, filters, auto-refresh), **Sample data**, **Files** (the project as code in a
-Monaco editor) and **Settings**. Hub pages: **Sandbox** (local test containers) and
-**Services** (what is installed). `platybus up --lite` inside a project directory serves just
-that project. Compact, in light and dark themes, down to phone width.
+## Plugins
 
-```yaml
-# dashboards/sales.yml
-title: Sales
-refresh: 5m
-filters:
-  - { name: period, type: daterange, default: last_30_days }
-widgets:
-  - { type: kpi, title: Revenue, format: currency,
-      sql: "select sum(revenue) from marts.sales_daily where day between :period_from and :period_to" }
-  - { type: line, title: Daily revenue, x: day, y: revenue,
-      sql: "select day, revenue from marts.sales_daily where day between :period_from and :period_to order by day" }
-```
+| Plugin | Provides |
+|---|---|
+| `platybus-dbt` | dbt transform engine (default) |
+| `platybus-sqlmodels` | built-in-style SQL transform engine |
+| `platybus-iceberg` | Apache Iceberg store, Iceberg REST sandbox service |
+| `platybus-postgres` | PostgreSQL connector and warehouse store |
+| `platybus-clickhouse` | ClickHouse connector and sandbox service |
+| `platybus-mysql`, `platybus-sqlite`, `platybus-files` | MySQL, SQLite, S3/GCS/HTTP/local file connectors |
+| `platybus-samples` | sample datasets |
+| `platybus-dashboards` | native YAML dashboards |
+| `platybus-superset`, `platybus-redash` | web-view dashboards |
 
-Widget types: `kpi`, `line`, `bar`, `area`, `pie`, `table`, `markdown` — see
-[docs/dashboards.md](docs/dashboards.md). UI development: `cd web && npm ci && npm run dev`
-(Vite proxies `/api` to a running server; set `PLATYBUS_API` to change the target);
-`npm run build` writes the bundle into `src/platybus/server/static/`, which the wheel ships.
-```bash
-platybus connect add shop 'postgres://analyst:${PG_PASSWORD}@db.local:5432/shop'
-platybus sql "select count(*) from shop.public.orders"
-```
-
-| Connector | URL | Docs |
-|---|---|---|
-| PostgreSQL | `postgres://user:${PG_PASSWORD}@host:5432/db` | [postgres](docs/connectors/postgres.md) |
-| MySQL / MariaDB | `mysql://user:${MYSQL_PASSWORD}@host:3306/db` | [mysql](docs/connectors/mysql.md) |
-| SQLite | `sqlite:///data/app.sqlite` | [sqlite](docs/connectors/sqlite.md) |
-| ClickHouse | `clickhouse://user:${CH_PASSWORD}@host:8123/db` | [clickhouse](docs/connectors/clickhouse.md) |
-| S3-compatible | `s3://bucket/prefix?endpoint=…&key_id=${…}&secret=${…}` | [s3](docs/connectors/s3.md) |
-| Google Cloud Storage | `gs://bucket/prefix?key_id=${…}&secret=${…}` | [gs](docs/connectors/gs.md) |
-| HTTP(S) files | `https://example.com/data.csv` | [https](docs/connectors/https.md) |
-| Local files | `file:///abs/dir`, `file://./relative` | [file](docs/connectors/file.md) |
-
-
-## Configuring from the UI
-
-Everything below is also plain YAML in the project, so the UI and the files stay interchangeable.
-
-- **Create project.** Every choice comes from the service catalog of installed plugins: store
-  types (with their capabilities and a "Use sandbox" preset where one exists), transform
-  engines (those the store cannot run are disabled), connectors, sample datasets. The store
-  must open or nothing is created; unreachable sources and a failed sample load are reported
-  on the result screen.
-- **Stores.** Add a store (its name is its SQL catalog: `name.schema.table`), test it, make
-  it primary, or detach it (data stays where it is).
-- **Ingestion jobs.** Pick a source, tick tables or files (or add a query/path), choose per
-  target `full`, `append`, `incremental` (cursor) or `merge` (key), a schedule and a name;
-  the job is saved as `pipelines/<name>.yml` and can be run at once and edited later.
-- **Sources → Add source.** Pick a connector (each one comes from an installed
-  plugin), fill in the generated form and save; the connection is tested right away and can
-  be browsed or queried from the SQL editor. Passwords and keys typed into the form go to the
-  project's `.env` — `connections.yml` only gets a `${ENV}` reference and the UI never shows
-  them again. A raw URL can be entered instead ("Advanced"). Test, Browse and Delete are on
-  every row; deleting leaves the secrets in `.env`.
-- **Settings → Plugins.** Connectors, transform engines and dashboard providers are plugins. The page
-  lists what is installed (package, version, state), lets you choose the **transform engine**
-  for the next pipeline runs, enable and order the **dashboard providers**, and edit each
-  plugin's settings in a form generated from its schema. Changes are saved to `plugins.yml`.
-- **Web-view dashboards.** Install `platybus[superset]` or `platybus[redash]`, enable the
-  provider, set its URL, and its
-  dashboards appear as a tab next to the native ones, embedded in a frame with an "open in
-  new tab" fallback. The external tool has to allow framing — see
-  [docs/plugins/webview-dashboards.md](docs/plugins/webview-dashboards.md).
-
-No plugins installed? `pip install 'platybus[standard]'` adds the standard set (file and
-Postgres connectors, a transform engine, native dashboards); `'platybus[all]'` adds every
-plugin.
+Extras: `platybus[standard]` (dbt, native dashboards, Postgres, files, samples) and
+`platybus[all]`. Writing a plugin: [docs/plugins/README.md](docs/plugins/README.md).
 
 ## Architecture
 
 ```
-CLI ─▶ server (FastAPI + scheduler + UI)
-          │
-   connectors ─▶ ETL runner ─▶ DuckDB engine ─▶ DuckLake catalog (Postgres | SQLite)
-   (plugins)     + transform plugin (dbt | sql)
-                                     │
-                              object store (SeaweedFS | local | external S3)
+            web UI (React) ── CLI (Typer)
+                     │            │
+                     ▼            ▼
+   hub ── FastAPI server: /api/projects/{id}/… · scheduler · sandbox runner
+                     │
+         ┌───────────┼──────────────────────────────┐
+         ▼           ▼                              ▼
+   connectors ─▶ ETL runner ─▶ transform plugin (dbt | sql)
+   (plugins)         │
+                     ▼
+              DuckDB engine ── attaches every store of the project as a catalog
+                     │
+     ┌───────────┬───┴──────────┬──────────────┐
+     ▼           ▼              ▼              ▼
+  DuckLake    DuckDB file    Iceberg REST    PostgreSQL
+  (S3/local)                 (+ S3)
 ```
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · decisions: [docs/adr](docs/adr/).
+Module boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · decisions:
+[docs/adr/](docs/adr/) · full map of the code (in Russian):
+[docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
 
-## Roadmap
+## Development
 
-| Milestone | Scope |
+```bash
+uv sync --all-packages --all-extras
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src plugins/*/src
+uv run pytest -m "not integration"         # ~850 unit tests, no Docker
+uv run pytest -m integration               # ~60 tests, needs Docker (testcontainers)
+cd web && npm ci && npm run lint && npm run typecheck && npm test
+cd web && npm run dev                      # UI dev server, proxies /api to :8765
+```
+
+Conventions (Conventional Commits, ADRs, secrets handling, tests for every fix) are in
+[AGENTS.md](AGENTS.md).
+
+## Roadmap and checkpoints
+
+Each milestone ends with a checkpoint that must hold before the next one starts. Full plan
+(in Russian): [docs/PLAN.md](docs/PLAN.md).
+
+| | Milestone | Checkpoint |
+|---|---|---|
+| ✅ | **M0** Foundation: skeleton, CLI, config models, CI | `platybus --help`, lint, types and tests green on Linux, macOS, Windows |
+| ✅ | **M1** Object store + DuckLake catalog | `platybus sql` writes and reads lake tables with snapshots |
+| ✅ | **M2** Engine + HTTP API | SQL, catalog and query cancel over `/api` |
+| ✅ | **M3** Connectors by URL | Postgres, MySQL, SQLite, S3, GCS, HTTP and files readable from SQL |
+| ✅ | **M4** ETL | jaffle-shop runs end to end: seeds, four load modes, models, checks, schedules |
+| ✅ | **M5** Web UI + dashboards | catalog, SQL editor, pipelines and dashboards in the browser |
+| ✅ | **M6** One-command deployment | `platybus up` brings up S3 + Postgres + Platybus with Docker |
+| ✅ | **M6.5** Plugin architecture, UI configuration | sources, transform engine and dashboard providers chosen without touching the core |
+| ✅ | **M6.6** Hub, stores, sandbox | a project on Iceberg or PostgreSQL created from the UI with sandbox data, ingestion and models run, results visible in catalog and SQL |
+| ⬜ | **M7** First release | docs site, benchmark, `v0.1.0` on PyPI and an image on GHCR |
+| ⬜ | **M8** Stretch goals | see below |
+
+## TODO
+
+**M7 — release**
+
+- [ ] Documentation site (mkdocs-material on GitHub Pages): quickstart, guides for stores and connectors.
+- [ ] Demo GIF in this README; CI, coverage, PyPI and license badges.
+- [ ] Benchmark: TPC-H SF1 through the `tpch` dataset, resource usage section.
+- [ ] `v0.1.0` on PyPI, CHANGELOG, release automation; Docker image on GHCR so `platybus up` works without `--build`.
+
+**Known gaps**
+
+- [ ] Iceberg: atomic table rebuilds (today DROP + RENAME, which also restarts the snapshot history); views; dbt.
+- [ ] Iceberg: verify Polaris and AWS Glue with OAuth2 / SigV4 against live catalogs (only the generated SQL is tested).
+- [ ] PostgreSQL store: HUGEINT is stored as `double precision`; STRUCT and ENUM columns are not supported.
+- [ ] Sandbox: projects using the sandbox DuckLake preset share one lake; give each project its own catalog database and S3 prefix.
+- [ ] UI: keep the create-project wizard on reload; guard unsaved file edits on in-app navigation; accessible names for top-bar links and table checkboxes.
+- [ ] Show host and port in Postgres source check errors.
+- [ ] A changed connection URL may stay bound to the old database until the server restarts.
+- [ ] Playwright end-to-end tests for the main UI flows.
+
+**M8 — stretch goals**
+
+- [ ] MCP server (`platybus mcp`): catalog and read-only SQL for LLM agents.
+- [ ] Authentication with tokens and read-only roles.
+- [ ] Column-level lineage graph of models in the UI.
+- [ ] Postgres wire protocol or Arrow Flight SQL for external BI tools.
+- [ ] Python steps in pipelines, `dlt` integration for SaaS sources.
+- [ ] Helm chart for Kubernetes.
+
+## Documentation
+
+| Topic | Where |
 |---|---|
-| M0 | Project skeleton, CLI, config models, CI |
-| M1 | Object store + DuckLake catalog, `platybus sql` |
-| M2 | Query engine + HTTP API |
-| M3 | URL connectors |
-| M4 | ETL: extracts, models, checks, scheduler |
-| M5 | Web UI + dashboards |
-| M6 | One-command Docker deployment |
-| M7 | Docs, demo, v0.1.0 on PyPI |
-
-Full plan (in Russian): [docs/PLAN.md](docs/PLAN.md).
+| Hub and projects | [docs/hub.md](docs/hub.md) |
+| Stores, Iceberg, PostgreSQL | [docs/stores/](docs/stores/README.md) |
+| Sandbox and sample data | [docs/sandbox.md](docs/sandbox.md), [docs/datasets.md](docs/datasets.md) |
+| Pipelines, models, dashboards | [docs/pipelines.md](docs/pipelines.md), [docs/models.md](docs/models.md), [docs/dashboards.md](docs/dashboards.md) |
+| Connectors | [docs/connectors/](docs/connectors/) |
+| Plugins, dbt, web-view dashboards | [docs/plugins/](docs/plugins/README.md) |
+| Web UI | [docs/ui.md](docs/ui.md) |
+| CLI reference | [docs/cli.md](docs/cli.md) |
+| Deployment | [docs/deployment.md](docs/deployment.md) |
 
 ## License
 
