@@ -147,6 +147,15 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
 - **Cloud-console UI** — project picker, create-project wizard, per-project Overview,
   Ingestion, Transform, Store, SQL, Dashboards, Sample data, Files and Settings pages; compact,
   light and dark, down to phone width. See [docs/ui.md](docs/ui.md).
+- **AI assistant** — a chat in every project (and a side panel, Ctrl/Cmd+I) that browses the
+  catalog, runs read-only SQL, reads run and server logs and builds native dashboards. Works
+  with Anthropic, any OpenAI-compatible API (OpenAI, OpenRouter, vLLM, LM Studio) and Ollama.
+  See [docs/assistant.md](docs/assistant.md).
+- **Skills marketplace** — instruction packs for the assistant (SQL analyst, dashboard
+  builder, data quality, pipeline debugging, dbt modeling) installed per project, plus your
+  own or a remote index. See [docs/skills.md](docs/skills.md).
+- **MCP server** — the same tools for Claude Desktop, Cursor and other MCP clients:
+  `platybus mcp` (stdio) or `/mcp/<project>` on the running server. See [docs/mcp.md](docs/mcp.md).
 - **Modular** — stores, connectors, transform engines, dashboard providers, datasets and
   sandbox services are plugins discovered through entry points.
 
@@ -192,6 +201,8 @@ More: [docs/stores/README.md](docs/stores/README.md).
 | `platybus-clickhouse` | ClickHouse connector and sandbox service |
 | `platybus-mysql`, `platybus-sqlite`, `platybus-files` | MySQL, SQLite, S3/GCS/HTTP/local file connectors |
 | `platybus-samples` | sample datasets |
+| `platybus-assistant` | assistant providers: Anthropic, OpenAI-compatible, Ollama |
+| `platybus-skills` | bundled assistant skills |
 | `platybus-dashboards` | native YAML dashboards |
 | `platybus-superset`, `platybus-redash` | web-view dashboards |
 
@@ -258,6 +269,7 @@ Each milestone ends with a checkpoint that must hold before the next one starts.
 | ✅ | **M6.5** Plugin architecture, UI configuration | sources, transform engine and dashboard providers chosen without touching the core |
 | ✅ | **M6.6** Hub, stores, sandbox | a project on Iceberg or PostgreSQL created from the UI with sandbox data, ingestion and models run, results visible in catalog and SQL |
 | 🟡 | **M7** First release | docs site, benchmark, `v0.1.0` on PyPI and an image on GHCR — everything is in the repo; publishing is the last step ([docs/releasing.md](docs/releasing.md)) |
+| ✅ | **M8.1** AI assistant, skills, MCP | a question in the chat runs SQL, reads logs and saves a dashboard; the same tools work over MCP |
 | ⬜ | **M8** Stretch goals | see below |
 
 ## TODO
@@ -292,7 +304,9 @@ Each milestone ends with a checkpoint that must hold before the next one starts.
 
 **M8 — stretch goals**
 
-- [ ] MCP server (`platybus mcp`): catalog and read-only SQL for LLM agents.
+- [x] MCP server (`platybus mcp`): catalog, read-only SQL, logs and dashboards for LLM agents.
+- [x] AI assistant chat with Anthropic / OpenAI-compatible / Ollama providers; skills marketplace.
+- [ ] Assistant: verify the providers against the live Anthropic, OpenAI and Ollama APIs (adapters are tested against mocked streams).
 - [ ] Authentication with tokens and read-only roles.
 - [ ] Column-level lineage graph of models in the UI.
 - [ ] Postgres wire protocol or Arrow Flight SQL for external BI tools.
@@ -310,6 +324,7 @@ Each milestone ends with a checkpoint that must hold before the next one starts.
 | Connectors | [docs/connectors/](docs/connectors/) |
 | Plugins, dbt, web-view dashboards | [docs/plugins/](docs/plugins/README.md) |
 | Web UI | [docs/ui.md](docs/ui.md) |
+| AI assistant, skills, MCP | [docs/assistant.md](docs/assistant.md), [docs/skills.md](docs/skills.md), [docs/mcp.md](docs/mcp.md) |
 | CLI reference | [docs/cli.md](docs/cli.md) |
 | Deployment | [docs/deployment.md](docs/deployment.md) |
 | Benchmark | [docs/benchmark.md](docs/benchmark.md) |

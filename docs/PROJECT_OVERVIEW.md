@@ -298,6 +298,16 @@ upsert; `merge` — `MERGE INTO` по ключу.
 Наборы данных плагина `samples`: `tpch` (масштаб 0.01 / 0.1 / 1), `jaffle_shop`,
 `web_events`, `taxi_trips`. Подробно: [sandbox.md](sandbox.md), [datasets.md](datasets.md).
 
+### 6.6 ИИ-ассистент, скиллы, MCP
+
+Модуль `src/platybus/assistant/`: инструменты (каталог, read-only SQL с серверной
+проверкой типа запроса, логи запусков и сервера с маскировкой секретов, пайплайны,
+дашборды с записью только при `allow_dashboard_writes`, скиллы), цикл агента со стримингом,
+беседы в `.platybus/assistant/`, MCP-сервер. Провайдеры — плагин `assistant` (Anthropic,
+OpenAI-совместимый, Ollama), встроенные скиллы — плагин `skills`. UI: страницы Assistant и
+Skills в проекте, Settings → Assistant (провайдер, MCP), хаб-страница Marketplace.
+Подробно: [assistant.md](assistant.md), [skills.md](skills.md), [mcp.md](mcp.md).
+
 ## 7. HTTP API
 
 Хаб: `GET /api/hub`, `GET`/`POST /api/projects`, `GET`/`PATCH`/`DELETE /api/projects/{id}`,
@@ -350,6 +360,9 @@ upsert; `merge` — `MERGE INTO` по ключу.
 | `platybus stores [types\|add\|test\|rm]` | Хранилища проекта |
 | `platybus sandbox up\|down\|status\|logs` | Тестовые контейнеры |
 | `platybus datasets [load NAME]` | Тестовые наборы данных |
+| `platybus assistant ask\|config` | Вопрос ассистенту из терминала, настройка провайдера |
+| `platybus skills [list\|marketplace\|install\|remove\|enable\|disable]` | Скиллы ассистента |
+| `platybus mcp [--project]` | MCP-сервер по stdio |
 | `platybus dev schema`, `platybus dev openapi` | Экспорт JSON Schema и OpenAPI |
 
 Коды выхода: 0 — успех, 1 — ошибка пользователя или конфигурации, 2 — сбой выполнения.
