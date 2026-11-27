@@ -1,10 +1,13 @@
 # Platybus — обзор проекта: структура и функции
 
-> Состояние на ветке `feat/mvp` (версия `0.1.0.dev0`): реализованы milestones M0–M6 и
-> плагинная архитектура (M6.5) из [PLAN.md](PLAN.md). Этот документ — карта проекта: что
+> Состояние на ветке `feat/mvp` (версия `0.1.0.dev0`): реализованы milestones M0–M6,
+> плагинная архитектура (M6.5) и хаб проектов с хранилищами на выбор (M6.6) из
+> [PLAN.md](PLAN.md). Этот документ — карта проекта: что
 > где лежит и что умеет. Справочники по темам: [cli.md](cli.md),
 > [pipelines.md](pipelines.md), [models.md](models.md), [dashboards.md](dashboards.md),
-> [deployment.md](deployment.md), [connectors/](connectors/), [plugins/](plugins/README.md);
+> [deployment.md](deployment.md), [hub.md](hub.md), [stores/](stores/README.md),
+> [sandbox.md](sandbox.md), [datasets.md](datasets.md), [ui.md](ui.md),
+> [connectors/](connectors/), [plugins/](plugins/README.md);
 > архитектурные правила — [ARCHITECTURE.md](ARCHITECTURE.md), решения — [adr/](adr/).
 
 ## 1. Что это
@@ -15,8 +18,11 @@ Python-пакеты, которые ставятся по необходимос
 
 | Слой | Что делает | Где живёт |
 |---|---|---|
+| Хаб | Много проектов на одном сервере; «Создать проект» с хранилищем, движком, источниками и данными; API проекта `/api/projects/{id}/…` ([ADR 0005](adr/0005-hub-projects-stores.md)) | ядро |
 | Хранилище | Объектное хранилище для данных озера: локальная папка или S3 | ядро |
-| Таблицы | Аналитические таблицы с ACID, снапшотами и time travel (DuckDB + DuckLake: данные в Parquet, каталог в SQLite или Postgres) | ядро |
+| Таблицы | Хранилища проекта (`stores.yml`): DuckLake и DuckDB встроены, Apache Iceberg и PostgreSQL — плагины; несколько хранилищ на проект и запросы между ними | ядро + плагины |
+| Песочница | Тестовые контейнеры S3, Postgres, ClickHouse, Iceberg REST одной командой | ядро + плагины |
+| Наборы данных | `tpch`, `jaffle_shop`, `web_events`, `taxi_trips` загружаются в любое хранилище | плагин `samples` |
 | Пайплайны | Seeds, загрузка из источников, отметки инкремента, проверки качества, расписание, история запусков | ядро |
 | API и UI | HTTP API (FastAPI) и веб-интерфейс (React) | ядро |
 | Развёртывание | `platybus up` (Docker) или `platybus up --lite` (без Docker) | ядро |
@@ -213,6 +219,23 @@ upsert; `merge` — `MERGE INTO` по ключу.
   фоновым процессом), `full.py` (docker compose: `seaweedfs`, `seaweedfs-init`, `postgres`,
   `platybus`; генерация учётных данных, ожидание готовности, статус, логи).
 - **`cli/`** — команды, см. раздел 8.
+
+### 5.10 `hub/`, `stores/`, `sandbox/`, `datasets.py`
+
+- **`hub/`** — `Hub` (файл `platybus-hub.yml`, каталог `projects/`, внешние проекты,
+  режим одного проекта), `create_project` / `remove_project`, метаданные проекта
+  (title, description, labels); `service.py` — «Создать проект» целиком (хранилище,
+  движок, источники, набор данных) с откатом при ошибке.
+- **`stores/`** — контракт хранилища (`StoreBackend`, `BaseStore.attach_sql()`,
+  `StoreCapabilities`, `StoreSpec`, пресеты песочницы), встроенные `ducklake` и `duckdb`,
+  реестр типов, управление `stores.yml` (секреты уходят в `.env`). Служебные таблицы
+  (`platybus_meta.runs`, `.watermarks`) живут в основном DuckLake или в приватном
+  `platybus_system`, если основное хранилище другое.
+- **`sandbox/`** — описание сервисов (`SandboxService`), реестр (встроенные + плагины),
+  генерация docker compose (порты только на 127.0.0.1, healthcheck, init-контейнеры),
+  запуск в фоне, статус, логи. Состояние — `~/.platybus/sandbox` (`PLATYBUS_SANDBOX_DIR`).
+- **`datasets.py`** — контракт наборов данных (`DatasetSpec`, опции через Pydantic) и
+  загрузка через store-aware `create_table_as`.
 - **`templates/default/`** — шаблон проекта для `platybus init`.
 
 ## 6. Плагины `plugins/`
@@ -250,7 +273,39 @@ upsert; `merge` — `MERGE INTO` по ключу.
 Настройка webview — `plugins.settings.<имя>` (минимум `url`) или форма на странице Plugins.
 Что нужно разрешить на стороне Superset и Redash: [plugins/webview-dashboards.md](plugins/webview-dashboards.md).
 
+### 6.4 Хранилища
+
+| Плагин / тип | Вид | Возможности | Движки |
+|---|---|---|---|
+| `ducklake` (ядро) | lakehouse | всё, включая снапшоты | `sql`, `dbt` |
+| `duckdb` (ядро) | warehouse | всё, кроме снапшотов; один процесс-писатель | `sql` |
+| `iceberg` | lakehouse, REST-каталог | нет views и атомарного replace; MERGE и снапшоты есть | `sql` |
+| `postgres` | warehouse | нет views и снапшотов | `sql`, `dbt` |
+
+Подробно: [stores/README.md](stores/README.md), [stores/iceberg.md](stores/iceberg.md),
+[stores/postgres.md](stores/postgres.md).
+
+### 6.5 Песочница и наборы данных
+
+| Сервис | Порт на 127.0.0.1 | Кто даёт |
+|---|---|---|
+| `s3` (SeaweedFS) | 18333 | ядро |
+| `postgres` (базы `warehouse` и `shop` с данными) | 15432 | ядро |
+| `clickhouse` (таблица `events`) | 18123 | плагин `clickhouse` |
+| `iceberg` (REST-каталог) | 18181 | плагин `iceberg` |
+
+Наборы данных плагина `samples`: `tpch` (масштаб 0.01 / 0.1 / 1), `jaffle_shop`,
+`web_events`, `taxi_trips`. Подробно: [sandbox.md](sandbox.md), [datasets.md](datasets.md).
+
 ## 7. HTTP API
+
+Хаб: `GET /api/hub`, `GET`/`POST /api/projects`, `GET`/`PATCH`/`DELETE /api/projects/{id}`,
+`GET /api/services` (каталог типов хранилищ, движков, коннекторов, наборов данных),
+`GET /api/datasets`, `GET /api/sandbox`, `POST /api/sandbox:start`, `POST /api/sandbox:stop`,
+`GET /api/sandbox/logs`. Всё ниже относится к проекту и доступно под
+`/api/projects/{id}/…` (без префикса — для проекта по умолчанию); добавлены также
+`stores` (список, добавление, `:test`, `:set-default`, удаление), `files` (редактор файлов
+проекта) и `datasets/{name}:load`.
 
 | Метод и путь | Что делает |
 |---|---|
@@ -290,6 +345,10 @@ upsert; `merge` — `MERGE INTO` по ключу.
 | `platybus pipelines`, `platybus compile MODEL` | Список пайплайнов; скомпилированный SQL модели |
 | `platybus connect add\|list\|test\|rm` | Управление подключениями |
 | `platybus plugins`, `platybus plugins use` | Установленные плагины; выбор движка и провайдеров |
+| `platybus hub init\|info`, `platybus projects [create\|delete]` | Хаб и его проекты; глобальный флаг `--project/-P` |
+| `platybus stores [types\|add\|test\|rm]` | Хранилища проекта |
+| `platybus sandbox up\|down\|status\|logs` | Тестовые контейнеры |
+| `platybus datasets [load NAME]` | Тестовые наборы данных |
 | `platybus dev schema`, `platybus dev openapi` | Экспорт JSON Schema и OpenAPI |
 
 Коды выхода: 0 — успех, 1 — ошибка пользователя или конфигурации, 2 — сбой выполнения.
@@ -315,14 +374,22 @@ my-lake/
 Сборка: Vite 6, React 19, TypeScript, TanStack Query, react-router, Monaco (встроен в
 бандл), ECharts. Результат `npm run build` попадает в wheel.
 
-| Раздел | Что умеет |
+Консоль устроена как в Google Cloud: верхняя панель с выбором проекта, страницы хаба и
+страницы проекта по «плоскостям». Подробно: [ui.md](ui.md).
+
+| Страница | Что умеет |
 |---|---|
-| Dashboards | Вкладки провайдеров. Нативные дашборды: фильтры, сетка на 12 колонок, автообновление. Webview: список и показ во фрейме с кнопками «обновить» и «открыть в новой вкладке» |
-| Catalog | Дерево схем и таблиц, колонки, предпросмотр, снапшоты |
-| SQL editor | Monaco с автодополнением по каталогу, отмена, экспорт CSV/Parquet, история |
-| Pipelines | Пайплайны с расписанием и активным движком моделей, «Run now», история, шаги и лог |
-| Connections | Список; **Add connection** — выбор коннектора, форма из полей плагина, результат проверки; Test, Browse, Delete |
-| Plugins | Плагины по видам, выбор движка моделей, включение и порядок провайдеров дашбордов, формы настроек |
+| Projects (`/`) | Список проектов с хранилищем, движком, статусом и метками; поиск; удаление с вводом id |
+| Create project (`/new`) | Мастер: Basics → Store (карточки lakehouse / warehouse с возможностями, форма из `settings_schema`, «Use sandbox») → Transform (несовместимые движки недоступны с причиной) → Ingestion (источники, набор данных) → Review → результат проверок |
+| Overview | Хранилища, источники, ingestion-задачи, модели, последние запуски, быстрые действия |
+| Ingestion | Sources (подключения, пресеты песочницы) и Ingestion jobs: источник → таблицы → режим full / append / incremental / merge → расписание → `PUT /pipelines/{name}` → «Run now» |
+| Transform | Модели с исходным и скомпилированным SQL, редактор Monaco, запуск выбранных моделей, Runs с шагами и логами |
+| Store | Хранилища (тип, основное, статус, возможности; добавить, проверить, сделать основным, удалить) и Catalog с выбором хранилища, снапшоты и «Query this version» |
+| SQL, Dashboards | SQL-редактор (черновик и история на проект), дашборды проекта |
+| Sample data, Files, Settings | Загрузка наборов данных; дерево файлов проекта с редактором; название, метки, плагины, удаление |
+| Sandbox, Services | Запуск и остановка тестовых контейнеров, их статус и логи; каталог сервисов |
+
+Режим одного проекта (`platybus up` в каталоге проекта): без выбора проекта и без создания.
 
 Интерфейс плотный: основной текст 12,5 px, элементы управления 26 px, все размеры заданы
 токенами в `web/src/styles/tokens.css`. Светлая и тёмная темы; на сенсорных экранах
@@ -332,9 +399,9 @@ my-lake/
 
 | Набор | Объём |
 |---|---|
-| Unit ядра и плагинов (`tests/unit/`, `plugins/*/tests/`) | 602 теста |
-| Интеграционные (Docker, testcontainers): Postgres, MySQL, ClickHouse, SeaweedFS, озеро на S3 с каталогом в Postgres, `jaffle_pg`, полный режим | 33 теста |
-| Фронтенд (Vitest) | 74 теста |
+| Unit ядра и плагинов (`tests/unit/`, `plugins/*/tests/`) | 851 тест |
+| Интеграционные (Docker, testcontainers): Postgres, MySQL, ClickHouse, SeaweedFS, озеро на S3 с каталогом в Postgres, `jaffle_pg`, полный режим, хранилища Iceberg и PostgreSQL, dbt на PostgreSQL, песочница | 60 тестов |
+| Фронтенд (Vitest) | 103 теста |
 
 Команды: `uv run ruff check . && uv run ruff format --check .`,
 `uv run mypy src plugins/*/src`, `uv run pytest -m "not integration"`,
@@ -359,18 +426,25 @@ my-lake/
 
 | Серьёзность | Проблема |
 |---|---|
-| Высокая | Инкрементальная загрузка без `key`: если после неё падает проверка качества, отметка не сдвигается и следующий запуск дублирует строки |
-| Средняя | Если сервер недоступен дольше 1 с, CLI молча открывает отдельное lite-озеро |
 | Средняя | После смены URL подключение может остаться привязанным к прежней базе до перезапуска сервера |
-| Средняя | `platybus down` в lite-режиме завершает процесс по PID из файла без проверки |
 | Средняя | Пароль каталога Postgres виден в пути ATTACH через `duckdb_databases()` |
+| Средняя | Iceberg: пересборка таблицы (DROP + RENAME) не атомарна и начинает историю снапшотов заново |
+| Низкая | PostgreSQL: HUGEINT сохраняется как `double precision` (теряется точность), STRUCT и ENUM не поддерживаются |
+| Низкая | Ошибка проверки Postgres-источника не показывает хост и порт |
+| Низкая | Проекты, подключённые к DuckLake из песочницы, делят одно озеро (общий каталог и префикс S3) |
 
 Прочее:
 
 - **dbt**: холодный старт около 10 с из-за импорта dbt (движок `sql` — около 1,5 с). В
   lite-режиме dbt работает в один поток: параллельная запись в SQLite-каталог даёт
-  `database is locked`. Работа dbt с каталогом в Postgres и хранилищем S3 проверена только
-  на уровне сгенерированного профиля.
+  `database is locked`. dbt работает с основным хранилищем PostgreSQL (проверено
+  интеграционными тестами); на Iceberg dbt не предлагается; на хранилище `duckdb` — только
+  движок `sql`. Сгенерированный `profiles.yml` не содержит параметров подключения, поэтому
+  для ручного запуска dbt CLI не подходит.
+- **Iceberg**: проверен с `apache/iceberg-rest-fixture`; Polaris, Glue, OAuth и SigV4 —
+  только на уровне сгенерированного SQL. Нет views, в каталоге нет числа строк.
+- **UI**: перезагрузка `/new` начинает мастер заново (секреты в браузере не хранятся);
+  защита от потери правок в Files не срабатывает при переходах внутри приложения.
 - **Superset и Redash**: встраивание проверено на тестовой странице, не на живых
   экземплярах; оба инструмента по умолчанию ограничивают показ во фрейме.
 - **ClickHouse**: только HTTP-интерфейс и только чтение; в `platybus sql` недоступен.

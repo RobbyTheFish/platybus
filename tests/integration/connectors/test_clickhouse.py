@@ -437,7 +437,9 @@ def test_connection_added_through_the_api_form(
         assert objects.json()["objects"] == ["shop.awkward", "shop.events"]
         tested = http.post("/api/connections/chform:test")
         assert tested.status_code == 200 and tested.json()["ok"] is True
-    assert manage.list_objects(project, engine, "chform", "analytics") == ["analytics.paid"]
+    # The server works on its own copy of the project: reload to see the new .env value.
+    reloaded = load_project(project_dir)
+    assert manage.list_objects(reloaded, engine, "chform", "analytics") == ["analytics.paid"]
 
 
 def test_cli_connect_add_test_and_sql(

@@ -277,6 +277,16 @@ platybus/
 - [x] Секреты из UI сохраняются в `.env`; API без токена отвечает только на localhost и `server.allowed_hosts`.
 - **Готово, когда:** источник подключается из интерфейса, движок моделей и провайдер дашбордов выбираются без правки кода ядра.
 
+### M6.6. Хаб проектов, хранилища на выбор, песочница
+> Первая версия Platybus как хаба дата-платформ в духе Google Cloud ([ADR 0005](adr/0005-hub-projects-stores.md)).
+- [x] Хаб проектов: `platybus hub init`, «Создать проект» (CLI, API `POST /api/projects`, мастер в UI) с хранилищем, движком трансформаций, источниками и набором данных; API проекта под `/api/projects/{id}/…`, каталог сервисов `/api/services`.
+- [x] Хранилища как плагины (`stores.yml`, несколько хранилищ на проект, кросс-запросы): DuckLake, DuckDB, нативный Apache Iceberg (REST-каталог), PostgreSQL как DWH; возможности хранилища (`replace_table`, `views`, `merge`, `snapshots`) учитываются пайплайнами и моделями.
+- [x] dbt на любом хранилище с `attach_sql()` (проверено на PostgreSQL), пароли не пишутся на диск.
+- [x] Песочница: тестовые контейнеры S3, Postgres (база `shop` с данными), ClickHouse, Iceberg REST — `platybus sandbox`, `/api/sandbox`, пресеты «Use sandbox» в формах.
+- [x] Тестовые наборы данных (плагин `samples`): `tpch`, `jaffle_shop`, `web_events`, `taxi_trips`.
+- [x] Веб-консоль хаба: список проектов, мастер создания, страницы проекта Overview / Ingestion / Transform / Store / SQL / Dashboards / Sample data / Files / Settings, страницы Sandbox и Services.
+- **Готово, когда:** из UI создаётся проект на Iceberg или Postgres с данными из песочницы, ingestion-задача и модели запускаются, результат виден в каталоге и SQL.
+
 ### M7. Полировка для портфолио (1–2 нед)
 - [ ] Документация mkdocs-material + GitHub Pages, quickstart, гайды по коннекторам.
 - [ ] Демо-GIF/видео в README, бейджи (CI, coverage, PyPI, license).
@@ -287,7 +297,7 @@ platybus/
 - **MCP-сервер** `platybus mcp`: LLM-агенты смотрят каталог и выполняют read-only SQL.
 - Базовая аутентификация (токены) и read-only роли.
 - Lineage-граф моделей в UI (из DAG + sqlglot column-level lineage).
-- Iceberg как второй `TableFormat` (pyiceberg / DuckDB iceberg).
+- ~~Iceberg как второй `TableFormat`~~ — сделано в M6.6 (плагин `iceberg`).
 - Postgres wire-протокол или Arrow Flight SQL для внешних BI (Metabase, Superset).
 - Python-шаги в пайплайнах, интеграция с `dlt` для SaaS-источников.
 - Helm-чарт для Kubernetes.

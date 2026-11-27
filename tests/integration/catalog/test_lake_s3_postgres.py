@@ -45,7 +45,7 @@ def test_ducklake_postgres_catalog_on_s3(
     project = load_project(project_dir)
 
     with Engine.open(project) as engine:
-        assert engine.table_format.backend == "postgres"  # type: ignore[attr-defined]
+        assert engine.primary.describe()["catalog"] == "postgres"
         engine.run("create table raw.events as select range as id from range(3)")
         engine.run("insert into raw.events values (100)")
         snaps = engine.snapshots("raw.events")
