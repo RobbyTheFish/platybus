@@ -23,7 +23,7 @@ from platybus.assistant.base import (
     UserTurn,
 )
 from platybus.errors import AssistantError
-from platybus_assistant._http import http_client, short
+from platybus_assistant._http import api_message, http_client, short
 
 KEY = "openai"
 OLLAMA_KEY = "ollama"
@@ -116,7 +116,8 @@ def _error(exc: openai.OpenAIError, title: str) -> AssistantError:
     if isinstance(exc, openai.RateLimitError):
         return AssistantError(f"{title}: rate limited, try again later")
     if isinstance(exc, openai.APIStatusError):
-        return AssistantError(f"{title} error {exc.status_code}: {short(exc.message)}")
+        message = api_message(exc.body, exc.message)
+        return AssistantError(f"{title} error {exc.status_code}: {short(message)}")
     if isinstance(exc, openai.APITimeoutError):
         return AssistantError(f"{title}: the request timed out")
     if isinstance(exc, openai.APIConnectionError):

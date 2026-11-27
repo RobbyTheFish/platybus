@@ -21,7 +21,7 @@ from platybus.assistant.base import (
     UserTurn,
 )
 from platybus.errors import AssistantError
-from platybus_assistant._http import http_client, short
+from platybus_assistant._http import api_message, http_client, short
 
 KEY = "anthropic"
 MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5")
@@ -115,7 +115,8 @@ def _error(exc: anthropic.AnthropicError) -> AssistantError:
     if isinstance(exc, anthropic.RateLimitError):
         return AssistantError("Anthropic API: rate limited, try again later")
     if isinstance(exc, anthropic.APIStatusError):
-        return AssistantError(f"Anthropic API error {exc.status_code}: {short(exc.message)}")
+        message = api_message(exc.body, exc.message)
+        return AssistantError(f"Anthropic API error {exc.status_code}: {short(message)}")
     if isinstance(exc, anthropic.APITimeoutError):
         return AssistantError("Anthropic API: the request timed out")
     if isinstance(exc, anthropic.APIConnectionError):

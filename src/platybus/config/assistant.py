@@ -51,7 +51,7 @@ class AssistantConfig(StrictModel):
     skills_enabled: list[Annotated[str, Field(pattern=SKILL_NAME_PATTERN)]] | None = Field(
         None,
         description="Project skills (skills/<name>/SKILL.md) the assistant may load. "
-        "Empty = every installed skill.",
+        "Unset = every installed skill; [] = none.",
     )
     marketplace_url: str | None = Field(
         None,

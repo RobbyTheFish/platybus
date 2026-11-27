@@ -250,6 +250,11 @@ class Agent:
                         )
                     elif isinstance(event, TurnEnd):
                         end = event
+            except BaseException:
+                # Keep the text streamed so far (the provider failed mid-answer).
+                state.blocks.extend(b for b in round_blocks if b["type"] == "text")
+                state.meta["rounds"].append({"raw": None})
+                raise
             finally:
                 close = getattr(stream, "close", None)
                 if close is not None:

@@ -33,5 +33,15 @@ plugins:
   # settings:
   #   superset: { url: "http://localhost:8088" }
 
+# AI assistant: project -> Assistant in the UI, `platybus assistant ask`, and MCP tools.
+# API keys belong in .env (the UI writes them there); see docs/assistant.md.
+assistant:
+  enabled: false
+  # provider: anthropic            # or: openai (any OpenAI-compatible API), ollama
+  # model: claude-sonnet-5-5
+  # settings:
+  #   api_key: ${ANTHROPIC_API_KEY}
+  # allow_dashboard_writes: false  # let it create and update dashboards/<name>.yml
+
 vars:
   currency: USD
