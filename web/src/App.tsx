@@ -89,7 +89,8 @@ function LegacyRedirect() {
   if (hub.isLoading) return null;
   const target = hub.data?.default_project;
   if (!target) return <NotFound />;
-  const sub = location.pathname === "/plugins" ? "/settings/plugins" : location.pathname;
+  const renamed: Record<string, string> = { "/plugins": "/settings/plugins", "/connections": "/sources" };
+  const sub = renamed[location.pathname] ?? location.pathname;
   return <Navigate to={`${projectPath(target, sub)}${location.search}`} replace />;
 }
 
