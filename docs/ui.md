@@ -84,8 +84,9 @@ retries, connector options) are kept. "Edit YAML" opens the file itself.
 
 The tree shows the editable project files; `?path=` opens one. Ctrl/Cmd+S saves. Problems the
 server finds are listed above the editor. `platybus.yml`, `stores.yml` and `connections.yml`
-are only saved when they stay valid — a rejected save keeps your text in the editor. Switching
-to another file with unsaved changes asks first, and so does closing the tab.
+are only saved when they stay valid — a rejected save keeps your text in the editor. With
+unsaved changes, switching to another file asks first, and so does leaving the page — through
+the navigation, a link, the browser's back/forward buttons — or closing the tab.
 
 ## Sandbox
 
