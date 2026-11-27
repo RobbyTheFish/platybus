@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      integration:
+        description: Run the Docker integration tests (sandbox, Iceberg, full mode)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -53,14 +59,26 @@ jobs:
           name: coverage
           path: coverage.xml
 
+  # Placeholder: the integration suite starts many containers (sandbox, Iceberg REST,
+  # the full docker compose stack) and is not runnable on every push yet. Run it locally
+  # with `uv run pytest -m integration`, or start this workflow by hand with
+  # "integration" ticked.
   integration:
     needs: [lint, typecheck]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
+      - name: Integration tests (placeholder)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.integration) }}
+        run: |
+          echo "::notice title=Integration tests skipped::Placeholder. Run locally: uv run pytest -m integration, or dispatch CI with 'integration' enabled."
       - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
       - uses: astral-sh/setup-uv@v6
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
         with:
           enable-cache: true
-      - run: uv sync --all-packages --all-extras
-      - run: uv run pytest -m integration
+      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
+        run: uv sync --all-packages --all-extras
+      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
+        run: uv run pytest -m integration

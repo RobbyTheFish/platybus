@@ -97,7 +97,7 @@ dataplatform/
 ├── docker/Dockerfile        # образ: сборка web → сборка ядра с плагинами → runtime
 ├── scripts/                 # generate_jaffle_seeds.py — генератор демо-данных
 ├── docs/                    # документация, ADR, план
-├── .github/workflows/       # ci.yml (lint, mypy, unit ×3 ОС, integration), docker.yml (образ в GHCR)
+├── .github/workflows/       # ci.yml (lint, mypy, unit ×3 ОС; integration — плейсхолдер, запуск вручную), docker.yml (образ в GHCR)
 ├── pyproject.toml, uv.lock  # ядро, extras с плагинами, настройки ruff/mypy/pytest
 ├── AGENTS.md, CLAUDE.md     # инструкции для агентов-разработчиков
 └── README.md, LICENSE (MIT)
