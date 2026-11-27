@@ -291,9 +291,15 @@ class _DbtRun:
     """One dbt invocation shared by all the steps of a plan."""
 
     def __init__(
-        self, context: DbtContext, args: list[str], log_fn: LogFn, expected: set[str]
+        self,
+        context: DbtContext,
+        args: list[str],
+        log_fn: LogFn,
+        expected: set[str],
+        engine: Engine | None = None,
     ) -> None:
         self.context = context
+        self.engine = engine
         self.args = args
         self.log_fn = log_fn
         #: Unique ids of the nodes the plan has steps for.
@@ -316,6 +322,8 @@ class _DbtRun:
             (self.context.target / RUN_RESULTS_FILE).unlink(missing_ok=True)
             result = self.context.invoke(self.args, self._on_event)
             self._read_run_results()
+            if self.engine is not None:
+                refresh_stores(self.engine)
         except Exception as exc:  # never leave the steps waiting forever
             log.exception("dbt invocation crashed")
             result = DbtResult(False, f"{type(exc).__name__}: {exc}")
@@ -512,7 +520,7 @@ class DbtTransformProject:
             *context.settings.extra_args,
         )
         expected = {m.unique_id for m in models} | {t.unique_id for t in tests}
-        run = _DbtRun(context, args, log, expected)
+        run = _DbtRun(context, args, log, expected, engine)
         plan.close = run.close
 
         # A test runs right after the last model it reads, as in ``dbt build``.
@@ -532,6 +540,24 @@ class DbtTransformProject:
             for test in after.get(index, []):
                 plan.steps.append(PlannedStep(test.name, "check", _test_action(run, test)))
         return plan
+
+
+def refresh_stores(engine: Engine) -> None:
+    """Drop cached catalog metadata of the engine's stores after dbt wrote to them.
+
+    dbt builds in its own process; an attached catalog that caches table and schema
+    lists (the DuckDB postgres extension does) would not see what dbt created. Stores
+    opt in with a ``refresh(con)`` method.
+    """
+    for store in list(engine.stores.values()):
+        refresh = getattr(store, "refresh", None)
+        if not callable(refresh):
+            continue
+        try:
+            with engine.connection() as con:
+                refresh(con)
+        except Exception as exc:  # a stale cache is not worth failing the run for
+            log.debug("store refresh failed", store=store.name, error=type(exc).__name__)
 
 
 def _failure(run: _DbtRun, done: DbtResult | None, what: str) -> PipelineError:

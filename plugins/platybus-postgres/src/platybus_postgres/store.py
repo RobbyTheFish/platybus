@@ -130,6 +130,11 @@ class PostgresStore(BaseStore):
                 f"{redact(str(exc), self.secrets())}"
             ) from None
 
+    def refresh(self, con: duckdb.DuckDBPyConnection) -> None:
+        """Forget cached schema and table lists, e.g. after another process (the dbt
+        worker, any Postgres client) changed the database."""
+        con.execute("CALL pg_clear_cache()")
+
     @property
     def location(self) -> str:
         s = self.settings
