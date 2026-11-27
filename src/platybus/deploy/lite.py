@@ -81,7 +81,7 @@ def start_detached(project: Served, host: str, port: int, *, wait: float = 60.0)
     log_file = log_path(project)
     log_file.parent.mkdir(parents=True, exist_ok=True)
     kwargs: dict[str, object] = {}
-    if os.name == "nt":
+    if sys.platform == "win32":
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
         kwargs["creationflags"] = flags | subprocess.CREATE_NO_WINDOW
     else:

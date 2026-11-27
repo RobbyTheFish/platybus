@@ -92,7 +92,15 @@ def test_down_never_kills_an_unverified_process(
 ) -> None:
     """Regression: `platybus down` signalled whatever process had the recorded PID."""
     killed: list[int] = []
-    monkeypatch.setattr(lite.os, "kill", lambda pid, sig: killed.append(pid))
+    real_kill = os.kill
+
+    def kill(pid: int, sig: int) -> None:
+        if sig == 0:  # POSIX liveness probe in pid_alive(): sends nothing
+            real_kill(pid, sig)
+        else:
+            killed.append(pid)
+
+    monkeypatch.setattr(lite.os, "kill", kill)
     monkeypatch.setattr(state_mod, "check_health", _refuse)
 
     # alive but not answering as Platybus (e.g. the PID was reused): refuse
