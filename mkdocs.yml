@@ -86,6 +86,9 @@ nav:
       - Pipelines: pipelines.md
       - Models: models.md
       - Dashboards: dashboards.md
+      - Assistant: assistant.md
+      - Skills: skills.md
+      - MCP server: mcp.md
       - Web UI: ui.md
       - Deployment: deployment.md
   - Connectors:
@@ -114,6 +117,7 @@ nav:
           - adr/0003-cli-routes-through-running-server.md
           - adr/0004-plugin-architecture.md
           - adr/0005-hub-projects-stores.md
+          - adr/0006-assistant-skills-mcp.md
   - Internal (RU):
       - Plan: PLAN.md
       - Project overview: PROJECT_OVERVIEW.md

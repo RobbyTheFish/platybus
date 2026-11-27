@@ -20,6 +20,7 @@ catalog are either local (lite) or separate containers (full).
 | `plugins` | Plugin contracts (`Plugin`, `ConnectorSpec`, `TransformEngine`, `DashboardProvider`), entry-point discovery, selection/settings management | `engine`, `connectors`, `config` |
 | `etl` | Pipeline runner: seeds, extracts (connectors → lake tables), the transform plugin's model steps, generic checks, watermarks, run history | `engine`, `connectors`, `plugins` |
 | `scheduler` | Cron triggers for pipelines, worker pool for API runs | `etl` |
+| `assistant` | Assistant: provider contract, read-only tools over the services above, agent loop, conversations (`.platybus/assistant/`), skills, MCP server | `engine`, `etl`, `plugins`, `config` |
 | `server` | FastAPI routers — thin: validate, call services, serialize; starts dashboard providers and plugin routers | everything above |
 | `cli` | Typer commands — thin: parse args, call services, render with Rich | everything above |
 | `client` | CLI-facing facade: HTTP API of a running server, or an in-process engine ([ADR 0003](adr/0003-cli-routes-through-running-server.md)) | `engine`, `etl`, `deploy.state` |
@@ -34,6 +35,8 @@ catalog are either local (lite) or separate containers (full).
 | `platybus-sqlmodels` | transform | lightweight SQL + Jinja models (`ref`, `source`, `config`, incremental) |
 | `platybus-dashboards` | dashboards | native YAML dashboards: spec, parameter binding, cache, `/api/dashboards` |
 | `platybus-superset`, `platybus-redash` | dashboards | web views of external BI tools |
+| `platybus-assistant` | assistant | LLM providers: Anthropic, OpenAI-compatible, Ollama ([assistant](assistant.md)) |
+| `platybus-skills` | assistant | bundled assistant [skills](skills.md) |
 | `platybus-postgres`, `platybus-clickhouse`, `platybus-mysql`, `platybus-sqlite`, `platybus-files` | connector | external sources addressed by URL |
 
 **Rules:** `server` and `cli` contain no business logic. Lower layers never import
@@ -111,6 +114,10 @@ and `platybus_meta` (runs, watermarks, dashboard cache metadata).
   `server.allowed_hosts` (DNS-rebinding protection).
 - `/api/sql` is read-write in lite mode, token-protected in full mode (M8: roles).
 - No arbitrary code execution from specs in MVP (SQL + Jinja sandbox only).
+- The assistant and the MCP endpoints (`/mcp/{project}`, behind the same Host check / token)
+  only run read-only SQL (statement type + function scan), mask and size-limit tool output,
+  and write nothing but opt-in dashboards; skills are text only
+  ([ADR 0006](adr/0006-assistant-skills-mcp.md)).
 
 ## Decisions
 

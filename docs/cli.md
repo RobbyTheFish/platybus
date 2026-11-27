@@ -243,6 +243,71 @@ platybus datasets load tpch --set scale=0.1
 platybus -P shop datasets load web_events --set days=7 --set users=200 --schema clicks
 ```
 
+## `platybus assistant`
+
+The project [assistant](assistant.md). Uses the running server when there is one,
+otherwise opens the project in-process.
+
+### `platybus assistant ask QUESTION`
+
+Ask the assistant. The answer streams to stdout; tool calls and their one-line results go to
+stderr, followed by token usage. Exit code `2` when the provider fails, `1` when the
+assistant is not configured.
+
+| Option | Description |
+|---|---|
+| `--conversation/-c ID` | Continue a conversation (the id is printed on stderr) |
+| `--json` | Print every event (`conversation`, `message`, `text`, `tool_call`, `tool_result`, `done`, `error`) as JSON |
+| `--local` | Open the stores in this process even if a server runs |
+
+```bash
+platybus assistant ask "Top 5 customers by revenue in October?"
+```
+
+### `platybus assistant config`
+
+Show the `assistant:` settings (secrets masked) and what is missing; with options, change
+them.
+
+| Option | Description |
+|---|---|
+| `--enable/--disable` | Turn the assistant on or off |
+| `--provider P` | `anthropic`, `openai` or `ollama` (installed providers) |
+| `--model M` | Model id (default: the provider's default) |
+| `--base-url URL` | API base URL (OpenAI-compatible servers, proxies) |
+| `--api-key-env NAME` | Use `${NAME}` as the API key |
+| `--set-key` | Prompt for the API key (hidden; saved to `.env`) |
+| `--dashboard-writes/--no-dashboard-writes` | Allow the assistant to save dashboards |
+| `--test` | Send a tiny prompt to check provider, key and model |
+| `--json` | Print JSON |
+
+```bash
+platybus assistant config --enable --provider anthropic --api-key-env ANTHROPIC_API_KEY --test
+platybus assistant config --enable --provider ollama --model qwen3
+```
+
+## `platybus skills [list] [--json]`
+
+List the project's [skills](skills.md) (`skills/<name>/SKILL.md`) and whether they are
+enabled.
+
+| Subcommand | Description |
+|---|---|
+| `marketplace [--json]` | Skills bundled with plugins plus the remote index (`assistant.marketplace_url`) |
+| `install NAME` | Copy a marketplace skill into `skills/` and enable it |
+| `remove NAME` | Delete the skill folder |
+| `enable NAME` / `disable NAME` | Update `assistant.skills_enabled` |
+
+## `platybus mcp [--project ID]`
+
+Serve the project's assistant tools to an [MCP](mcp.md) client over stdio (`--project`
+takes a project id inside a hub or a project directory). With a running server, clients can
+use `http://<server>/mcp/<project>` instead.
+
+```bash
+platybus mcp --project ~/projects/shop
+```
+
 ## `platybus dev schema`
 
 Export JSON Schema for `platybus.yml`, `connections.yml` and spec files. Without `--out`

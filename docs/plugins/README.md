@@ -9,6 +9,7 @@ are **plugins**: separate Python packages the core discovers at start-up
 | `connector` | An external system addressed by URL, plus the form the UI shows to add it | [`postgres`](../connectors/postgres.md), [`clickhouse`](../connectors/clickhouse.md), [`mysql`](../connectors/mysql.md), [`sqlite`](../connectors/sqlite.md), `files` ([S3](../connectors/s3.md), [GCS](../connectors/gs.md), [HTTP](../connectors/https.md), [local](../connectors/file.md)) |
 | `transform` | The engine that builds models in pipelines | [`dbt`](dbt.md) (default), `sql` ([SQL + Jinja models](../models.md)) |
 | `dashboards` | Where dashboards come from | `native` ([YAML dashboards](../dashboards.md)), `superset` and `redash` ([web views](webview-dashboards.md)) |
+| `assistant` | LLM providers of the project [assistant](../assistant.md) (`Plugin.assistants`) and bundled [skills](../skills.md) (`Plugin.skills`) | `assistant` (`anthropic`, `openai`, `ollama`), `skills` |
 
 ## Installing
 
@@ -126,6 +127,8 @@ Return a `DashboardProvider` (`platybus.plugins.dashboards`) from `Plugin.dashbo
 | `routers` | Extra FastAPI routers, imported only when the server starts |
 | `schemas` | Spec models exported by `platybus dev schema` |
 | `template` | Files added to new projects by `platybus init` when the plugin is the default of its kind |
+| `assistants` | `AssistantProviderSpec`s: an LLM provider (`key`, `factory`, `settings_model`, suggested `models`, `default_model`, `requires_key`, `key_env`). The factory gets validated settings and the resolved API key and returns an object with `stream(ModelRequest)` (yields `TextDelta`, `ToolCall`, then one `TurnEnd`) and `close()` — see `platybus.assistant.base` and [ADR 0006](../adr/0006-assistant-skills-mcp.md) |
+| `skills` | `(package, folder)`: a resource directory with one folder per skill (`<name>/SKILL.md`), offered in the [skills marketplace](../skills.md) |
 
 For tests, `platybus.plugins.register_plugin(plugin)` registers a plugin object without
 packaging it.
