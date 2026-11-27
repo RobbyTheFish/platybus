@@ -9,8 +9,8 @@ import { ProjectContext } from "../api/project";
 /** Project id that `renderApp` provides to the pages under test. */
 export const TEST_PROJECT = "test";
 const SCOPED = `/api/projects/${TEST_PROJECT}`;
-/** Hub-level endpoints: everything else lives under a project. */
-const HUB_PATHS = /^\/api\/(hub|health|projects|services|sandbox|datasets)(\/|:|\?|$)/;
+/** Hub-level endpoints: everything else lives under a project (un-scoped `/api/skills` fails). */
+const HUB_PATHS = /^\/api\/(hub|health|projects|services|sandbox|datasets|assistant\/providers|skills\/marketplace)(\/|:|\?|$)/;
 
 export function json(body: unknown, status = 200): Response {
   return new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -27,6 +27,8 @@ export interface Call {
   /** The path exactly as requested. */
   raw: string;
   body: unknown;
+  /** The request's abort signal (streamed responses end when it fires). */
+  signal?: AbortSignal;
 }
 
 type Handler = (call: Call) => Response | undefined;
@@ -51,6 +53,7 @@ export function mockApi(handler: Handler): Call[] {
         path,
         raw: url,
         body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+        signal: init?.signal ?? undefined,
       };
       calls.push(call);
       if (!scoped && !HUB_PATHS.test(url)) {
