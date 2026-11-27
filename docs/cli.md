@@ -148,7 +148,7 @@ Print the compiled SQL of a model (`schema.name` or a unique name): Jinja render
 
 Manage `connections.yml`. URLs keep `${ENV}` placeholders exactly as typed (quote them
 in the shell); output always masks secrets. Edits preserve comments and other entries.
-Supported schemes and options: [docs/connectors](connectors/).
+Supported schemes and options: [docs/connectors](connectors/README.md).
 
 ### `platybus connect add NAME URL`
 

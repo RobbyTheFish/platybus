@@ -30,7 +30,7 @@ Editor completion: `platybus dev schema --out .platybus/schemas` writes
 `dashboard.schema.json`; point your YAML extension at it for `dashboards/*.yml`.
 
 A complete demo using every widget type lives in
-[`examples/jaffle-shop/dashboards/`](../examples/jaffle-shop/dashboards/).
+[`examples/jaffle-shop/dashboards/`](https://github.com/RobbyTheFish/platybus/tree/main/examples/jaffle-shop/dashboards).
 
 ## Top-level keys
 

@@ -1,0 +1,119 @@
+site_name: Platybus
+site_description: >-
+  A hub for small data platforms: pluggable stores (DuckLake, Iceberg, PostgreSQL),
+  a DuckDB engine, ETL, dbt and dashboards in one command.
+site_url: https://robbythefish.github.io/platybus/
+repo_url: https://github.com/RobbyTheFish/platybus
+repo_name: RobbyTheFish/platybus
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Yaroslav Ozerov — MIT License
+
+strict: true
+
+theme:
+  name: material
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+hooks:
+  - scripts/mkdocs_hooks.py
+
+plugins:
+  - search
+
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
+
+not_in_nav: |
+  /adr/0000-template.md
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Guides:
+      - Hub and projects: hub.md
+      - Stores:
+          - stores/README.md
+          - Apache Iceberg: stores/iceberg.md
+          - PostgreSQL: stores/postgres.md
+      - Sandbox: sandbox.md
+      - Sample datasets: datasets.md
+      - Pipelines: pipelines.md
+      - Models: models.md
+      - Dashboards: dashboards.md
+      - Web UI: ui.md
+      - Deployment: deployment.md
+  - Connectors:
+      - connectors/README.md
+      - PostgreSQL: connectors/postgres.md
+      - MySQL / MariaDB: connectors/mysql.md
+      - SQLite: connectors/sqlite.md
+      - ClickHouse: connectors/clickhouse.md
+      - S3: connectors/s3.md
+      - Google Cloud Storage: connectors/gs.md
+      - HTTP(S): connectors/https.md
+      - Local files: connectors/file.md
+  - Plugins:
+      - plugins/README.md
+      - dbt: plugins/dbt.md
+      - Web-view dashboards: plugins/webview-dashboards.md
+  - Reference:
+      - CLI: cli.md
+      - Benchmark: benchmark.md
+      - Releasing: releasing.md
+      - Architecture: ARCHITECTURE.md
+      - Decisions (ADRs):
+          - adr/README.md
+          - adr/0001-duckdb-ducklake-core.md
+          - adr/0002-seaweedfs-builtin-s3.md
+          - adr/0003-cli-routes-through-running-server.md
+          - adr/0004-plugin-architecture.md
+          - adr/0005-hub-projects-stores.md
+  - Internal (RU):
+      - Plan: PLAN.md
+      - Project overview: PROJECT_OVERVIEW.md

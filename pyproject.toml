@@ -1,8 +1,7 @@
 [project]
 name = "platybus"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "A compact data platform in one command: S3 object storage, lakehouse tables, ETL and dashboards."
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Yaroslav Ozerov" }]
@@ -12,6 +11,8 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -75,8 +76,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yaroslav-ozerov/platybus"
-Documentation = "https://github.com/yaroslav-ozerov/platybus/tree/main/docs"
+Homepage = "https://github.com/RobbyTheFish/platybus"
+Documentation = "https://robbythefish.github.io/platybus/"
+Repository = "https://github.com/RobbyTheFish/platybus"
+Issues = "https://github.com/RobbyTheFish/platybus/issues"
+Changelog = "https://github.com/RobbyTheFish/platybus/blob/main/CHANGELOG.md"
 
 [project.scripts]
 platybus = "platybus.cli:main"
@@ -91,6 +95,9 @@ dev = [
     "pre-commit>=4.0",
     "httpx>=0.28",
     "testcontainers>=4.8",
+]
+docs = [
+    "mkdocs-material==9.8.2",
 ]
 
 [tool.uv.workspace]
@@ -111,11 +118,30 @@ platybus-iceberg = { workspace = true }
 platybus-samples = { workspace = true }
 
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.26", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
 path = "src/platybus/__init__.py"
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+# PyPI renders the README out of the repository: make relative links and images absolute.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="(?!https?://)([^"]+)"'
+replacement = 'src="https://raw.githubusercontent.com/RobbyTheFish/platybus/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'href="(?!https?://|#|mailto:)([^"]+)"'
+replacement = 'href="https://github.com/RobbyTheFish/platybus/blob/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#|mailto:)([^)]+)\)'
+replacement = '](https://github.com/RobbyTheFish/platybus/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/platybus"]

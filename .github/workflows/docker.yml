@@ -1,9 +1,10 @@
 name: Docker image
 
+# Releases (v* tags) build the image through release.yml, which calls this workflow.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+  workflow_call:
   pull_request:
     paths:
       - docker/**
@@ -41,6 +42,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=ref,event=branch
             type=ref,event=pr
             type=sha,format=short
@@ -54,7 +56,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # PRs: single-arch build to validate the Dockerfile (no push).
-      # main / v* tags: multi-arch build pushed to GHCR.
+      # main / v* tags (via release.yml): multi-arch build pushed to GHCR.
       - uses: docker/build-push-action@v6
         with:
           context: .

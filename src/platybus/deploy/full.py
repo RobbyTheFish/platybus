@@ -43,7 +43,7 @@ log = get_logger(__name__)
 COMPOSE_FILE = "compose.yml"
 ENV_FILE = "full.env"
 BUCKET = "platybus"
-IMAGE_REPO = "ghcr.io/yaroslav-ozerov/platybus"
+IMAGE_REPO = "ghcr.io/robbythefish/platybus"
 SEAWEEDFS_IMAGE = "chrislusf/seaweedfs:4.47"
 POSTGRES_IMAGE = "postgres:16-alpine"
 #: Environment variable overriding the Platybus image (``--image`` wins).

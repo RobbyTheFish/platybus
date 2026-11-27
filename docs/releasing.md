@@ -1,0 +1,45 @@
+# Releasing
+
+The core package `platybus` and every `platybus-*` plugin are released together with one
+version. Plugins depend on `platybus>=<that version>`.
+
+## How a release happens
+
+1. Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org/).
+   [release-please](https://github.com/googleapis/release-please)
+   (`.github/workflows/release-please.yml`) keeps a release PR open that bumps the version in
+   `src/platybus/__init__.py` and every `plugins/*/pyproject.toml` (lines marked
+   `x-release-please-version`) and adds the changes to `CHANGELOG.md`. Before 1.0 a `feat`
+   bumps the minor version and a `fix` the patch version.
+2. Merging the release PR tags `vX.Y.Z`, creates the GitHub release and dispatches
+   `.github/workflows/release.yml` on the tag.
+3. `release.yml` builds the web UI, builds a wheel and an sdist of every package
+   (`uv build --all-packages`), checks them with `scripts/check_dist.py` and `twine check`,
+   publishes them to PyPI with Trusted Publishing, builds and pushes the multi-arch image
+   `ghcr.io/robbythefish/platybus:X.Y.Z` (and `:X.Y`, `:latest`) through
+   `.github/workflows/docker.yml`, and attaches the files to the GitHub release.
+
+Pushing a `v*` tag by hand runs the same `release.yml`.
+
+## Check a release locally
+
+```bash
+cd web && npm ci && npm run build && cd ..   # the UI is bundled into the core wheel
+uv build --all-packages
+uv run python scripts/check_dist.py           # versions, all packages, UI in the wheel
+uvx twine check --strict dist/*
+```
+
+## One-time setup
+
+- **PyPI Trusted Publishing**: for each package name (`platybus` and every
+  `platybus-*` plugin) add a trusted publisher on PyPI — owner `RobbyTheFish`, repository
+  `platybus`, workflow `release.yml`, environment `pypi`. For names that do not exist yet
+  use a *pending* publisher.
+- **GitHub environment** `pypi` in the repository settings (optionally with required
+  reviewers).
+- **GitHub Pages**: Settings → Pages → Source: *GitHub Actions* (used by `docs.yml`).
+- **Actions permissions**: allow GitHub Actions to create pull requests (Settings →
+  Actions → General), needed by release-please.
+- The GHCR package is created on the first push; make it public in its package settings so
+  `platybus up` can pull it without logging in.

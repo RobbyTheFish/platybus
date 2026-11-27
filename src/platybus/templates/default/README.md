@@ -1,6 +1,6 @@
 # __PROJECT_NAME__
 
-A [Platybus](https://github.com/yaroslav-ozerov/platybus) project.
+A [Platybus](https://github.com/RobbyTheFish/platybus) project.
 
 ```bash
 platybus up --lite        # start the platform locally (no Docker)

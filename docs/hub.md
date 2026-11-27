@@ -6,7 +6,7 @@ Platybus is a hub for data projects. One installation — one server, one UI —
 | Plane | What it is | Provided by |
 |---|---|---|
 | **Store** | Where tables live: a lakehouse format or a warehouse | [store types](stores/README.md) |
-| **Ingestion** | Sources (connections) and ingestion jobs that load them | [connector plugins](connectors/), [pipelines](pipelines.md) |
+| **Ingestion** | Sources (connections) and ingestion jobs that load them | [connector plugins](connectors/README.md), [pipelines](pipelines.md) |
 | **Transform** | The engine that builds models | [dbt](plugins/dbt.md) or [SQL models](models.md) |
 
 It works like a cloud console: create a project, pick its services from a catalog of

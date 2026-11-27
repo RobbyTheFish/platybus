@@ -32,7 +32,7 @@ the project name, so several projects can run side by side (on different ports).
 
 | Service | Image | Role | Host port |
 |---|---|---|---|
-| `platybus` | `ghcr.io/yaroslav-ozerov/platybus:<version>` | API, scheduler, web UI | `127.0.0.1:8765` → 8765 |
+| `platybus` | `ghcr.io/robbythefish/platybus:<version>` | API, scheduler, web UI | `127.0.0.1:8765` → 8765 |
 | `seaweedfs` | `chrislusf/seaweedfs` (pinned) | S3 API on `seaweedfs:8333` | not published |
 | `seaweedfs-init` | same | one-shot: creates the `platybus` bucket, then exits | — |
 | `postgres` | `postgres:16-alpine` | DuckLake catalog (db/user `platybus`) | not published |

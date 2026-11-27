@@ -54,7 +54,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:${PYTHON_VERSION}-slim AS runtime
 LABEL org.opencontainers.image.title="platybus" \
       org.opencontainers.image.description="Compact data platform: S3 storage, lakehouse tables, ETL and dashboards" \
-      org.opencontainers.image.source="https://github.com/yaroslav-ozerov/platybus" \
+      org.opencontainers.image.source="https://github.com/RobbyTheFish/platybus" \
       org.opencontainers.image.licenses="MIT"
 RUN groupadd --gid 1000 platybus \
     && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin platybus \
