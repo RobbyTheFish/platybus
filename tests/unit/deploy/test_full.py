@@ -272,8 +272,8 @@ def test_up_uses_image_env(
 
 
 def test_default_image_is_versioned() -> None:
-    assert full.default_image("0.1.0") == "ghcr.io/yaroslav-ozerov/platybus:0.1.0"
-    assert full.default_image("0.2.0.dev0") == "ghcr.io/yaroslav-ozerov/platybus:main"
+    assert full.default_image("0.1.0") == "ghcr.io/robbythefish/platybus:0.1.0"
+    assert full.default_image("0.2.0.dev0") == "ghcr.io/robbythefish/platybus:main"
 
 
 def test_up_compose_failure(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
