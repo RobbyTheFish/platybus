@@ -165,6 +165,21 @@ export function SettingsPage() {
                 </Link>
               </div>
             </section>
+            <section className="panel stack">
+              <h2 className="section-title">Assistant</h2>
+              <p className="small">
+                The LLM provider and model of the project&apos;s assistant, its limits, and the MCP server for external
+                clients.
+              </p>
+              <div className="page-actions">
+                <Link className="btn btn-sm" to={path("/settings/assistant")}>
+                  <Icon name="sparkle" size={12} /> Assistant settings
+                </Link>
+                <Link className="btn btn-sm" to={path("/skills")}>
+                  <Icon name="book" size={12} /> Skills
+                </Link>
+              </div>
+            </section>
             {single ? null : (
               <section className="panel stack danger-zone" aria-label="Danger zone">
                 <h2 className="section-title">Danger zone</h2>

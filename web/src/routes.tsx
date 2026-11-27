@@ -6,6 +6,8 @@ import { useHub } from "./api/hooks/hub";
 import { projectPath } from "./api/project";
 import { PageHeader, Shell } from "./components/Layout";
 import { Skeleton } from "./components/States";
+import { AssistantPage } from "./pages/AssistantPage";
+import { AssistantSettingsPage } from "./pages/AssistantSettingsPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { ConnectionsPage } from "./pages/ConnectionsPage";
 import { CreateProjectPage } from "./pages/CreateProjectPage";
@@ -14,6 +16,7 @@ import { DashboardView } from "./pages/DashboardView";
 import { HomePage } from "./pages/HomePage";
 import { IngestionJobEditor } from "./pages/IngestionJobEditor";
 import { IngestionJobsPage } from "./pages/IngestionJobsPage";
+import { MarketplacePage } from "./pages/MarketplacePage";
 import { ModelDetailPage, ModelsPage } from "./pages/ModelsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PipelineDetailPage, PipelinesPage, RunDetailPage, RunsPage } from "./pages/PipelinesPage";
@@ -23,6 +26,7 @@ import { SampleDataPage } from "./pages/SampleDataPage";
 import { SandboxPage } from "./pages/SandboxPage";
 import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SkillsPage } from "./pages/SkillsPage";
 import { StoresPage } from "./pages/StoresPage";
 import { WebviewDashboard } from "./pages/WebviewDashboard";
 
@@ -111,6 +115,7 @@ export const routes = createRoutesFromElements(
     />
     <Route path="sandbox" element={<SandboxPage />} />
     <Route path="services" element={<ServicesPage />} />
+    <Route path="marketplace" element={<MarketplacePage />} />
     <Route path="p/:project" element={<ProjectScope />}>
       <Route index element={<OverviewPage />} />
       <Route path="sources" element={<ConnectionsPage />} />
@@ -137,6 +142,9 @@ export const routes = createRoutesFromElements(
       <Route path="dashboards" element={<DashboardsPage />} />
       <Route path="dashboards/:id" element={<DashboardView />} />
       <Route path="dashboards/p/:provider/:id" element={<WebviewDashboard />} />
+      {/* one route for the list and a conversation: a reply keeps streaming when a new chat gets its id */}
+      <Route path="assistant/:conversation?" element={<AssistantPage />} />
+      <Route path="skills" element={<SkillsPage />} />
       <Route path="data" element={<SampleDataPage />} />
       <Route
         path="files"
@@ -148,6 +156,7 @@ export const routes = createRoutesFromElements(
       />
       <Route path="settings" element={<SettingsPage />} />
       <Route path="settings/plugins" element={<PluginsPage />} />
+      <Route path="settings/assistant" element={<AssistantSettingsPage />} />
       <Route path="*" element={<NotFound />} />
     </Route>
     {LEGACY.map((path) => (
