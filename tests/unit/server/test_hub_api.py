@@ -135,6 +135,26 @@ def test_failed_store_leaves_no_project(api: TestClient, hub: Hub) -> None:
     assert hub.refs() == [] and api.get("/api/projects").json() == []
 
 
+def test_deleting_a_project_releases_plugin_resources(api: TestClient, hub: Hub) -> None:
+    """Regression: on Windows a running dbt worker kept its log open and purge failed (500)."""
+    from platybus.plugins import Plugin
+    from platybus.plugins.registry import register_plugin, unregister_plugin
+
+    released: list[Path] = []
+
+    def release(root: Path) -> None:
+        released.append(root)
+
+    register_plugin(Plugin(name="holder", kind="transform", title="Holder", release=release))
+    try:
+        create(api, "shop")
+        assert api.get("/api/projects/shop/models").status_code == 200  # opens the project
+        assert api.delete("/api/projects/shop", params={"purge": True}).status_code == 204
+    finally:
+        unregister_plugin("holder")
+    assert [p.name for p in released] == ["shop"]
+
+
 def test_update_and_delete_project(api: TestClient, hub: Hub) -> None:
     create(api, "shop")
     updated = api.patch(

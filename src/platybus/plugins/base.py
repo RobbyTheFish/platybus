@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
@@ -115,6 +116,9 @@ class Plugin:
     #: active one of its kind: a package-relative resource directory, e.g.
     #: ``("platybus_dbt", "template")``.
     template: tuple[str, str] | None = None
+    #: Free what the plugin holds for one project directory (child processes, open
+    #: files) — called when the project is closed, e.g. before it is deleted.
+    release: Callable[[Path], None] | None = None
 
 
 @dataclass(frozen=True)

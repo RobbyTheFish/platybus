@@ -424,6 +424,245 @@
         }
       }
     },
+    "/api/sandbox": {
+      "get": {
+        "tags": [
+          "sandbox"
+        ],
+        "summary": "Sandbox Status",
+        "description": "Sandbox services and their state. Answers even without Docker\n(``available: false`` with the reason).",
+        "operationId": "sandbox_status_api_sandbox_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxStatusModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sandbox:start": {
+      "post": {
+        "tags": [
+          "sandbox"
+        ],
+        "summary": "Start Sandbox",
+        "description": "Start the sandbox (or the named services with their dependencies) in the background.\n\nPoll ``GET /api/sandbox``: ``state`` stays ``starting`` until every started service is\nhealthy; a failed start shows as ``state: error`` with ``error``.",
+        "operationId": "start_sandbox_api_sandbox_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxStartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxStatusModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sandbox:stop": {
+      "post": {
+        "tags": [
+          "sandbox"
+        ],
+        "summary": "Stop Sandbox",
+        "description": "Stop and remove the sandbox containers (``volumes: true`` also deletes their data).",
+        "operationId": "stop_sandbox_api_sandbox_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxStopRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxStatusModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sandbox/logs": {
+      "get": {
+        "tags": [
+          "sandbox"
+        ],
+        "summary": "Sandbox Logs",
+        "description": "Last log lines of a service and its init containers.",
+        "operationId": "sandbox_logs_api_sandbox_logs_get",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Service name (see GET /api/sandbox).",
+              "title": "Service"
+            },
+            "description": "Service name (see GET /api/sandbox)."
+          },
+          {
+            "name": "tail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "description": "Number of last lines.",
+              "default": 100,
+              "title": "Tail"
+            },
+            "description": "Number of last lines."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxLogsModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{project_id}/sql": {
       "post": {
         "tags": [
@@ -6142,7 +6381,9 @@
                 "enum": [
                   "connector",
                   "transform",
-                  "dashboards"
+                  "dashboards",
+                  "store",
+                  "datasets"
                 ]
               },
               {
@@ -7142,6 +7383,28 @@
         ],
         "title": "RunSummary"
       },
+      "SandboxLogsModel": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Last log lines, credentials redacted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "lines"
+        ],
+        "title": "SandboxLogsModel"
+      },
       "SandboxPresetModel": {
         "properties": {
           "services": {
@@ -7165,6 +7428,188 @@
           "settings"
         ],
         "title": "SandboxPresetModel"
+      },
+      "SandboxServiceModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Service name, e.g. 's3'."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "storage",
+              "catalog",
+              "warehouse",
+              "source"
+            ],
+            "title": "Kind"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "Container image."
+          },
+          "plugin": {
+            "type": "string",
+            "title": "Plugin",
+            "description": "Plugin that contributes the service ('core' = built in)."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "starting",
+              "exited",
+              "missing"
+            ],
+            "title": "State"
+          },
+          "healthy": {
+            "type": "boolean",
+            "title": "Healthy",
+            "description": "Running, passing its healthcheck, and initialised (seed data loaded)."
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ports",
+            "description": "Host ports, bound to 127.0.0.1."
+          },
+          "endpoints": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Endpoints",
+            "description": "Connection facts to show (host, port, user, ...)."
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Depends On",
+            "description": "Services started together with this one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "kind",
+          "description",
+          "image",
+          "plugin",
+          "state",
+          "healthy",
+          "ports",
+          "endpoints",
+          "depends_on"
+        ],
+        "title": "SandboxServiceModel"
+      },
+      "SandboxStartRequest": {
+        "properties": {
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services",
+            "description": "Services to start, with their dependencies (default: all)."
+          }
+        },
+        "type": "object",
+        "title": "SandboxStartRequest"
+      },
+      "SandboxStatusModel": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Whether Docker can be used."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the sandbox is not available."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "stopped",
+              "starting",
+              "running",
+              "partial",
+              "error"
+            ],
+            "title": "State",
+            "description": "'partial': some services run, others do not. 'error': the last start failed or a service is broken (see `error`)."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxServiceModel"
+            },
+            "type": "array",
+            "title": "Services"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "state",
+          "services"
+        ],
+        "title": "SandboxStatusModel"
+      },
+      "SandboxStopRequest": {
+        "properties": {
+          "volumes": {
+            "type": "boolean",
+            "title": "Volumes",
+            "description": "Also delete the data volumes.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SandboxStopRequest"
       },
       "SchemaModel": {
         "properties": {

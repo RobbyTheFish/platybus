@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from importlib import metadata
+from pathlib import Path
 
 from platybus.config.loader import Project
 from platybus.connectors import registry as connector_registry
@@ -67,6 +68,18 @@ def load_plugins(*, refresh: bool = False) -> dict[str, LoadedPlugin]:
             for loaded in _plugins.values():
                 _register_connectors(loaded)
         return {**_plugins, **_extra}
+
+
+def release_plugins(root: Path) -> None:
+    """Let every loaded plugin free what it holds for the project at ``root``."""
+    for loaded in load_plugins().values():
+        release = loaded.plugin.release if loaded.plugin is not None else None
+        if release is None:
+            continue
+        try:
+            release(root)
+        except Exception:  # pragma: no cover - best effort
+            log.exception("plugin release failed", plugin=loaded.name)
 
 
 def register_plugin(plugin: Plugin, *, package: str | None = None) -> None:

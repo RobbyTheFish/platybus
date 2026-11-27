@@ -19,6 +19,7 @@ plugin = Plugin(
     transform=DbtTransformEngine,
     settings_model=DbtSettings,
     template=("platybus_dbt", "template"),
+    release=shutdown_workers,
 )
 
 __all__ = [

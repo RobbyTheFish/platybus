@@ -142,6 +142,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sandbox Status
+         * @description Sandbox services and their state. Answers even without Docker
+         *     (``available: false`` with the reason).
+         */
+        get: operations["sandbox_status_api_sandbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox:start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Sandbox
+         * @description Start the sandbox (or the named services with their dependencies) in the background.
+         *
+         *     Poll ``GET /api/sandbox``: ``state`` stays ``starting`` until every started service is
+         *     healthy; a failed start shows as ``state: error`` with ``error``.
+         */
+        post: operations["start_sandbox_api_sandbox_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox:stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Sandbox
+         * @description Stop and remove the sandbox containers (``volumes: true`` also deletes their data).
+         */
+        post: operations["stop_sandbox_api_sandbox_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sandbox Logs
+         * @description Last log lines of a service and its init containers.
+         */
+        get: operations["sandbox_logs_api_sandbox_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/sql": {
         parameters: {
             query?: never;
@@ -2020,7 +2104,7 @@ export interface components {
              * Kind
              * @description Null when the plugin failed to load.
              */
-            kind?: ("connector" | "transform" | "dashboards") | null;
+            kind?: ("connector" | "transform" | "dashboards" | "store" | "datasets") | null;
             /** Title */
             title: string;
             /** Description */
@@ -2418,6 +2502,16 @@ export interface components {
              */
             error?: string | null;
         };
+        /** SandboxLogsModel */
+        SandboxLogsModel: {
+            /** Service */
+            service: string;
+            /**
+             * Lines
+             * @description Last log lines, credentials redacted.
+             */
+            lines: string[];
+        };
         /** SandboxPresetModel */
         SandboxPresetModel: {
             /**
@@ -2432,6 +2526,100 @@ export interface components {
             settings: {
                 [key: string]: unknown;
             };
+        };
+        /** SandboxServiceModel */
+        SandboxServiceModel: {
+            /**
+             * Name
+             * @description Service name, e.g. 's3'.
+             */
+            name: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "storage" | "catalog" | "warehouse" | "source";
+            /** Description */
+            description: string;
+            /**
+             * Image
+             * @description Container image.
+             */
+            image: string;
+            /**
+             * Plugin
+             * @description Plugin that contributes the service ('core' = built in).
+             */
+            plugin: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "starting" | "exited" | "missing";
+            /**
+             * Healthy
+             * @description Running, passing its healthcheck, and initialised (seed data loaded).
+             */
+            healthy: boolean;
+            /**
+             * Ports
+             * @description Host ports, bound to 127.0.0.1.
+             */
+            ports: number[];
+            /**
+             * Endpoints
+             * @description Connection facts to show (host, port, user, ...).
+             */
+            endpoints: {
+                [key: string]: string;
+            };
+            /**
+             * Depends On
+             * @description Services started together with this one.
+             */
+            depends_on: string[];
+        };
+        /** SandboxStartRequest */
+        SandboxStartRequest: {
+            /**
+             * Services
+             * @description Services to start, with their dependencies (default: all).
+             */
+            services?: string[] | null;
+        };
+        /** SandboxStatusModel */
+        SandboxStatusModel: {
+            /**
+             * Available
+             * @description Whether Docker can be used.
+             */
+            available: boolean;
+            /**
+             * Reason
+             * @description Why the sandbox is not available.
+             */
+            reason?: string | null;
+            /**
+             * State
+             * @description 'partial': some services run, others do not. 'error': the last start failed or a service is broken (see `error`).
+             * @enum {string}
+             */
+            state: "stopped" | "starting" | "running" | "partial" | "error";
+            /** Error */
+            error?: string | null;
+            /** Services */
+            services: components["schemas"]["SandboxServiceModel"][];
+        };
+        /** SandboxStopRequest */
+        SandboxStopRequest: {
+            /**
+             * Volumes
+             * @description Also delete the data volumes.
+             * @default false
+             */
+            volumes: boolean;
         };
         /** SchemaModel */
         SchemaModel: {
@@ -3224,6 +3412,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetModel"][];
+                };
+            };
+        };
+    };
+    sandbox_status_api_sandbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatusModel"];
+                };
+            };
+        };
+    };
+    start_sandbox_api_sandbox_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SandboxStartRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatusModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_sandbox_api_sandbox_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SandboxStopRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxStatusModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sandbox_logs_api_sandbox_logs_get: {
+        parameters: {
+            query: {
+                /** @description Service name (see GET /api/sandbox). */
+                service: string;
+                /** @description Number of last lines. */
+                tail?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxLogsModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

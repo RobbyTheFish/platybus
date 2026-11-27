@@ -290,15 +290,23 @@ def worker_for(cwd: Path, log_file: Path) -> DbtWorker:
         return worker
 
 
+def _belongs(cwd: Path, root: Path) -> bool:
+    """Whether a worker runs in ``root`` or below it (a mirrored dbt project)."""
+    try:
+        return cwd.resolve().is_relative_to(root.resolve())
+    except OSError:  # pragma: no cover - unresolvable path
+        return cwd == root
+
+
 def shutdown_workers(root: Path | None = None) -> None:
     """Stop every dbt worker (of one project when ``root`` is given)."""
     with _pool_lock:
         items = list(_pool.items())
         for key, worker in items:
-            if root is None or worker.cwd == root:
+            if root is None or _belongs(worker.cwd, root):
                 del _pool[key]
     for _key, worker in items:
-        if root is None or worker.cwd == root:
+        if root is None or _belongs(worker.cwd, root):
             worker.kill()
 
 

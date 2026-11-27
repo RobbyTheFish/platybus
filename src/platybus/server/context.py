@@ -15,6 +15,7 @@ from platybus.engine import Engine
 from platybus.errors import InvalidRequestError, PlatybusError
 from platybus.hub import Hub
 from platybus.log import get_logger
+from platybus.plugins.registry import release_plugins
 
 log = get_logger(__name__)
 
@@ -110,6 +111,7 @@ class HubContext:
                 log.exception("service stop failed", service=name, project=project_id)
         if project_id not in self._injected:
             ctx.engine.close()
+        release_plugins(ctx.project.root)
 
     def reopen(self, project_id: str) -> AppContext:
         """Close and open again: picks up changed stores and settings."""
