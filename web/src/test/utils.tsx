@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { vi } from "vitest";
 
 import { ProjectContext } from "../api/project";
@@ -72,22 +72,37 @@ function LocationProbe() {
   );
 }
 
-/** Render inside a router, the test project and a fresh query client (no retries). */
 /** UI path of a page of the test project: `inProject("/sql")` → `/p/test/sql`. */
 export function inProject(sub = ""): string {
   return `/p/${TEST_PROJECT}${sub}`;
 }
 
+/**
+ * Render inside a data router (so `useBlocker` works), the test project and a fresh
+ * query client (no retries). `ui` may hold its own `<Routes>` with absolute paths.
+ */
 export function renderApp(ui: ReactNode, path = "/", project: string | null = TEST_PROJECT) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <>
+            <ProjectContext.Provider value={project}>{ui}</ProjectContext.Provider>
+            <LocationProbe />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  const result = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <ProjectContext.Provider value={project}>{ui}</ProjectContext.Provider>
-        <LocationProbe />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...result, router };
 }

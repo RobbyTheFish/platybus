@@ -61,9 +61,9 @@ describe("ingestion job editor", () => {
     renderEditor("/ingestion/new");
 
     // the only source is picked; its objects are listed
-    const orders = await screen.findByRole("checkbox", { name: "public.orders" });
+    const orders = await screen.findByRole("checkbox", { name: "Select public.orders" });
     await userEvent.click(orders);
-    await userEvent.click(screen.getByRole("checkbox", { name: "public.customers" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select public.customers" }));
     const ordersLoad = screen.getByRole("group", { name: "Load public.orders" });
     expect(within(ordersLoad).getByLabelText("Target table")).toHaveValue("raw.orders");
     await userEvent.selectOptions(within(ordersLoad).getByLabelText("Mode"), "incremental");

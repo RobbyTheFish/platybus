@@ -90,7 +90,15 @@ function HubLinks({ single, className }: { single: boolean; className: string })
   return (
     <>
       {links.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.end} className={className}>
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          className={className}
+          // the text can be hidden on narrow screens: the name and tooltip stay
+          aria-label={item.label}
+          title={item.label}
+        >
           <Icon name={item.icon} size={14} />
           <span>{item.label}</span>
         </NavLink>

@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AppRoutes } from "./App";
+import { routes } from "./routes";
 import type { HubInfo } from "./api/types";
 import { detail, store, summary } from "./test/fixtures";
 import { json } from "./test/utils";
@@ -46,13 +46,25 @@ function renderAt(path: string, info: HubInfo = hub()) {
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(
+    [
+      {
+        id: "test-root",
+        element: (
+          <>
+            <Outlet />
+            <Where />
+          </>
+        ),
+        children: routes,
+      },
+    ],
+    { initialEntries: [path] },
+  );
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <AppRoutes />
-          <Where />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -83,6 +95,19 @@ describe("app routes", () => {
     // the side navigation points into the current project
     const nav = screen.getByRole("navigation", { name: "Project" });
     expect(within(nav).getByRole("link", { name: "Ingestion jobs" })).toHaveAttribute("href", "/p/crm/ingestion");
+  });
+
+  it("names every link and button of the console, icon-only ones included", async () => {
+    renderAt("/p/shop/sources");
+    expect(await screen.findByRole("heading", { name: "Sources" })).toBeInTheDocument();
+    const topbar = document.querySelector<HTMLElement>(".topbar") as HTMLElement;
+    for (const name of ["Projects", "Sandbox", "Services"]) {
+      expect(within(topbar).getByRole("link", { name })).toHaveAttribute("title", name);
+    }
+    expect(within(topbar).getByRole("link", { name: "Platybus home" })).toBeInTheDocument();
+    const controls = [...screen.getAllByRole("link"), ...screen.getAllByRole("button")];
+    expect(controls.length).toBeGreaterThan(10);
+    for (const control of controls) expect(control).toHaveAccessibleName();
   });
 
   it("explains an unknown project", async () => {

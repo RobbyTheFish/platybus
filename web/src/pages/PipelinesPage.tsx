@@ -130,12 +130,12 @@ export function RunsTable({ runs, showPipeline = true }: { runs: RunSummary[]; s
       <table className="data-grid clickable">
         <thead>
           <tr>
-            <th>Status</th>
-            {showPipeline ? <th>Pipeline</th> : null}
-            <th>Trigger</th>
-            <th>Started</th>
-            <th className="num">Duration</th>
-            <th>Error</th>
+            <th scope="col">Status</th>
+            {showPipeline ? <th scope="col">Pipeline</th> : null}
+            <th scope="col">Trigger</th>
+            <th scope="col">Started</th>
+            <th scope="col" className="num">Duration</th>
+            <th scope="col">Error</th>
           </tr>
         </thead>
         <tbody>
@@ -272,11 +272,11 @@ export function PipelinesPage() {
                   <table className="data-grid" aria-label="Pipelines">
                     <thead>
                       <tr>
-                        <th>Pipeline</th>
-                        <th>Schedule</th>
-                        <th>Steps</th>
-                        <th>Last run</th>
-                        <th />
+                        <th scope="col">Pipeline</th>
+                        <th scope="col">Schedule</th>
+                        <th scope="col">Steps</th>
+                        <th scope="col">Last run</th>
+                        <th scope="col"><span className="visually-hidden">Actions</span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -417,10 +417,10 @@ export function PipelineDetailPage() {
                     <table className="data-grid">
                       <thead>
                         <tr>
-                          <th>Model</th>
-                          <th>Materialized</th>
-                          <th>Depends on</th>
-                          <th>Path</th>
+                          <th scope="col">Model</th>
+                          <th scope="col">Materialized</th>
+                          <th scope="col">Depends on</th>
+                          <th scope="col">Path</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -524,12 +524,12 @@ export function RunDetailPage() {
                     <table className="data-grid">
                       <thead>
                         <tr>
-                          <th>Status</th>
-                          <th>Kind</th>
-                          <th>Step</th>
-                          <th className="num">Rows</th>
-                          <th className="num">Duration</th>
-                          <th>Message</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Kind</th>
+                          <th scope="col">Step</th>
+                          <th scope="col" className="num">Rows</th>
+                          <th scope="col" className="num">Duration</th>
+                          <th scope="col">Message</th>
                         </tr>
                       </thead>
                       <tbody>

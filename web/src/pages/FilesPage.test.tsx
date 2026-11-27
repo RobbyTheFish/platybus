@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,44 @@ describe("files editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "platybus.yml" }));
     await userEvent.click(within(await screen.findByRole("dialog", { name: "Discard changes?" })).getByRole("button", { name: "Discard" }));
     expect(await screen.findByLabelText("Editor platybus.yml")).toHaveValue("name: test\n");
+  });
+
+  it("asks before navigating away inside the app with unsaved changes", async () => {
+    server();
+    const { router } = renderApp(<FilesPage />, "/p/test/files?path=models/orders.sql");
+    await screen.findByLabelText("Editor models/orders.sql");
+
+    // nothing typed: navigation is free
+    await act(() => router.navigate("/p/test/sql"));
+    expect(screen.getByTestId("location")).toHaveTextContent("/p/test/sql");
+    await act(() => router.navigate("/p/test/files?path=models/orders.sql"));
+    await userEvent.type(await screen.findByLabelText("Editor models/orders.sql"), "!");
+
+    // another page of the app is held until the user decides
+    await act(() => router.navigate("/p/test/runs"));
+    const dialog = await screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
+    expect(screen.getByTestId("location")).toHaveTextContent("/p/test/files");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Editor models/orders.sql")).toHaveValue("select 1!");
+
+    // the browser's back button too; "Discard and leave" goes on
+    await act(() => router.navigate(-1));
+    const again = await screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
+    await userEvent.click(within(again).getByRole("button", { name: "Discard and leave" }));
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/p/test/sql"));
+  });
+
+  it("lets a saved file go without asking", async () => {
+    server();
+    const { router } = renderApp(<FilesPage />, "/p/test/files?path=models/orders.sql");
+    const editor = await screen.findByLabelText("Editor models/orders.sql");
+    await userEvent.type(editor, "!");
+    await userEvent.type(editor, "{Control>}s{/Control}");
+    await waitFor(() => expect(screen.queryByText("modified")).not.toBeInTheDocument());
+    await act(() => router.navigate("/p/test/runs"));
+    expect(screen.getByTestId("location")).toHaveTextContent("/p/test/runs");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("creates a new file with starter content", async () => {

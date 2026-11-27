@@ -175,12 +175,12 @@ export function SandboxPage() {
           <table className="data-grid" aria-label="Sandbox services">
             <thead>
               <tr>
-                <th>Service</th>
-                <th>Kind</th>
-                <th>State</th>
-                <th>Endpoints</th>
-                <th>Image</th>
-                <th />
+                <th scope="col">Service</th>
+                <th scope="col">Kind</th>
+                <th scope="col">State</th>
+                <th scope="col">Endpoints</th>
+                <th scope="col">Image</th>
+                <th scope="col"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>

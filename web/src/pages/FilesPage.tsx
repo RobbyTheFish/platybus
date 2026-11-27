@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router";
+import { useBlocker, useSearchParams, type BlockerFunction } from "react-router";
 
 import { isApiError } from "../api/client";
 import { useDeleteFile, useFileContent, useFileTree, useSaveFile } from "../api/hooks/files";
@@ -327,6 +327,18 @@ export default function FilesPage() {
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [dirty]);
 
+  // leaving the page inside the app (links, navigation, back/forward) asks too; switching
+  // files stays on this page and has its own confirmation below
+  const blocker = useBlocker(
+    useCallback<BlockerFunction>(
+      ({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname,
+      [dirty],
+    ),
+  );
+  useEffect(() => {
+    if (blocker.state === "blocked" && !dirty) blocker.reset();
+  }, [blocker, dirty]);
+
   const open = (path: string | null) => {
     setDirty(false);
     setPending(null);
@@ -396,6 +408,18 @@ export default function FilesPage() {
         <p>
           <span className="mono">{current}</span> has unsaved changes. Open <span className="mono">{pending}</span> and
           discard them?
+        </p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={blocker.state === "blocked"}
+        title="Leave with unsaved changes?"
+        confirmLabel="Discard and leave"
+        danger
+        onClose={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+      >
+        <p>
+          <span className="mono">{current}</span> has unsaved changes. Leave the page and discard them?
         </p>
       </ConfirmDialog>
     </div>

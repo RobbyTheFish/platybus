@@ -211,7 +211,7 @@ export function ModelsPage() {
                 <table className="data-grid" aria-label="Models">
                   <thead>
                     <tr>
-                      <th className="w-check">
+                      <th scope="col" className="w-check">
                         <input
                           type="checkbox"
                           aria-label="Select all models"
@@ -219,11 +219,11 @@ export function ModelsPage() {
                           onChange={(e) => setSelected(e.target.checked ? new Set(list.map(modelKey)) : new Set())}
                         />
                       </th>
-                      <th>Model</th>
-                      <th>Materialized</th>
-                      <th>Depends on</th>
-                      <th>Tags</th>
-                      <th>File</th>
+                      <th scope="col">Model</th>
+                      <th scope="col">Materialized</th>
+                      <th scope="col">Depends on</th>
+                      <th scope="col">Tags</th>
+                      <th scope="col">File</th>
                     </tr>
                   </thead>
                   <tbody>

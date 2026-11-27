@@ -4,10 +4,11 @@ import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectCreated } from "../api/types";
-import { catalog, detail, store } from "../test/fixtures";
+import { catalog, detail, duckdb, fileConnector, store } from "../test/fixtures";
 import { apiError, json, mockApi, renderApp } from "../test/utils";
 import { ApiError } from "../api/client";
-import { errorStep, suggestId, validateProjectId } from "../wizard/model";
+import type { Connector, ServiceCatalog, StoreType } from "../api/types";
+import { DRAFT_KEY, EMPTY_STATE, errorStep, loadDraft, publicState, saveDraft, suggestId, validateProjectId } from "../wizard/model";
 import { CreateProjectPage } from "./CreateProjectPage";
 
 function created(): ProjectCreated {
@@ -133,6 +134,134 @@ describe("create-project wizard", () => {
     await next();
     await userEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(screen.getByLabelText(/^Project id/)).toHaveValue("abc");
+  });
+  it("restores the draft after a reload, without secrets, and clears it on Cancel", async () => {
+    mockApi((call) => (call.path === "/api/services" ? json(catalog) : undefined));
+    const first = renderWizard();
+    await userEvent.type(await screen.findByLabelText("Project name"), "Kept Shop");
+    await userEvent.type(screen.getByLabelText("Description"), "survives a reload");
+    await next();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain("kept-shop");
+    first.unmount();
+
+    // a reload of the page
+    renderApp(
+      <Routes>
+        <Route path="/new" element={<CreateProjectPage />} />
+      </Routes>,
+      "/new?step=basics",
+      null,
+    );
+    expect(await screen.findByText("Your draft was restored")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Project id/)).toHaveValue("kept-shop");
+    expect(screen.getByLabelText("Description")).toHaveValue("survives a reload");
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("clears the draft after the project is created", async () => {
+    mockApi((call) => {
+      if (call.path === "/api/services") return json(catalog);
+      if (call.path === "/api/projects" && call.method === "POST") return json(created(), 201);
+      return undefined;
+    });
+    renderWizard();
+    await userEvent.type(await screen.findByLabelText("Project name"), "Shop");
+    expect(sessionStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    for (let i = 0; i < 4; i += 1) await next();
+    await userEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    expect(await screen.findByRole("heading", { name: "Project created" })).toBeInTheDocument();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("starts over from a restored draft", async () => {
+    mockApi((call) => (call.path === "/api/services" ? json(catalog) : undefined));
+    saveDraft({ ...EMPTY_STATE, title: "Old", id: "old-one" }, catalog);
+    renderWizard();
+    expect(await screen.findByLabelText(/^Project id/)).toHaveValue("old-one");
+    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.getByLabelText(/^Project id/)).toHaveValue("");
+    expect(screen.queryByText("Your draft was restored")).not.toBeInTheDocument();
+  });
+});
+
+describe("wizard draft", () => {
+  const vault: StoreType = {
+    key: "vault",
+    title: "Vault",
+    category: "warehouse",
+    description: "",
+    capabilities: duckdb.capabilities,
+    settings_schema: {
+      type: "object",
+      properties: {
+        host: { type: "string" },
+        password: { type: "string" },
+        users: {
+          type: "array",
+          items: { type: "object", properties: { name: { type: "string" }, api_key: { type: "string" } } },
+        },
+      },
+    },
+    transforms: null,
+    zero_config: false,
+    sandbox: null,
+  };
+  const pg: Connector = {
+    ...fileConnector,
+    key: "pg",
+    fields: [
+      { ...fileConnector.fields[0]!, name: "host", label: "Host" },
+      { ...fileConnector.fields[0]!, name: "pass", label: "Pass", kind: "password" },
+      { ...fileConnector.fields[0]!, name: "dsn", label: "DSN", secret: true },
+    ],
+  };
+  const cat: ServiceCatalog = { ...catalog, stores: [...catalog.stores, vault], connectors: [fileConnector, pg] };
+  const state = {
+    ...EMPTY_STATE,
+    id: "abc",
+    store: {
+      type: "vault",
+      name: "wh",
+      sandbox: false,
+      settings: { host: "db", password: "hunter2", users: [{ name: "ann", api_key: "k-123" }] },
+    },
+    sources: [{ uid: 7, name: "pg", connector: "pg", description: "", sandbox: false, values: { host: "h", pass: "p4ss", dsn: "postgres://u:pw@h/db" } }],
+  };
+
+  it("never stores secrets", () => {
+    saveDraft(state, cat);
+    const raw = sessionStorage.getItem(DRAFT_KEY) ?? "";
+    for (const secret of ["hunter2", "k-123", "p4ss", "pw@h"]) expect(raw).not.toContain(secret);
+    const clean = publicState(state, cat);
+    expect(clean.store?.settings).toEqual({ host: "db", users: [{ name: "ann" }] });
+    expect(clean.sources[0]?.values).toEqual({ host: "h" });
+  });
+
+  it("restores what is still installed and ignores broken or blocked storage", () => {
+    saveDraft(state, cat);
+    const back = loadDraft(cat);
+    expect(back?.id).toBe("abc");
+    expect(back?.sources[0]?.uid).toBe(7);
+    // the plugin is gone: its store and sources are dropped
+    const gone = loadDraft(catalog);
+    expect(gone?.store).toBeNull();
+    expect(gone?.sources).toEqual([]);
+
+    sessionStorage.setItem(DRAFT_KEY, "{not json");
+    expect(loadDraft(cat)).toBeNull();
+
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    expect(loadDraft(cat)).toBeNull();
+    spy.mockRestore();
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(() => saveDraft(state, cat)).not.toThrow();
+    set.mockRestore();
   });
 });
 

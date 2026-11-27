@@ -162,12 +162,12 @@ export function StoresPage() {
                 <table className="data-grid" aria-label="Stores">
                   <thead>
                     <tr>
-                      <th>Store</th>
-                      <th>Type</th>
-                      <th>Status</th>
-                      <th>Capabilities</th>
-                      <th>Location</th>
-                      <th />
+                      <th scope="col">Store</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Capabilities</th>
+                      <th scope="col">Location</th>
+                      <th scope="col"><span className="visually-hidden">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>

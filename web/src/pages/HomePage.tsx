@@ -187,13 +187,13 @@ export function HomePage() {
                   <table className="data-grid" aria-label="Projects">
                     <thead>
                       <tr>
-                        <th>Project</th>
-                        <th>Id</th>
-                        <th>Store</th>
-                        <th>Engine</th>
-                        <th>Status</th>
-                        <th>Labels</th>
-                        <th />
+                        <th scope="col">Project</th>
+                        <th scope="col">Id</th>
+                        <th scope="col">Store</th>
+                        <th scope="col">Engine</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Labels</th>
+                        <th scope="col"><span className="visually-hidden">Actions</span></th>
                       </tr>
                     </thead>
                     <tbody>

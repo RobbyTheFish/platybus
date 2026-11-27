@@ -1,9 +1,10 @@
 /** Pure logic of the create-project wizard (no React). */
 import { isApiError } from "../api/client";
-import type { ConnectorValues, ProjectCreate, ServiceCatalog, StoreType, TransformType } from "../api/types";
+import type { ConnectorField } from "../api/connections";
+import type { ConnectorValues, JsonSchema, ProjectCreate, ServiceCatalog, StoreType, TransformType } from "../api/types";
 import { toPayloadValues } from "../connections/form";
-import { toSettings, type Draft, type SchemaField } from "../plugins/schema";
-import { storeSettings, type StoreDraft } from "../stores/model";
+import { isSecretKey, schemaFields, toSettings, type Draft, type Row, type SchemaField } from "../plugins/schema";
+import { storeFields, storeSettings, type StoreDraft } from "../stores/model";
 
 export const STEPS = ["basics", "store", "transform", "ingestion", "review"] as const;
 export type Step = (typeof STEPS)[number];
@@ -165,6 +166,153 @@ export function buildCreateRequest(
       : null,
   };
   return body;
+}
+
+// --------------------------------------------------------------------------- draft
+
+/** sessionStorage key of the wizard draft (kept across reloads of the same tab). */
+export const DRAFT_KEY = "platybus.newProject.draft";
+const DRAFT_VERSION = 1;
+const SECRET_TEXT = /(password|passwd|api[_-]?key|secret|token)/i;
+
+function isSecretConnectorField(field: ConnectorField): boolean {
+  return field.secret || field.kind === "password" || isSecretKey(field.name);
+}
+
+/** Settings of a schema form without secrets (secret scalars, secret list columns, JSON mentioning one). */
+function publicDraft(fields: SchemaField[], draft: Draft): Draft {
+  const known = new Map(fields.map((f) => [f.name, f]));
+  const out: Draft = {};
+  for (const [name, value] of Object.entries(draft)) {
+    const field = known.get(name);
+    if (isSecretKey(name) || field?.kind === "secret") continue;
+    if (field?.kind === "json" && typeof value === "string" && SECRET_TEXT.test(value)) continue;
+    if (Array.isArray(value)) {
+      const columns = new Map(field?.kind === "list" ? field.columns.map((c) => [c.name, c]) : []);
+      out[name] = value.map((row) => {
+        const clean: Row = {};
+        for (const [key, cell] of Object.entries(row)) {
+          if (isSecretKey(key) || columns.get(key)?.kind === "secret") continue;
+          clean[key] = cell;
+        }
+        return clean;
+      });
+      continue;
+    }
+    out[name] = value;
+  }
+  return out;
+}
+
+/**
+ * The wizard state as it may be stored: every secret (password fields, secret settings,
+ * connector fields marked secret) is left out; the user types those again.
+ */
+export function publicState(state: WizardState, catalog: ServiceCatalog): WizardState {
+  const storeType = catalog.stores.find((t) => t.key === state.store?.type);
+  const dataset = catalog.datasets.find((d) => d.key === state.dataset?.name);
+  const datasetSchema = dataset?.options_schema ? schemaFields(dataset.options_schema as JsonSchema) : [];
+  return {
+    ...state,
+    labels: state.labels.map((l) => ({ ...l })),
+    store: state.store ? { ...state.store, settings: publicDraft(storeFields(storeType), state.store.settings) } : null,
+    sources: state.sources.map((source) => {
+      const connector = catalog.connectors.find((c) => c.key === source.connector);
+      const secret = new Set((connector?.fields ?? []).filter(isSecretConnectorField).map((f) => f.name));
+      const values: ConnectorValues = {};
+      for (const [name, value] of Object.entries(source.values)) {
+        if (!secret.has(name) && !isSecretKey(name)) values[name] = value;
+      }
+      return { ...source, values };
+    }),
+    dataset: state.dataset ? { ...state.dataset, options: publicDraft(datasetSchema, state.dataset.options) } : null,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Save the draft without secrets; storage may be unavailable (private mode, quota): ignored. */
+export function saveDraft(state: WizardState, catalog: ServiceCatalog): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ version: DRAFT_VERSION, state: publicState(state, catalog) }));
+  } catch {
+    // not persisted: the wizard still works
+  }
+}
+
+export function clearDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // nothing stored
+  }
+}
+
+/**
+ * The stored draft, checked against the catalog (store types, connectors and datasets
+ * that are no longer installed are dropped), or `null`.
+ */
+export function loadDraft(catalog: ServiceCatalog): WizardState | null {
+  let raw: string | null;
+  try {
+    raw = sessionStorage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.version !== DRAFT_VERSION || !isRecord(parsed.state)) return null;
+  const s = parsed.state;
+  const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+  const labels = Array.isArray(s.labels)
+    ? s.labels.filter(isRecord).map((l) => ({ key: str(l.key), value: str(l.value) }))
+    : [];
+  let store: StoreDraft | null = null;
+  if (isRecord(s.store) && isRecord(s.store.settings)) {
+    const type = str(s.store.type);
+    if (catalog.stores.some((t) => t.key === type)) {
+      store = { type, name: str(s.store.name), settings: s.store.settings as Draft, sandbox: s.store.sandbox === true };
+    }
+  }
+  const sources: SourceDraft[] = Array.isArray(s.sources)
+    ? s.sources
+        .filter(isRecord)
+        .filter((src) => catalog.connectors.some((c) => c.key === src.connector) && isRecord(src.values))
+        .map((src) => ({
+          uid: typeof src.uid === "number" ? src.uid : 0,
+          name: str(src.name),
+          connector: str(src.connector),
+          description: str(src.description),
+          values: src.values as ConnectorValues,
+          sandbox: src.sandbox === true,
+        }))
+    : [];
+  let dataset: DatasetDraft | null = null;
+  if (isRecord(s.dataset) && isRecord(s.dataset.options)) {
+    const name = str(s.dataset.name);
+    if (catalog.datasets.some((d) => d.key === name)) {
+      dataset = { name, schema: str(s.dataset.schema), options: s.dataset.options as Draft };
+    }
+  }
+  return {
+    title: str(s.title),
+    id: str(s.id),
+    idEdited: s.idEdited === true,
+    description: str(s.description),
+    labels,
+    template: str(s.template, EMPTY_STATE.template),
+    store,
+    transform: typeof s.transform === "string" ? s.transform : null,
+    sources,
+    dataset,
+  };
 }
 
 /** The wizard step a failed create request belongs to (where its message is shown). */

@@ -169,11 +169,11 @@ export function ConnectionsPage() {
                 <table className="data-grid" aria-label="Sources">
                   <thead>
                     <tr>
-                      <th>Name</th>
-                      <th>Type</th>
-                      <th>URL</th>
-                      <th>Last test</th>
-                      <th />
+                      <th scope="col">Name</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">URL</th>
+                      <th scope="col">Last test</th>
+                      <th scope="col"><span className="visually-hidden">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>

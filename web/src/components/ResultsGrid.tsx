@@ -76,6 +76,7 @@ export function ResultsGrid({
                 return (
                   <th
                     key={`${col.name}-${i}`}
+                    scope="col"
                     className={numeric[i] ? "num" : undefined}
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : "none"}
                   >
