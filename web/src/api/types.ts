@@ -50,3 +50,5 @@ export interface TabularResult {
 export * from "./pipelines";
 export * from "./connections";
 export * from "./plugins";
+export * from "./hub";
+export * from "./sandbox";

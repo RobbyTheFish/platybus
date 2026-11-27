@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { api } from "../client";
+import { projectApi, projectKey, useProjectId } from "../project";
 import type {
   DashboardDetail,
   DashboardSummary,
@@ -13,30 +14,33 @@ import type {
 export type FilterValues = Record<string, FilterInput>;
 
 export const dashboardKeys = {
-  list: ["dashboards"] as const,
-  detail: (id: string) => ["dashboards", id] as const,
-  widget: (id: string, widget: string, filters: FilterValues) =>
-    ["dashboards", id, "widget", widget, filters] as const,
-  options: (id: string, name: string) => ["dashboards", id, "options", name] as const,
+  list: (project: string) => projectKey(project, "dashboards"),
+  detail: (project: string, id: string) => projectKey(project, "dashboards", id),
+  widget: (project: string, id: string, widget: string, filters: FilterValues) =>
+    projectKey(project, "dashboards", id, "widget", widget, filters),
+  options: (project: string, id: string, name: string) => projectKey(project, "dashboards", id, "options", name),
 };
 
 export function useDashboards() {
+  const project = useProjectId();
   return useQuery({
-    queryKey: dashboardKeys.list,
-    queryFn: ({ signal }) => api<DashboardSummary[]>("/api/dashboards", { signal }),
+    queryKey: dashboardKeys.list(project),
+    queryFn: ({ signal }) => api<DashboardSummary[]>(projectApi(project, "/dashboards"), { signal }),
   });
 }
 
 export function useDashboard(id: string | undefined) {
+  const project = useProjectId();
   return useQuery({
-    queryKey: dashboardKeys.detail(id ?? ""),
+    queryKey: dashboardKeys.detail(project, id ?? ""),
     queryFn: ({ signal }) =>
-      api<DashboardDetail>(`/api/dashboards/${encodeURIComponent(id ?? "")}`, { signal }),
+      api<DashboardDetail>(projectApi(project, `/dashboards/${encodeURIComponent(id ?? "")}`), { signal }),
     enabled: Boolean(id),
   });
 }
 
 export function queryWidget(
+  project: string,
   dashboardId: string,
   widgetId: string,
   filters: FilterValues,
@@ -44,7 +48,10 @@ export function queryWidget(
   signal?: AbortSignal,
 ): Promise<WidgetQueryResponse> {
   return api<WidgetQueryResponse>(
-    `/api/dashboards/${encodeURIComponent(dashboardId)}/widgets/${encodeURIComponent(widgetId)}:query`,
+    projectApi(
+      project,
+      `/dashboards/${encodeURIComponent(dashboardId)}/widgets/${encodeURIComponent(widgetId)}:query`,
+    ),
     { body: { filters, force }, signal },
   );
 }
@@ -55,9 +62,10 @@ export function useWidgetQuery(
   filters: FilterValues,
   options: { enabled?: boolean; refreshMs?: number | null } = {},
 ) {
+  const project = useProjectId();
   return useQuery({
-    queryKey: dashboardKeys.widget(dashboardId, widgetId, filters),
-    queryFn: ({ signal }) => queryWidget(dashboardId, widgetId, filters, false, signal),
+    queryKey: dashboardKeys.widget(project, dashboardId, widgetId, filters),
+    queryFn: ({ signal }) => queryWidget(project, dashboardId, widgetId, filters, false, signal),
     enabled: options.enabled ?? true,
     refetchInterval: options.refreshMs ?? false,
     placeholderData: (previous) => previous,
@@ -66,29 +74,34 @@ export function useWidgetQuery(
 
 /** Re-run every widget of a dashboard bypassing the server cache. */
 export function useForceRefresh(dashboardId: string) {
+  const project = useProjectId();
   const client = useQueryClient();
   return useCallback(
     async (widgetIds: string[], filters: FilterValues) => {
       await Promise.allSettled(
         widgetIds.map((widgetId) =>
           client.fetchQuery({
-            queryKey: dashboardKeys.widget(dashboardId, widgetId, filters),
-            queryFn: ({ signal }) => queryWidget(dashboardId, widgetId, filters, true, signal),
+            queryKey: dashboardKeys.widget(project, dashboardId, widgetId, filters),
+            queryFn: ({ signal }) => queryWidget(project, dashboardId, widgetId, filters, true, signal),
             staleTime: 0,
           }),
         ),
       );
     },
-    [client, dashboardId],
+    [client, project, dashboardId],
   );
 }
 
 export function useFilterOptions(dashboardId: string, name: string, enabled: boolean) {
+  const project = useProjectId();
   return useQuery({
-    queryKey: dashboardKeys.options(dashboardId, name),
+    queryKey: dashboardKeys.options(project, dashboardId, name),
     queryFn: ({ signal }) =>
       api<FilterOptions>(
-        `/api/dashboards/${encodeURIComponent(dashboardId)}/filters/${encodeURIComponent(name)}/options`,
+        projectApi(
+          project,
+          `/dashboards/${encodeURIComponent(dashboardId)}/filters/${encodeURIComponent(name)}/options`,
+        ),
         { signal },
       ),
     enabled,

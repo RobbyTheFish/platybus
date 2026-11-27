@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { useDashboard, useForceRefresh } from "../api/hooks/dashboards";
+import { useProjectPath } from "../api/project";
 import type { FilterInput } from "../api/types";
 import { FilterBar } from "../dashboards/FilterBar";
 import { encodeFilter, filtersFromParams } from "../dashboards/filters";
@@ -11,6 +12,7 @@ import { PageHeader } from "../components/Layout";
 import { QueryState, Skeleton } from "../components/States";
 
 export function DashboardView() {
+  const path = useProjectPath();
   const { id = "" } = useParams();
   const dashboard = useDashboard(id);
   const [params, setParams] = useSearchParams();
@@ -71,7 +73,7 @@ export function DashboardView() {
             <PageHeader
               title={dash.title}
               subtitle={dash.description ?? undefined}
-              breadcrumb={<Link to="/dashboards?provider=native">Dashboards</Link>}
+              breadcrumb={<Link to={path("/dashboards?provider=native")}>Dashboards</Link>}
               actions={
                 <>
                   {dash.refresh ? (

@@ -66,10 +66,17 @@ partner: s3://partner-bucket/exports?endpoint=https://s3.example.com&region=eu-1
 
 ## Web UI
 
-`platybus up --lite` serves the UI at <http://localhost:8765>: **Dashboards** (YAML + SQL,
-filters, auto-refresh), **Catalog** (schemas, tables, columns, snapshots, data preview),
-**SQL editor** (Monaco with catalog autocompletion, cancel, CSV/Parquet export, history),
-**Pipelines & runs**, **Connections** and **Plugins** — compact, in light and dark themes.
+`platybus up` serves a cloud-console-style UI at <http://localhost:8765> (guide:
+[docs/ui.md](docs/ui.md)). The hub home lists **projects**; **Create project** is a wizard
+(basics → store → transform engine → sources and sample data → review). Inside a project
+(`/p/<id>/…`) the left navigation follows the planes: **Ingestion** (sources, ingestion jobs
+built by picking tables and load modes), **Transform** (models with raw and compiled SQL,
+engine switch, pipelines, runs with steps and logs), **Store** (stores with capabilities,
+catalog with snapshots and "query this version"), then the **SQL editor**, **Dashboards**
+(YAML + SQL, filters, auto-refresh), **Sample data**, **Files** (the project as code in a
+Monaco editor) and **Settings**. Hub pages: **Sandbox** (local test containers) and
+**Services** (what is installed). `platybus up --lite` inside a project directory serves just
+that project. Compact, in light and dark themes, down to phone width.
 
 ```yaml
 # dashboards/sales.yml
@@ -109,13 +116,23 @@ platybus sql "select count(*) from shop.public.orders"
 
 Everything below is also plain YAML in the project, so the UI and the files stay interchangeable.
 
-- **Connections → Add connection.** Pick a connector (each one comes from an installed
+- **Create project.** Every choice comes from the service catalog of installed plugins: store
+  types (with their capabilities and a "Use sandbox" preset where one exists), transform
+  engines (those the store cannot run are disabled), connectors, sample datasets. The store
+  must open or nothing is created; unreachable sources and a failed sample load are reported
+  on the result screen.
+- **Stores.** Add a store (its name is its SQL catalog: `name.schema.table`), test it, make
+  it primary, or detach it (data stays where it is).
+- **Ingestion jobs.** Pick a source, tick tables or files (or add a query/path), choose per
+  target `full`, `append`, `incremental` (cursor) or `merge` (key), a schedule and a name;
+  the job is saved as `pipelines/<name>.yml` and can be run at once and edited later.
+- **Sources → Add source.** Pick a connector (each one comes from an installed
   plugin), fill in the generated form and save; the connection is tested right away and can
   be browsed or queried from the SQL editor. Passwords and keys typed into the form go to the
   project's `.env` — `connections.yml` only gets a `${ENV}` reference and the UI never shows
   them again. A raw URL can be entered instead ("Advanced"). Test, Browse and Delete are on
   every row; deleting leaves the secrets in `.env`.
-- **Plugins.** Connectors, transform engines and dashboard providers are plugins. The page
+- **Settings → Plugins.** Connectors, transform engines and dashboard providers are plugins. The page
   lists what is installed (package, version, state), lets you choose the **transform engine**
   for the next pipeline runs, enable and order the **dashboard providers**, and edit each
   plugin's settings in a form generated from its schema. Changes are saved to `plugins.yml`.

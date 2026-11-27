@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { useProjectPath } from "../api/project";
+
 import {
   useConnections,
   useConnectors,
@@ -112,6 +114,7 @@ export function ConnectionsPage() {
   const test = useTestConnection();
   const remove = useDeleteConnection();
   const navigate = useNavigate();
+  const path = useProjectPath();
   const [results, setResults] = useState<Record<string, TestState>>({});
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState<string | null>(null);
@@ -135,18 +138,19 @@ export function ConnectionsPage() {
 
   const addButton = (
     <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-      <Icon name="plus" /> Add connection
+      <Icon name="plus" /> Add source
     </button>
   );
 
   return (
     <div className="page">
       <PageHeader
-        title="Connections"
+        title="Sources"
         subtitle={
           <>
-            External sources and stores (<code>connections.yml</code>). Connectors come from{" "}
-            <Link to="/plugins">plugins</Link>.
+            External systems this project reads from: databases, object stores, files (
+            <code>connections.yml</code>). Load them into the store with{" "}
+            <Link to={path("/ingestion")}>ingestion jobs</Link>.
           </>
         }
         actions={connections.data && connections.data.length > 0 ? addButton : null}
@@ -154,15 +158,15 @@ export function ConnectionsPage() {
       <QueryState query={connections} feature="Connections">
         {(items) =>
           items.length === 0 ? (
-            <EmptyState title="No connections yet">
-              Connect a database, an object store or a folder of files to query it with SQL and load it in
-              pipelines.
+            <EmptyState title="No sources yet">
+              Connect a database, an object store or a folder of files, then create an ingestion job to load
+              it into the project&apos;s store.
               <div className="empty-actions">{addButton}</div>
             </EmptyState>
           ) : (
             <div className="panel panel-flush">
               <div className="grid-scroll">
-                <table className="data-grid" aria-label="Connections">
+                <table className="data-grid" aria-label="Sources">
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -207,7 +211,7 @@ export function ConnectionsPage() {
             return next;
           });
         }}
-        onQuery={(name) => navigate("/sql", { state: { sql: starterSql(name) } })}
+        onQuery={(name) => navigate(path("/sql"), { state: { sql: starterSql(name) } })}
         onBrowse={(name) => {
           setAdding(false);
           setBrowsing(name);
@@ -216,7 +220,7 @@ export function ConnectionsPage() {
       <BrowseDialog name={browsing} onClose={() => setBrowsing(null)} />
       <ConfirmDialog
         open={deleting !== null}
-        title="Delete connection"
+        title="Delete source"
         confirmLabel="Delete"
         danger
         pending={remove.isPending}

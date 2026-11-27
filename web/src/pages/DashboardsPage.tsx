@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 
 import { isApiError } from "../api/client";
+import { useProjectPath } from "../api/project";
 import { useDashboards } from "../api/hooks/dashboards";
 import { useDashboardProviders, useProviderDashboards } from "../api/hooks/plugins";
 import type { DashboardProvider } from "../api/types";
@@ -22,13 +23,14 @@ const cardSkeleton = (
 
 /** Dashboards as code, served by the `native` dashboards plugin. */
 function NativeDashboards() {
+  const path = useProjectPath();
   const dashboards = useDashboards();
   if (isApiError(dashboards.error) && dashboards.error.isMissingEndpoint) {
     return (
       <EmptyState title="Native dashboards are not installed">
         The built-in dashboards come from the <code>native</code> plugin, which this server does not have.
         Install it (<code>pip install &apos;platybus[standard]&apos;</code>) or pick another provider on the{" "}
-        <Link to="/plugins">Plugins</Link> page.
+        <Link to={path("/settings/plugins")}>Plugins</Link> page.
       </EmptyState>
     );
   }
@@ -44,7 +46,7 @@ function NativeDashboards() {
             {items.map((d) => (
               <Link
                 key={d.id}
-                to={`/dashboards/${encodeURIComponent(d.id)}`}
+                to={path(`/dashboards/${encodeURIComponent(d.id)}`)}
                 className={`card card-link${d.error ? " card-error" : ""}`}
               >
                 <div className="card-title">
@@ -72,6 +74,7 @@ function NativeDashboards() {
 
 /** Shown for a provider that is enabled but cannot start (usually: no settings yet). */
 function NotConfigured({ provider }: { provider: DashboardProvider }) {
+  const path = useProjectPath();
   return (
     <EmptyState title={`${provider.title} is not configured`}>
       <p>
@@ -79,7 +82,7 @@ function NotConfigured({ provider }: { provider: DashboardProvider }) {
       </p>
       {provider.error ? <pre className="card-error-text">{provider.error}</pre> : null}
       <div className="empty-actions">
-        <Link className="btn btn-primary" to={`/plugins?configure=${encodeURIComponent(provider.name)}`}>
+        <Link className="btn btn-primary" to={path(`/settings/plugins?configure=${encodeURIComponent(provider.name)}`)}>
           <Icon name="settings" /> Configure {provider.title}
         </Link>
       </div>
@@ -89,6 +92,7 @@ function NotConfigured({ provider }: { provider: DashboardProvider }) {
 
 /** Dashboards of an external tool (Superset, Redash, …) shown as web views. */
 function WebviewDashboards({ provider }: { provider: DashboardProvider }) {
+  const path = useProjectPath();
   const entries = useProviderDashboards(provider.name);
   const home = safeHttpUrl(provider.home_url);
   return (
@@ -97,7 +101,7 @@ function WebviewDashboards({ provider }: { provider: DashboardProvider }) {
         items.length === 0 ? (
           <EmptyState title={`No dashboards from ${provider.title}`}>
             {provider.title} returned no dashboards. List them by hand in the provider&apos;s settings (
-            <Link to={`/plugins?configure=${encodeURIComponent(provider.name)}`}>Plugins</Link>) when its API is
+            <Link to={path(`/settings/plugins?configure=${encodeURIComponent(provider.name)}`)}>Plugins</Link>) when its API is
             not reachable from the Platybus server.
           </EmptyState>
         ) : (
@@ -115,7 +119,7 @@ function WebviewDashboards({ provider }: { provider: DashboardProvider }) {
                 ) : (
                   <Link
                     key={d.id}
-                    to={`/dashboards/p/${encodeURIComponent(provider.name)}/${encodeURIComponent(d.id)}`}
+                    to={path(`/dashboards/p/${encodeURIComponent(provider.name)}/${encodeURIComponent(d.id)}`)}
                     className="card card-link"
                   >
                     <div className="card-title">
@@ -173,6 +177,7 @@ function ProviderTabs({
 }
 
 export function DashboardsPage() {
+  const path = useProjectPath();
   const providers = useDashboardProviders();
   const [params, setParams] = useSearchParams();
 
@@ -191,7 +196,7 @@ export function DashboardsPage() {
       <EmptyState title="No dashboard provider is enabled">
         Dashboards come from plugins — the native YAML dashboards, or web views of Superset and Redash.
         <div className="empty-actions">
-          <Link className="btn btn-primary" to="/plugins">
+          <Link className="btn btn-primary" to={path("/settings/plugins")}>
             <Icon name="plugin" /> Open plugins
           </Link>
         </div>

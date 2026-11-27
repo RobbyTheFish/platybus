@@ -1,11 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PipelineSummary, RunDetail, RunSummary } from "../api/types";
+import { inProject, json, mockApi, renderApp } from "../test/utils";
 import { PipelinesPage, RunDetailPage } from "./PipelinesPage";
 
 const run: RunSummary = {
@@ -32,21 +32,13 @@ const pipelines: PipelineSummary[] = [
   },
 ];
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status });
-}
-
 function renderAt(path: string, element: ReactNode, route: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path={route} element={element} />
-          <Route path="/runs/:id" element={<div>run page</div>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+  return renderApp(
+    <Routes>
+      <Route path={`/p/test${route}`} element={element} />
+      <Route path="/p/test/runs/:id" element={<div>run page</div>} />
+    </Routes>,
+    inProject(path),
   );
 }
 
@@ -54,31 +46,31 @@ describe("pipelines UI", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("lists pipelines and runs, and starts a run", async () => {
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/pipelines") return json(pipelines);
-      if (url.startsWith("/api/runs")) return json([run]);
-      if (url === "/api/pipelines/jaffle:run" && init?.method === "POST") {
+    const calls = mockApi((call) => {
+      if (call.path === "/api/pipelines") return json(pipelines);
+      if (call.path.startsWith("/api/runs")) return json([run]);
+      if (call.path === "/api/pipelines/jaffle:run" && call.method === "POST") {
         return json({ run_id: "r2", pipeline: "jaffle", status: "queued" }, 202);
       }
-      return json({ detail: "Not Found" }, 404);
+      return undefined;
     });
-    vi.stubGlobal("fetch", fetchMock);
     renderAt("/pipelines", <PipelinesPage />, "/pipelines");
 
     expect(await screen.findByText("Demo pipeline")).toBeInTheDocument();
     expect(screen.getByText("0 * * * *")).toBeInTheDocument();
     // the active transform engine is shown and links to where it is chosen
     const engine = screen.getByRole("link", { name: /transform: dbt/ });
-    expect(engine).toHaveAttribute("href", "/plugins");
+    expect(engine).toHaveAttribute("href", "/p/test/settings");
     expect(screen.getByText(/3 seeds · 0 extract · 5 models · 2 checks/)).toBeInTheDocument();
     expect(await screen.findByText("check failed: unique(day)")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /Run now/ }));
     expect(await screen.findByText("run page")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.raw).toBe("/api/projects/test/pipelines/jaffle:run");
   });
 
   it("explains when the pipelines API is not available", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json({ detail: "Not Found" }, 404)));
+    mockApi(() => undefined);
     renderAt("/pipelines", <PipelinesPage />, "/pipelines");
     expect(await screen.findByText(/not available on this server/)).toBeInTheDocument();
   });
@@ -93,7 +85,7 @@ describe("pipelines UI", () => {
       ],
       log: "10:00:00 start\n10:00:05 failed",
     };
-    vi.stubGlobal("fetch", vi.fn(async () => json(detail)));
+    mockApi((call) => (call.path === "/api/runs/r1" ? json(detail) : undefined));
     renderAt("/runs/r1", <RunDetailPage />, "/runs/:id");
     expect(await screen.findByText("marts.orders")).toBeInTheDocument();
     expect(screen.getByText("2 duplicates")).toBeInTheDocument();

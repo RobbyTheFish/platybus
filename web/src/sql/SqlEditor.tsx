@@ -6,6 +6,7 @@ import { cssPx, cssVar } from "../theme/chartTheme";
 import { useTheme } from "../theme/context";
 import { completionEntries, type CompletionKind } from "./completion";
 import { monaco, type Monaco } from "./monaco";
+import { defineThemes } from "./themes";
 
 // Completion reads the latest catalog through this module-level reference, so the
 // provider is registered once for all editor instances.
@@ -47,27 +48,6 @@ function registerCompletion(m: Monaco) {
       return { suggestions };
     },
   });
-}
-
-/** Monaco themes derived from the app's CSS tokens. */
-function defineThemes(m: Monaco) {
-  const color = (name: string, fallback: string) => cssVar(name) || fallback;
-  for (const mode of ["light", "dark"] as const) {
-    // tokens of the *current* document theme are read; each theme is (re)defined on switch
-    if (document.documentElement.dataset.theme !== mode) continue;
-    m.editor.defineTheme(`platybus-${mode}`, {
-      base: mode === "dark" ? "vs-dark" : "vs",
-      inherit: true,
-      rules: [],
-      colors: {
-        "editor.background": color("--surface", mode === "dark" ? "#1a1a19" : "#fcfcfb"),
-        "editor.foreground": color("--text", mode === "dark" ? "#ffffff" : "#0b0b0b"),
-        "editorLineNumber.foreground": color("--chart-label", "#898781"),
-        "editorGutter.background": color("--surface", mode === "dark" ? "#1a1a19" : "#fcfcfb"),
-        "editor.lineHighlightBackground": color("--surface-2", mode === "dark" ? "#232322" : "#f0efec"),
-      },
-    });
-  }
 }
 
 export function SqlEditor({

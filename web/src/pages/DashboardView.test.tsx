@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ProjectContext } from "../api/project";
 import type { DashboardDetail, WidgetQueryResponse } from "../api/types";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { DashboardView } from "./DashboardView";
@@ -71,7 +72,7 @@ describe("DashboardView", () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
         calls.push({ url, body });
-        if (url === "/api/dashboards/sales") return json(detail);
+        if (url === "/api/projects/shop/dashboards/sales") return json(detail);
         if (url.includes("revenue:query")) {
           const res: WidgetQueryResponse = {
             widget_id: "revenue",
@@ -93,10 +94,12 @@ describe("DashboardView", () => {
     render(
       <ThemeProvider>
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={["/dashboards/sales?status=shipped"]}>
-            <Routes>
-              <Route path="/dashboards/:id" element={<DashboardView />} />
-            </Routes>
+          <MemoryRouter initialEntries={["/p/shop/dashboards/sales?status=shipped"]}>
+            <ProjectContext.Provider value="shop">
+              <Routes>
+                <Route path="/p/shop/dashboards/:id" element={<DashboardView />} />
+              </Routes>
+            </ProjectContext.Provider>
           </MemoryRouter>
         </QueryClientProvider>
       </ThemeProvider>,
@@ -110,6 +113,8 @@ describe("DashboardView", () => {
     expect(screen.getByLabelText("period")).toHaveValue("all_time");
     expect(screen.getByText(/every 5m/)).toBeInTheDocument();
     const query = calls.find((c) => c.url.includes("revenue:query"));
+    // every request of the page is scoped to its project
+    expect(calls.every((c) => c.url.startsWith("/api/projects/shop/"))).toBe(true);
     expect(query?.body).toEqual({ filters: { status: "shipped" }, force: false });
     expect(calls.some((c) => c.url.includes("note:query"))).toBe(false);
   });
