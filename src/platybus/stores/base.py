@@ -84,14 +84,19 @@ class TableWriter(Protocol):
     """Optional part of a store backend: its own way to (re)create a table from a query.
 
     A store implements it when plain ``CREATE [OR REPLACE] TABLE ... AS`` is not enough,
-    e.g. to cast column types the format cannot hold or to swap a rebuilt table in with
-    a rename. :func:`platybus.etl.sql.create_table_as` delegates to it.
+    e.g. to cast column types the format cannot hold or to replace a table atomically by
+    other means (Iceberg: one catalog commit). :func:`platybus.etl.sql.create_table_as`
+    delegates to it.
     """
 
     def create_table_as(
         self, con: duckdb.DuckDBPyConnection, schema: str, name: str, select_sql: str
     ) -> None:
-        """Create ``schema.name`` from ``select_sql``, replacing an existing table."""
+        """Create ``schema.name`` from ``select_sql``, replacing an existing table.
+
+        Failures are raised as :class:`duckdb.Error` (with secrets redacted), whatever
+        does the work, so ETL reports them like any failing statement.
+        """
         ...
 
 
