@@ -114,4 +114,4 @@ and `platybus_meta` (runs, watermarks, dashboard cache metadata).
 
 ## Decisions
 
-See [adr/](adr/).
+See [adr/](adr/README.md).
