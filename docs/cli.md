@@ -202,6 +202,47 @@ Choose the project's transform engine and dashboard providers; writes `plugins.y
 platybus plugins use --transform sql --dashboards native --dashboards superset
 ```
 
+## `platybus sandbox`
+
+Local containers (S3, Postgres, ClickHouse, ... from plugins) that store and connector
+sandbox presets point at; one compose project per machine, ports on 127.0.0.1 only.
+Works inside or outside a hub, with or without a running server. Needs Docker. See
+[sandbox.md](sandbox.md).
+
+| Command | Description |
+|---|---|
+| `sandbox up [SERVICE...] [--wait/--no-wait]` | Start the services (default: all) with their dependencies; waits until healthy and seeded unless `--no-wait` |
+| `sandbox down [--volumes]` | Stop and remove the containers; `--volumes` also deletes the sandbox data |
+| `sandbox status [--json]` | Services, state, ports and contributing plugin; exit code `2` if Docker is unavailable |
+| `sandbox logs SERVICE [-n N]` | Last `N` (default 100) log lines of a service and its init containers, credentials redacted |
+
+```bash
+platybus sandbox up s3 postgres
+platybus projects create shop --store ducklake --sandbox --template demo
+platybus sandbox down --volumes
+```
+
+## `platybus datasets [--json]`
+
+List the installed sample datasets with their tables, default schema, size and options.
+See [datasets.md](datasets.md).
+
+### `platybus datasets load NAME`
+
+Load a sample dataset into the project's primary store (through the running server if
+any). Existing tables of the dataset in the target schema are replaced.
+
+| Option | Description |
+|---|---|
+| `--schema S` | Target schema (default: the dataset's own, e.g. `tpch`) |
+| `--set key=value` | Dataset option, repeatable (e.g. `--set scale=0.1`); invalid options exit 1 |
+| `--json` | Print the result (`dataset`, `store`, `schema`, `tables`, `elapsed_ms`) as JSON |
+
+```bash
+platybus datasets load tpch --set scale=0.1
+platybus -P shop datasets load web_events --set days=7 --set users=200 --schema clicks
+```
+
 ## `platybus dev schema`
 
 Export JSON Schema for `platybus.yml`, `connections.yml` and spec files. Without `--out`

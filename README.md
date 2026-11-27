@@ -18,7 +18,7 @@ starts like `dbt` or `airflow standalone`, and everything else — connectors, t
 engine, dashboards — is a [plugin](docs/plugins/README.md) you add only if you need it:
 
 ```bash
-uv tool install "platybus[standard]"   # core + dbt, native dashboards, postgres, files
+uv tool install "platybus[standard]"   # core + dbt, native dashboards, postgres, files, samples
 platybus init my-lake && cd my-lake
 platybus up --lite          # no Docker: local storage + SQLite catalog
 # or
@@ -55,6 +55,7 @@ SQL engine.
 - **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `s3://`, `gs://`, `https://…csv|parquet`.
 - **ETL as code** — YAML pipelines (full / append / incremental / merge), models built by [dbt](docs/plugins/dbt.md) (default) or a lightweight dbt-style SQL engine, checks, cron schedules.
 - **Dashboards as code** — YAML + SQL, rendered with ECharts; or your existing Superset / Redash as [web views](docs/plugins/webview-dashboards.md); SQL editor and catalog browser in the web UI.
+- **Sandbox and sample data** — `platybus sandbox up` starts local S3, Postgres and ClickHouse containers that stores and connectors can point at with one switch ([docs/sandbox.md](docs/sandbox.md)); `platybus datasets load tpch` fills a project with TPC-H, jaffle shop, web events or taxi trips ([docs/datasets.md](docs/datasets.md)).
 - **Modular** — connectors, transform engines and dashboard providers are plugins, picked per project (`platybus plugins`, or the Plugins page). See [docs/plugins](docs/plugins/README.md).
 
 ```yaml

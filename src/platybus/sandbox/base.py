@@ -36,6 +36,9 @@ class SandboxInit:
     #: Text files written next to the compose file and mounted read-only at ``/init``:
     #: file name -> content (e.g. a SQL script).
     files: dict[str, str] = field(default_factory=dict)
+    #: Overrides the image's ``ENTRYPOINT`` (``None`` keeps it), for images whose
+    #: entrypoint does not simply run the given command.
+    entrypoint: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

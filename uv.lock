@@ -18,6 +18,7 @@ members = [
     "platybus-mysql",
     "platybus-postgres",
     "platybus-redash",
+    "platybus-samples",
     "platybus-sqlite",
     "platybus-sqlmodels",
     "platybus-superset",
@@ -1495,6 +1496,7 @@ all = [
     { name = "platybus-mysql" },
     { name = "platybus-postgres" },
     { name = "platybus-redash" },
+    { name = "platybus-samples" },
     { name = "platybus-sqlite" },
     { name = "platybus-sqlmodels" },
     { name = "platybus-superset" },
@@ -1523,6 +1525,9 @@ postgres = [
 redash = [
     { name = "platybus-redash" },
 ]
+samples = [
+    { name = "platybus-samples" },
+]
 sql = [
     { name = "platybus-sqlmodels" },
 ]
@@ -1534,6 +1539,7 @@ standard = [
     { name = "platybus-dbt" },
     { name = "platybus-files" },
     { name = "platybus-postgres" },
+    { name = "platybus-samples" },
 ]
 superset = [
     { name = "platybus-superset" },
@@ -1578,6 +1584,9 @@ requires-dist = [
     { name = "platybus-postgres", marker = "extra == 'standard'", editable = "plugins/platybus-postgres" },
     { name = "platybus-redash", marker = "extra == 'all'", editable = "plugins/platybus-redash" },
     { name = "platybus-redash", marker = "extra == 'redash'", editable = "plugins/platybus-redash" },
+    { name = "platybus-samples", marker = "extra == 'all'", editable = "plugins/platybus-samples" },
+    { name = "platybus-samples", marker = "extra == 'samples'", editable = "plugins/platybus-samples" },
+    { name = "platybus-samples", marker = "extra == 'standard'", editable = "plugins/platybus-samples" },
     { name = "platybus-sqlite", marker = "extra == 'all'", editable = "plugins/platybus-sqlite" },
     { name = "platybus-sqlite", marker = "extra == 'sqlite'", editable = "plugins/platybus-sqlite" },
     { name = "platybus-sqlmodels", marker = "extra == 'all'", editable = "plugins/platybus-sqlmodels" },
@@ -1594,7 +1603,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.15" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
-provides-extras = ["all", "clickhouse", "dashboards", "dbt", "files", "iceberg", "mysql", "postgres", "redash", "sql", "sqlite", "standard", "superset"]
+provides-extras = ["all", "clickhouse", "dashboards", "dbt", "files", "iceberg", "mysql", "postgres", "redash", "samples", "sql", "sqlite", "standard", "superset"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1699,6 +1708,17 @@ requires-dist = [{ name = "platybus", editable = "." }]
 name = "platybus-redash"
 version = "0.1.0.dev0"
 source = { editable = "plugins/platybus-redash" }
+dependencies = [
+    { name = "platybus" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "platybus", editable = "." }]
+
+[[package]]
+name = "platybus-samples"
+version = "0.1.0.dev0"
+source = { editable = "plugins/platybus-samples" }
 dependencies = [
     { name = "platybus" },
 ]

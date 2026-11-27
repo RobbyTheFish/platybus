@@ -12,7 +12,7 @@ from typer import _click
 from typer.core import TyperGroup
 
 from platybus import __version__
-from platybus.cli import connect, dev, stores
+from platybus.cli import connect, datasets, dev, sandbox, stores
 from platybus.cli import hub as hub_cli
 from platybus.cli import plugins as plugins_cli
 from platybus.cli._output import console, report_error, state
@@ -93,6 +93,8 @@ app.add_typer(hub_cli.hub_app, name="hub")
 app.add_typer(hub_cli.projects_app, name="projects")
 app.add_typer(stores.app, name="stores")
 app.add_typer(connect.app, name="connect")
+app.add_typer(sandbox.app, name="sandbox")
+app.add_typer(datasets.app, name="datasets")
 app.add_typer(plugins_cli.app, name="plugins")
 app.add_typer(dev.app, name="dev")
 
