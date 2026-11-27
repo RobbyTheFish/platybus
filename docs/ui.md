@@ -55,7 +55,10 @@ Every address is a deep link and survives a refresh. Old single-project addresse
 
 If the server rejects the request, the wizard goes back to the step the error belongs to and
 shows the message there (field errors next to the field). Going back and forth — also with
-the browser's back/forward buttons — keeps what was typed; reloading the page starts over.
+the browser's back/forward buttons — keeps what was typed. The draft is also kept in the
+tab's `sessionStorage`, so a reload restores it ("Start over" discards it); passwords and other
+secret fields are never stored and have to be typed again. Creating the project or "Cancel"
+clears the draft.
 The result screen shows the store check, each source check (an unreachable source is a
 warning: it is saved anyway), the sample load or its error, and the next steps.
 

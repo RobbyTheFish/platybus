@@ -21,11 +21,14 @@ import { StoreSettingsForm, StoreTypeCards } from "../stores/StoreSettings";
 import { categoryTitle, newStoreDraft, storeServerErrors, validateStore } from "../stores/model";
 import {
   buildCreateRequest,
+  clearDraft,
   compatibleTransforms,
   EMPTY_STATE,
   errorStep,
   labelErrors,
+  loadDraft,
   pickTransform,
+  saveDraft,
   STEP_TITLES,
   STEPS,
   suggestId,
@@ -765,7 +768,14 @@ function Wizard({ catalog }: { catalog: ServiceCatalog }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const create = useCreateProject();
-  const [state, setState] = useState<WizardState>(EMPTY_STATE);
+  // a reload keeps what was typed (secrets excepted): the draft lives in sessionStorage
+  const [restored] = useState(() => loadDraft(catalog));
+  const [state, setState] = useState<WizardState>(() => {
+    if (!restored) return EMPTY_STATE;
+    nextUid = Math.max(nextUid, ...restored.sources.map((s) => s.uid + 1));
+    return restored;
+  });
+  const [restoredNotice, setRestoredNotice] = useState(restored !== null);
   /** Steps whose errors are shown (visited and left with "Next", or failed on the server). */
   const [shown, setShown] = useState<Set<Step>>(new Set());
   const [serverError, setServerError] = useState<{ step: Step; error: unknown } | null>(null);
@@ -787,6 +797,19 @@ function Wizard({ catalog }: { catalog: ServiceCatalog }) {
       transform: pickTransform(s.transform, first, catalog.transforms),
     }));
   }, [catalog, state.store]);
+
+  useEffect(() => {
+    if (!created) saveDraft(state, catalog);
+  }, [state, catalog, created]);
+
+  const startOver = () => {
+    clearDraft();
+    setState(EMPTY_STATE);
+    setShown(new Set());
+    setServerError(null);
+    setRestoredNotice(false);
+    go("basics");
+  };
 
   const patch: Patch = (p) => {
     setState((s) => ({ ...s, ...p }));
@@ -828,6 +851,7 @@ function Wizard({ catalog }: { catalog: ServiceCatalog }) {
     const ds = catalog.datasets.find((d) => d.key === state.dataset?.name);
     create.mutate(buildCreateRequest(state, catalog, datasetFields(ds)), {
       onSuccess: (result) => {
+        clearDraft();
         setCreated(result);
         setParams({ step: "done" }, { replace: true });
       },
@@ -875,6 +899,26 @@ function Wizard({ catalog }: { catalog: ServiceCatalog }) {
         })}
       </ol>
       <div className="wizard-body">
+        {restoredNotice ? (
+          <div className="notice" role="status">
+            <div className="notice-title">
+              <Icon name="history" /> Your draft was restored
+              <span className="toolbar-spacer" />
+              <button type="button" className="btn btn-xs" onClick={startOver}>
+                Start over
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost btn-icon"
+                aria-label="Dismiss"
+                onClick={() => setRestoredNotice(false)}
+              >
+                <Icon name="close" size={11} />
+              </button>
+            </div>
+            <p className="notice-text small">Passwords and other secrets are never kept: type them again.</p>
+          </div>
+        ) : null}
         {server ? <ServerError error={server} /> : null}
         {step === "basics" ? <BasicsStep state={state} patch={patch} errors={errors} catalog={catalog} /> : null}
         {step === "store" ? <StoreStep state={state} patch={patch} errors={errors} catalog={catalog} /> : null}
@@ -903,7 +947,14 @@ function Wizard({ catalog }: { catalog: ServiceCatalog }) {
         ) : null}
       </div>
       <div className="wizard-actions">
-        <button type="button" className="btn" onClick={() => (index > 0 ? go(STEPS[index - 1] as Step) : navigate("/"))}>
+        <button type="button" className="btn" onClick={() => {
+            if (index > 0) {
+              go(STEPS[index - 1] as Step);
+              return;
+            }
+            clearDraft();
+            navigate("/");
+          }}>
           {index > 0 ? (
             <>
               <Icon name="chevronLeft" /> Back
