@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
+import threading
+from collections import deque
 from typing import Any
 
 import structlog
@@ -16,10 +19,39 @@ import structlog
 _configured = False
 
 
+#: Recent log lines of this process (``read_server_log`` falls back to them when the
+#: server does not write a log file, e.g. ``platybus up --lite`` in the foreground).
+RECENT_LINES = 2000
+_recent: deque[str] = deque(maxlen=RECENT_LINES)
+_recent_lock = threading.Lock()
+_partial: list[str] = []
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def recent_lines() -> list[str]:
+    """The last log lines written by this process (ANSI colors removed)."""
+    with _recent_lock:
+        return list(_recent)
+
+
+def _remember(text: str) -> None:
+    with _recent_lock:
+        _partial.append(text)
+        if "\n" not in text:
+            return
+        joined = "".join(_partial)
+        _partial.clear()
+        *complete, rest = joined.split("\n")
+        if rest:
+            _partial.append(rest)
+        _recent.extend(_ANSI.sub("", line) for line in complete if line.strip())
+
+
 class _Stderr:
     """Resolves ``sys.stderr`` on every write (it may be swapped/closed, e.g. in tests)."""
 
     def write(self, text: str) -> int:
+        _remember(text)
         return sys.stderr.write(text)
 
     def flush(self) -> None:

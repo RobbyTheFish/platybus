@@ -1,0 +1,45 @@
+[project]
+name = "platybus-assistant"
+version = "0.1.0"  # x-release-please-version
+description = "Platybus plugin: LLM providers (Anthropic, OpenAI-compatible, Ollama) for the project assistant."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yaroslav Ozerov" }]
+requires-python = ">=3.12"
+keywords = ["platybus", "platybus-plugin", "llm", "assistant", "anthropic", "openai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Typing :: Typed",
+]
+dependencies = [
+    "platybus>=0.1.0",  # x-release-please-version
+    "anthropic>=2.14,<3",
+    "openai>=3.60,<4",
+]
+
+[project.urls]
+Homepage = "https://github.com/RobbyTheFish/platybus"
+Documentation = "https://robbythefish.github.io/platybus/"
+Repository = "https://github.com/RobbyTheFish/platybus"
+Issues = "https://github.com/RobbyTheFish/platybus/issues"
+Changelog = "https://github.com/RobbyTheFish/platybus/blob/main/CHANGELOG.md"
+
+[project.entry-points."platybus.plugins"]
+assistant = "platybus_assistant:plugin"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/platybus_assistant"]
+
+[tool.uv.sources]
+platybus = { workspace = true }

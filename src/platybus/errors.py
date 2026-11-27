@@ -120,3 +120,16 @@ class DeployError(PlatybusError):
     """Starting, stopping or inspecting a deployment failed."""
 
     code = "deploy_error"
+
+
+class AssistantNotConfiguredError(InvalidRequestError):
+    """The project assistant is disabled or has no usable LLM provider."""
+
+    code = "assistant_not_configured"
+
+
+class AssistantError(PlatybusError):
+    """The LLM provider failed (network, authentication, rate limit, bad response)."""
+
+    code = "assistant_error"
+    status_code = 502

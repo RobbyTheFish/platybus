@@ -24,13 +24,14 @@ from platybus.connectors.base import Connector
 if TYPE_CHECKING:
     from fastapi import APIRouter
 
+    from platybus.assistant.base import AssistantProviderSpec
     from platybus.datasets import DatasetSpec
     from platybus.plugins.dashboards import DashboardProvider, ProviderContext
     from platybus.plugins.transform import TransformEngine
     from platybus.sandbox.base import SandboxService
     from platybus.stores.base import SandboxPreset, StoreSpec
 
-PluginKind = Literal["connector", "transform", "dashboards", "store", "datasets"]
+PluginKind = Literal["connector", "transform", "dashboards", "store", "datasets", "assistant"]
 FieldKind = Literal["text", "number", "password", "select", "checkbox"]
 
 #: Where a form value goes in the connection URL (see :func:`platybus.plugins.forms.build_url`).
@@ -106,6 +107,11 @@ class Plugin:
     datasets: tuple[DatasetSpec, ...] = ()
     #: Sandbox containers this plugin provides (emulators of its systems).
     sandbox: tuple[SandboxService, ...] = ()
+    #: LLM providers of the project assistant (kind ``assistant``).
+    assistants: tuple[AssistantProviderSpec, ...] = ()
+    #: Skills offered in the skills marketplace: a package-relative resource directory
+    #: holding one folder per skill with a ``SKILL.md``, e.g. ``("platybus_skills", "skills")``.
+    skills: tuple[str, str] | None = None
     #: Pydantic model of ``plugins.settings.<name>`` in ``platybus.yml`` (optional).
     settings_model: type[BaseModel] | None = None
     #: Extra API routers (imported lazily, only when the server starts).

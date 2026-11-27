@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
+from platybus.config.assistant import AssistantConfig
 from platybus.config.base import StrictModel
 
 NAME_PATTERN = r"^[A-Za-z_][A-Za-z0-9_\-]*$"
@@ -115,6 +116,7 @@ class PlatybusConfig(StrictModel):
     engine: EngineConfig = Field(default_factory=EngineConfig)  # type: ignore[arg-type]
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)  # type: ignore[arg-type]
     plugins: PluginsConfig = Field(default_factory=PluginsConfig)  # type: ignore[arg-type]
+    assistant: AssistantConfig = Field(default_factory=AssistantConfig)  # type: ignore[arg-type]
     vars: dict[str, Any] = Field(
         default_factory=dict, description="Project variables available in models as var('x')."
     )

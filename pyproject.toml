@@ -36,6 +36,9 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "apscheduler>=3.10,<4",
+    "httpx>=0.28",
+    # MCP server (stdio + Streamable HTTP) exposing the assistant tools (ADR 0006).
+    "mcp>=2.3,<3",
 ]
 
 [project.optional-dependencies]
@@ -52,6 +55,8 @@ sqlite = ["platybus-sqlite"]
 files = ["platybus-files"]
 iceberg = ["platybus-iceberg"]
 samples = ["platybus-samples"]
+assistant = ["platybus-assistant", "platybus-skills"]
+skills = ["platybus-skills"]
 # What `platybus init` projects expect out of the box.
 standard = [
     "platybus-dbt",
@@ -59,6 +64,8 @@ standard = [
     "platybus-postgres",
     "platybus-files",
     "platybus-samples",
+    "platybus-assistant",
+    "platybus-skills",
 ]
 all = [
     "platybus-dbt",
@@ -73,6 +80,8 @@ all = [
     "platybus-files",
     "platybus-iceberg",
     "platybus-samples",
+    "platybus-assistant",
+    "platybus-skills",
 ]
 
 [project.urls]
@@ -116,6 +125,8 @@ platybus-sqlite = { workspace = true }
 platybus-files = { workspace = true }
 platybus-iceberg = { workspace = true }
 platybus-samples = { workspace = true }
+platybus-assistant = { workspace = true }
+platybus-skills = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.26", "hatch-fancy-pypi-readme>=24.1"]
@@ -195,5 +206,5 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["platybus", "platybus_dashboards", "platybus_sqlmodels", "platybus_postgres", "platybus_mysql", "platybus_sqlite", "platybus_files", "platybus_superset", "platybus_redash", "platybus_dbt", "platybus_clickhouse", "platybus_iceberg", "platybus_samples"]
+source = ["platybus", "platybus_dashboards", "platybus_sqlmodels", "platybus_postgres", "platybus_mysql", "platybus_sqlite", "platybus_files", "platybus_superset", "platybus_redash", "platybus_dbt", "platybus_clickhouse", "platybus_iceberg", "platybus_samples", "platybus_assistant", "platybus_skills"]
 branch = true

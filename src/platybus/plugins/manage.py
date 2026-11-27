@@ -123,7 +123,7 @@ def plugin_infos(project: Project) -> list[PluginInfo]:
         configured, settings_error, schema = _settings_state(project, loaded)
         active = False
         if plugin is not None:
-            if plugin.kind == "connector":
+            if plugin.kind in ("connector", "assistant"):
                 active = True
             elif plugin.kind == "transform":
                 active = plugin.name == transform

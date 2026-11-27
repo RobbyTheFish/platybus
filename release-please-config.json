@@ -24,6 +24,7 @@
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         { "type": "generic", "path": "src/platybus/__init__.py" },
+        { "type": "generic", "path": "plugins/platybus-assistant/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-clickhouse/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-dashboards/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-dbt/pyproject.toml" },
@@ -33,6 +34,7 @@
         { "type": "generic", "path": "plugins/platybus-postgres/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-redash/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-samples/pyproject.toml" },
+        { "type": "generic", "path": "plugins/platybus-skills/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-sqlite/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-sqlmodels/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-superset/pyproject.toml" }
