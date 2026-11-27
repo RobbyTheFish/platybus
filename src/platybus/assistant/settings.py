@@ -62,9 +62,9 @@ def masked_settings(project: Project) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in raw.items():
         if is_secret_key(key):
-            result[key] = SECRET_PLACEHOLDER if (resolved.get(key) or value) else None
+            result[key] = SECRET_PLACEHOLDER if resolved.get(key) else None
         else:
-            result[key] = resolved.get(key, value)
+            result[key] = value  # as written: keeps ${ENV} references
     return result
 
 
@@ -113,6 +113,10 @@ def _store_settings(
 ) -> tuple[dict[str, Any], SecretWrites]:
     stored: dict[str, Any] = {}
     writes = SecretWrites()
+    # A stored secret the caller did not send is kept (clear it with an empty value).
+    for key, value in previous.items():
+        if is_secret_key(key) and key not in new and value:
+            stored[key] = value
     for key, value in new.items():
         if not is_secret_key(key):
             if value not in (None, ""):

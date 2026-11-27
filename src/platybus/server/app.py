@@ -7,12 +7,16 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequenc
 from contextlib import asynccontextmanager
 from importlib import resources
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from mcp.server import ServerRequestContext
+from mcp.server.streamable_http_manager import StreamableHTTPASGIApp, StreamableHTTPSessionManager
+from starlette.routing import Route
+from starlette.types import Receive, Scope, Send
 
 from platybus import __version__
 from platybus.config.loader import Project
@@ -20,11 +24,14 @@ from platybus.config.project import ServerConfig
 from platybus.config.runtime import Mode
 from platybus.config.secrets import mask
 from platybus.engine import Engine
-from platybus.errors import PlatybusError
+from platybus.errors import InvalidRequestError, PlatybusError
 from platybus.hub import Hub
 from platybus.log import get_logger
 from platybus.server.context import AppContext, HubContext
 from platybus.server.routers import mount_routers
+
+if TYPE_CHECKING:
+    from platybus.assistant.tools import ToolContext
 
 log = get_logger(__name__)
 
@@ -50,6 +57,8 @@ def _pipeline_service(ctx: AppContext) -> Service | None:
 SERVICE_FACTORIES["scheduler"] = _pipeline_service
 
 _PUBLIC_PATHS = ("/api/health", "/api/openapi.json", "/api/docs")
+#: Paths behind the token / Host check: the API and the MCP endpoints.
+_PROTECTED_PREFIXES = ("/api/", "/mcp/")
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
@@ -134,7 +143,11 @@ def create_app(
             hub_ctx.warm(_scheduled_projects(hub))
         log.info("server started", hub=hub.name, projects=len(hub.refs()), single=hub.is_single)
         try:
-            yield
+            # A session manager runs once: every lifespan (tests re-enter it) gets a new one.
+            manager = _mcp_manager()
+            app.state.mcp_manager = manager
+            async with manager.run():
+                yield
         finally:
             hub_ctx.close_all()
 
@@ -174,7 +187,7 @@ def create_app(
             request: Request, call_next: Callable[[Request], Awaitable[Response]]
         ) -> Response:
             path = request.url.path
-            if path.startswith("/api/") and not path.startswith(_PUBLIC_PATHS):
+            if path.startswith(_PROTECTED_PREFIXES) and not path.startswith(_PUBLIC_PATHS):
                 scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
                 given = supplied.strip().encode("utf-8", "replace")
                 if scheme.lower() != "bearer" or not hmac.compare_digest(given, expected):
@@ -191,7 +204,7 @@ def create_app(
             request: Request, call_next: Callable[[Request], Awaitable[Response]]
         ) -> Response:
             path = request.url.path
-            if "*" not in allowed and path.startswith("/api/"):
+            if "*" not in allowed and path.startswith(_PROTECTED_PREFIXES):
                 host = request.headers.get("host", "")
                 name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
                 if name.strip("[]").lower() not in allowed:
@@ -204,6 +217,15 @@ def create_app(
             return await call_next(request)
 
     mount_routers(app)
+    # MCP over Streamable HTTP, one endpoint per project (stateless: each request
+    # resolves its project from the path).
+    app.router.routes.append(
+        Route(
+            "/mcp/{project_id}",
+            endpoint=_McpEndpoint(),
+            methods=_MCP_METHODS,
+        )
+    )
 
     static = _static_dir()
     if static is not None:
@@ -227,6 +249,36 @@ def create_app(
             return HTMLResponse(_NO_UI_HTML)
 
     return app
+
+
+_MCP_METHODS = ["GET", "POST", "DELETE"]
+
+
+class _McpEndpoint:
+    """ASGI endpoint forwarding to the MCP session manager of the running app."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        manager: StreamableHTTPSessionManager = scope["app"].state.mcp_manager
+        await StreamableHTTPASGIApp(manager)(scope, receive, send)
+
+
+def _mcp_manager() -> StreamableHTTPSessionManager:
+    """Streamable HTTP manager of the MCP server; tools act on the project in the URL."""
+    from platybus.assistant.mcp import build_server
+    from platybus.assistant.service import tool_context
+
+    def resolve(ctx: ServerRequestContext[Any, Any]) -> ToolContext:
+        request = ctx.request
+        if not isinstance(request, Request):
+            raise InvalidRequestError("MCP over HTTP needs a request")
+        hub_ctx: HubContext = request.app.state.hub
+        project_id = str(request.path_params.get("project_id") or "")
+        app_ctx = hub_ctx.get(project_id)
+        return tool_context(app_ctx.project, app_ctx.engine, hub_root=hub_ctx.hub.root)
+
+    return StreamableHTTPSessionManager(
+        app=build_server(resolve), stateless=True, json_response=True
+    )
 
 
 _NO_UI_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>Platybus</title></head>

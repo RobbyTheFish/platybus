@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, FastAPI, Path
 
 from platybus.log import get_logger
 from platybus.server.routers import (
+    assistant,
     catalog,
     connections,
     datasets,
@@ -35,7 +36,7 @@ log = get_logger(__name__)
 
 PROJECT_PREFIX = "/api/projects/{project_id}"
 
-HUB_ROUTERS: list[APIRouter] = [health.router, hub.router, sandbox.router]
+HUB_ROUTERS: list[APIRouter] = [health.router, hub.router, sandbox.router, assistant.hub_router]
 
 ROUTERS: list[APIRouter] = [
     sql.router,
@@ -48,6 +49,7 @@ ROUTERS: list[APIRouter] = [
     files.router,
     datasets.router,
     plugins.router,
+    assistant.router,
 ]
 
 
