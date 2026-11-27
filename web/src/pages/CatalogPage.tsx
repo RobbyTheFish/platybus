@@ -101,10 +101,10 @@ function Snapshots({
             <table className="data-grid">
               <thead>
                 <tr>
-                  <th className="num">Version</th>
-                  <th>Time</th>
-                  <th>Changes</th>
-                  <th />
+                  <th scope="col" className="num">Version</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Changes</th>
+                  <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -225,11 +225,11 @@ function TableDetailView({
                   <table className="data-grid">
                     <thead>
                       <tr>
-                        <th className="num">#</th>
-                        <th>Column</th>
-                        <th>Type</th>
-                        <th>Nullable</th>
-                        <th>Comment</th>
+                        <th scope="col" className="num">#</th>
+                        <th scope="col">Column</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Nullable</th>
+                        <th scope="col">Comment</th>
                       </tr>
                     </thead>
                     <tbody>

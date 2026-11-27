@@ -46,11 +46,11 @@ export function IngestionJobsPage() {
                 <table className="data-grid" aria-label="Ingestion jobs">
                   <thead>
                     <tr>
-                      <th>Job</th>
-                      <th>Loads</th>
-                      <th>Schedule</th>
-                      <th>Last run</th>
-                      <th />
+                      <th scope="col">Job</th>
+                      <th scope="col">Loads</th>
+                      <th scope="col">Schedule</th>
+                      <th scope="col">Last run</th>
+                      <th scope="col"><span className="visually-hidden">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
