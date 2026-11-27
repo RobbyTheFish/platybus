@@ -55,6 +55,8 @@ export interface RequestOptions {
   body?: unknown;
   query?: Query;
   signal?: AbortSignal;
+  /** `accept` header; JSON unless set (e.g. `text/event-stream`). */
+  accept?: string;
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -68,7 +70,7 @@ function buildUrl(path: string, query?: Query): string {
 }
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers: Record<string, string> = { accept: options.accept ?? "application/json" };
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers["content-type"] = "application/json";
@@ -110,6 +112,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const response = await send(path, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/**
+ * Request whose body the caller reads itself (server-sent events): resolves with the raw
+ * `Response` once the status is OK; errors before the body arrive as `ApiError`.
+ */
+export async function apiResponse(path: string, options: RequestOptions = {}): Promise<Response> {
+  return send(path, options);
 }
 
 /** Request returning a file (exports). */

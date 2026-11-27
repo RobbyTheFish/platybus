@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useParams } from "react-router";
 
 import { getToken } from "../api/client";
 import { useHub } from "../api/hooks/hub";
 import { projectPath } from "../api/project";
+import { AssistantPanel } from "../assistant/AssistantPanel";
 import { Icon, type IconName } from "./Icon";
 import { ProjectPicker } from "./ProjectPicker";
 import { ThemeToggle } from "./ThemeToggle";
@@ -46,6 +47,8 @@ const PROJECT_NAV: { title: string | null; items: NavItem[] }[] = [
     items: [
       { to: "/sql", label: "SQL editor", icon: "sql" },
       { to: "/dashboards", label: "Dashboards", icon: "dashboard" },
+      { to: "/assistant", label: "Assistant", icon: "sparkle" },
+      { to: "/skills", label: "Skills", icon: "book" },
     ],
   },
   {
@@ -86,6 +89,7 @@ function HubLinks({ single, className }: { single: boolean; className: string })
     ...(single ? [] : [{ to: "/", label: "Projects", icon: "projects" as const, end: true }]),
     { to: "/sandbox", label: "Sandbox", icon: "flask" },
     { to: "/services", label: "Services", icon: "grid" },
+    { to: "/marketplace", label: "Marketplace", icon: "store" },
   ];
   return (
     <>
@@ -118,14 +122,35 @@ export function Shell() {
   const [tokenOpen, setTokenOpen] = useState(false);
   const location = useLocation();
 
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const toggleAssistant = useCallback(() => setAssistantOpen((v) => !v), []);
+
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  // Ctrl/Cmd+I toggles the assistant panel inside a project (capture: editors see it too)
+  useEffect(() => {
+    if (!project) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleAssistant();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [project, toggleAssistant]);
+
+  const panelOpen = Boolean(project) && assistantOpen;
 
   const single = hub.data?.single === true;
   const needsToken = hub.data?.auth === true;
   const home = single && hub.data?.default_project ? projectPath(hub.data.default_project) : "/";
 
   return (
-    <div className={`shell${menuOpen ? " menu-open" : ""}${project ? " in-project" : ""}`}>
+    <div
+      className={`shell${menuOpen ? " menu-open" : ""}${project ? " in-project" : ""}${panelOpen ? " assistant-open" : ""}`}
+    >
       <header className="topbar">
         <button
           type="button"
@@ -160,6 +185,20 @@ export function Shell() {
             <span className="dot dot-bad" />
             <span className="env-name">offline</span>
           </span>
+        ) : null}
+        {project ? (
+          <button
+            type="button"
+            className={`btn btn-ghost assistant-toggle${panelOpen ? " active" : ""}`}
+            aria-label="Ask assistant"
+            aria-pressed={panelOpen}
+            aria-keyshortcuts="Control+I Meta+I"
+            title="Ask assistant (Ctrl/Cmd+I)"
+            onClick={toggleAssistant}
+          >
+            <Icon name="sparkle" />
+            <span className="assistant-toggle-label">Ask assistant</span>
+          </button>
         ) : null}
         {needsToken || getToken() ? (
           <button
@@ -209,6 +248,7 @@ export function Shell() {
         <main className="main">
           <Outlet />
         </main>
+        {panelOpen && project ? <AssistantPanel project={project} onClose={() => setAssistantOpen(false)} /> : null}
       </div>
       <TokenDialog open={tokenOpen} onClose={() => setTokenOpen(false)} />
     </div>

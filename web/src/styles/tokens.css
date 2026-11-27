@@ -141,6 +141,7 @@
   --brand-size: 22px;
   --sidebar-width: 184px;
   --side-panel-width: 220px; /* catalog tree, SQL history */
+  --assistant-panel-width: 380px; /* "Ask assistant" side panel */
   --card-min-width: 220px;
   --dialog-width: 380px;
   --dialog-width-lg: 620px;

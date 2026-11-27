@@ -12,7 +12,8 @@ and there is no project picker, no "Create project" and no deletion.
 ## Layout
 
 - **Top bar** — the project picker (searchable by id, name, store type and labels; "New
-  project", "All projects"), links to the hub pages, the API-token button when the server
+  project", "All projects"), links to the hub pages (Sandbox, Services, Marketplace), inside a
+  project the **Ask assistant** toggle (Ctrl/Cmd+I), the API-token button when the server
   needs a token, and the light/dark switch.
 - **Left navigation** inside a project, grouped by plane. On a phone it is a drawer behind the
   menu button.
@@ -23,6 +24,7 @@ and there is no project picker, no "Create project" and no deletion.
 | `/new` | Create-project wizard |
 | `/sandbox` | Local test containers: state, start/stop, endpoints, logs |
 | `/services` | Read-only catalog: store types and capabilities, engines, connectors, dashboards, datasets, templates |
+| `/marketplace?project=<id>` | Skills marketplace: search, tag filter, install into a project |
 | `/p/<id>` | Overview: stores, sources, ingestion jobs with their last run, models and engine, recent runs, quick actions |
 | `/p/<id>/sources` | Sources (connections): add from a connector form, test, browse objects, delete |
 | `/p/<id>/ingestion` · `/ingestion/new` · `/ingestion/<name>/edit` | Ingestion jobs and their editor |
@@ -32,9 +34,11 @@ and there is no project picker, no "Create project" and no deletion.
 | `/p/<id>/catalog?store=<name>` | Schemas and tables of a store; columns, preview; snapshots when the store keeps them |
 | `/p/<id>/sql` | SQL editor |
 | `/p/<id>/dashboards` | Dashboards (native and web views) |
+| `/p/<id>/assistant` · `/assistant/<conversation>` | Assistant: conversations and the chat |
+| `/p/<id>/skills` | The project's assistant skills: enable, edit, remove, create |
 | `/p/<id>/data` | Sample datasets with their load options |
 | `/p/<id>/files?path=…` | The project's files in a Monaco editor |
-| `/p/<id>/settings` · `/settings/plugins` | Name, description, labels; plugins; danger zone |
+| `/p/<id>/settings` · `/settings/plugins` · `/settings/assistant` | Name, description, labels; plugins; assistant provider and MCP server; danger zone |
 
 Every address is a deep link and survives a refresh. Old single-project addresses
 (`/sql`, `/catalog`, `/connections`, `/plugins`, …) redirect to the hub's default project.
@@ -88,6 +92,87 @@ are only saved when they stay valid — a rejected save keeps your text in the e
 unsaved changes, switching to another file asks first, and so does leaving the page — through
 the navigation, a link, the browser's back/forward buttons — or closing the tab.
 
+## Assistant
+
+The assistant answers questions about the project's data and operations with tools: it browses
+the catalog, runs **read-only** SQL, reads run logs and the server log, lists pipelines and
+dashboards, and — when the project allows it — creates or updates native dashboards.
+
+- **Conversations** are listed on the left of `/p/<id>/assistant` (newest first): open one, rename
+  it, or delete it (asks first). "New chat" starts an empty one; the first message creates the
+  conversation, titled from that message, and puts its id in the address.
+- **The thread** shows the reply as it streams. Text is Markdown; raw HTML in it is shown as
+  text and images are not loaded. Each tool call is a collapsed line (tool name, a hint of its
+  input, *running* / *ok* / *failed*) that opens to show the full input; its result follows:
+  - `table` — a compact result grid with the row count ("First 50 of 1,204 rows" when cut),
+    the SQL behind it and **Open in SQL editor** (prefills the editor, does not run);
+  - `dashboard` — a card linking to the dashboard;
+  - `log` — a monospace log viewer;
+  - `json` — pretty-printed JSON.
+- **Composer** — Enter sends, Shift+Enter starts a new line. While a reply streams, **Stop**
+  aborts it; the server keeps what was produced so far. The thread follows new content unless
+  you scrolled up to read; "Latest" jumps back down. An empty conversation offers starter
+  prompts.
+- **Not set up** — when the project has no usable provider (`configured: false`, or the server
+  answers `assistant_not_configured`), the page says so and links to Settings → Assistant.
+
+**Side panel.** Inside a project, **Ask assistant** in the top bar (or Ctrl/Cmd+I, also from
+inside the SQL editor; Escape closes it) opens the same chat beside the current page, so you can
+ask while looking at the catalog, a query or a dashboard. It keeps its conversation while you
+move between pages of the project; a conversation picker, "New chat" and "Open full page" sit in
+its header. On a phone it covers the page.
+
+Replies stream over `fetch` (`POST …/conversations/<cid>/messages`, `text/event-stream`), not
+`EventSource`, so the request can carry a body and be aborted.
+
+### Settings → Assistant
+
+`/p/<id>/settings/assistant`:
+
+- **Provider** — cards for the providers that installed plugins offer
+  (`GET /api/assistant/providers`), each saying whether it needs an API key. The **model** field
+  suggests the provider's models and accepts any other id.
+- **Provider settings** — a form generated from the provider's settings schema. API keys are
+  write-only: a stored key shows as "stored — leave empty to keep" and is sent back as the masked
+  placeholder (`********`), which keeps it; a typed key is sent once, saved to `.env`, and the
+  field is emptied again. Keys are never written to browser storage.
+- **Behaviour** — enable the assistant, allow dashboard writes (off: read-only), max steps (tool
+  calls per reply), row limit (rows a SQL call returns), and an optional marketplace URL.
+- **Test connection** checks the saved settings against the provider (save changes first).
+- **Problems** the server finds (missing key, unknown model…) are listed on top.
+
+### MCP server
+
+The same page describes the project's MCP server, for clients such as Claude Desktop or Cursor:
+the Streamable HTTP URL (`/mcp/<id>`), the stdio command (`platybus mcp --project <id>`), the
+tools with a *read-only* or *writes* badge, and ready-to-paste client config snippets (a tab per
+client, with Copy). MCP clients go through the same Host check and bearer token as the API.
+
+## Skills
+
+A skill is a folder `skills/<name>/SKILL.md` in the project: YAML front matter (`name`,
+`title`, `description`, `version`, `tags`, optional `author`) and Markdown instructions for the
+assistant. Skills are text only — nothing in them runs. The assistant sees the list of enabled
+skills and loads one's instructions when a task needs it.
+
+`/p/<id>/skills` lists the installed skills with their source and tags:
+
+- the switch enables or disables a skill for the assistant;
+- **Edit** opens `SKILL.md` in the Monaco editor (Markdown; Ctrl/Cmd+S saves);
+- **Remove** deletes the skill folder (asks first);
+- **New skill** asks for a name (lowercase letters, digits, hyphens) and starts from a template.
+
+## Marketplace
+
+`/marketplace` (top bar, next to Sandbox and Services) lists installable skills: the ones bundled
+with installed plugins and, when a project sets a marketplace URL, those of that remote index.
+Cards show the source (`bundled · <plugin>` or `remote`), version, tags and author. Search
+matches name, title, description, tags and author; the tag chips narrow the list to one tag.
+
+The **Project** select (also `?project=<id>`; the Skills page links here with its project) decides
+which project the "Installed in …" badges refer to. **Install into project…** asks for the target
+project and copies the skill into its `skills/` folder.
+
 ## Sandbox
 
 When the server has the sandbox runner, the Sandbox page starts and stops the local
@@ -120,7 +205,9 @@ so a page can hold navigation with `useBlocker`. Page tests render in a memory d
 
 The API types are generated from the server: `uv run platybus dev openapi --out
 web/openapi.json && cd web && npm run gen:api`. The sandbox endpoints are typed by hand in
-`web/src/api/sandbox.ts` until they are part of the OpenAPI document.
+`web/src/api/sandbox.ts`, the assistant and MCP endpoints in `web/src/api/assistant.ts` and the
+skills endpoints in `web/src/api/skills.ts`, until they are part of the OpenAPI document. Streamed
+replies are parsed by `web/src/assistant/sse.ts`.
 
 ### End-to-end tests
 
