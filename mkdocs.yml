@@ -105,6 +105,7 @@ nav:
   - Reference:
       - CLI: cli.md
       - Benchmark: benchmark.md
+      - Releasing: releasing.md
       - Architecture: ARCHITECTURE.md
       - Decisions (ADRs):
           - adr/README.md
