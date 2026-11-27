@@ -97,6 +97,19 @@ describe("app routes", () => {
     expect(within(nav).getByRole("link", { name: "Ingestion jobs" })).toHaveAttribute("href", "/p/crm/ingestion");
   });
 
+  it("names every link and button of the console, icon-only ones included", async () => {
+    renderAt("/p/shop/sources");
+    expect(await screen.findByRole("heading", { name: "Sources" })).toBeInTheDocument();
+    const topbar = document.querySelector<HTMLElement>(".topbar") as HTMLElement;
+    for (const name of ["Projects", "Sandbox", "Services"]) {
+      expect(within(topbar).getByRole("link", { name })).toHaveAttribute("title", name);
+    }
+    expect(within(topbar).getByRole("link", { name: "Platybus home" })).toBeInTheDocument();
+    const controls = [...screen.getAllByRole("link"), ...screen.getAllByRole("button")];
+    expect(controls.length).toBeGreaterThan(10);
+    for (const control of controls) expect(control).toHaveAccessibleName();
+  });
+
   it("explains an unknown project", async () => {
     renderAt("/p/ghost/sql");
     expect(await screen.findByText(/There is no project “ghost”/)).toBeInTheDocument();

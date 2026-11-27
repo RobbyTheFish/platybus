@@ -87,7 +87,12 @@ function ObjectBrowser({
             {list.slice(0, SHOWN_OBJECTS).map((object) => (
               <li key={object}>
                 <label className="check-row">
-                  <input type="checkbox" checked={selected.has(object)} onChange={() => onToggle(object)} />
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${object}`}
+                    checked={selected.has(object)}
+                    onChange={() => onToggle(object)}
+                  />
                   <span className="mono">{object}</span>
                 </label>
               </li>
