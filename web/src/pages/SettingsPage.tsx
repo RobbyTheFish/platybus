@@ -152,7 +152,7 @@ export function SettingsPage() {
       <QueryState query={project}>
         {(p) => (
           <div className="stack-lg">
-            <GeneralForm key={`${p.title}|${p.description ?? ""}|${JSON.stringify(p.labels)}`} project={p} />
+            <GeneralForm key={p.id} project={p} />
             <section className="panel stack">
               <h2 className="section-title">Plugins</h2>
               <p className="small">

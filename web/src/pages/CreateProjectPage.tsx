@@ -9,7 +9,6 @@ import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { QueryState } from "../components/States";
-import { CheckResult } from "../connections/CheckResult";
 import { ConnectorForm } from "../connections/ConnectorForm";
 import { initialValues, validateConnectionName, validateValues } from "../connections/form";
 import { errorMessage } from "../lib/errors";
@@ -669,7 +668,15 @@ function ResultView({ created }: { created: ProjectCreated }) {
       {created.store_check ? (
         <section className="stack-sm">
           <h3 className="section-title">Store</h3>
-          <CheckResult check={{ ...created.store_check, details: {} }} />
+          <div className={`notice ${created.store_check.ok ? "notice-ok" : "notice-warn"}`} role="status">
+            <div className="notice-title">
+              <Icon name={created.store_check.ok ? "check" : "alert"} />
+              <span className="mono">{created.store_check.name}</span>{" "}
+              {created.store_check.ok ? "is attached" : "check failed"}
+              <span className="muted small">{formatMs(created.store_check.latency_ms)}</span>
+            </div>
+            {created.store_check.message ? <pre className="notice-message">{created.store_check.message}</pre> : null}
+          </div>
         </section>
       ) : null}
       {created.source_checks.length > 0 ? (

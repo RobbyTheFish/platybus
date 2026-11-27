@@ -62,11 +62,11 @@ export function ServicesPage() {
               {c.connectors.map((k) => (
                 <div key={k.key} className="card">
                   <div className="card-title">
-                    <span>{k.title}</span> <span className="chip chip-sm">{k.schemes.join(", ")}</span>
+                    <span>{k.title}</span> <span className="chip chip-sm">{k.schemes[0] ?? k.key}</span>
                   </div>
                   <p className="card-desc">{k.description}</p>
                   <p className="muted small">
-                    {k.plugin} plugin · {k.strategy === "attach" ? "queryable in SQL" : "load-only"}
+                    {k.schemes.join(", ")}:// · {k.plugin} plugin · {k.strategy === "attach" ? "queryable in SQL" : "load-only"}
                     {k.sandbox ? ` · sandbox: ${k.sandbox.services.join(", ")}` : ""}
                   </p>
                 </div>

@@ -339,7 +339,7 @@ function Editor({
         <section className="stack">
           <h2 className="section-title">2. Tables and files</h2>
           <ObjectBrowser source={job.source} selected={selected} onToggle={toggle} />
-          <div className="row-actions">
+          <div className="row-actions wrap-actions">
             <button type="button" className="btn btn-sm" onClick={() => addManual("query")}>
               <Icon name="sql" size={12} /> Add a query
             </button>
