@@ -1,10 +1,34 @@
 [project]
 name = "platybus-iceberg"
-version = "0.1.0.dev0"
+version = "0.1.0"  # x-release-please-version
 description = "Platybus plugin: Apache Iceberg store (REST catalog, DuckDB iceberg extension)."
+readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yaroslav Ozerov" }]
 requires-python = ">=3.12"
-dependencies = ["platybus"]
+keywords = ["platybus", "platybus-plugin", "duckdb", "iceberg", "lakehouse"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Typing :: Typed",
+]
+dependencies = [
+    "platybus>=0.1.0",  # x-release-please-version
+    "pyiceberg>=0.10",
+]
+
+[project.urls]
+Homepage = "https://github.com/RobbyTheFish/platybus"
+Documentation = "https://robbythefish.github.io/platybus/"
+Repository = "https://github.com/RobbyTheFish/platybus"
+Issues = "https://github.com/RobbyTheFish/platybus/issues"
+Changelog = "https://github.com/RobbyTheFish/platybus/blob/main/CHANGELOG.md"
 
 [project.entry-points."platybus.plugins"]
 iceberg = "platybus_iceberg:plugin"

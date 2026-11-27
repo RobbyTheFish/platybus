@@ -24,6 +24,8 @@ from platybus.errors import CatalogError
 from platybus.log import get_logger
 from platybus.sqlutil import quote_ident, quote_literal, quote_qualified
 from platybus.stores.base import BaseStore, StoreBackend, StoreCapabilities, StoreContext
+from platybus_iceberg.overwrite import TableOverwriter
+from platybus_iceberg.overwrite import supported as overwrite_supported
 from platybus_iceberg.types import storable_select
 
 log = get_logger(__name__)
@@ -190,6 +192,10 @@ class IcebergStore(BaseStore):
     def __init__(self, name: str, settings: IcebergSettings) -> None:
         super().__init__(name)
         self.settings = settings
+        #: Atomic rebuilds of existing tables (``None``: DROP + RENAME swap instead).
+        self.overwriter: TableOverwriter | None = (
+            TableOverwriter(settings, self.secrets()) if overwrite_supported(settings) else None
+        )
 
     # ------------------------------------------------------------------ attach
     @property
@@ -324,16 +330,28 @@ class IcebergStore(BaseStore):
         """(Re)create ``schema.name`` from a query (:class:`platybus.stores.base.TableWriter`).
 
         Columns of types Iceberg cannot hold are cast (see :mod:`platybus_iceberg.types`).
-        An existing table is replaced by building the new one under a temporary name and
-        swapping it in with DROP + RENAME: a failing query leaves the old table intact,
-        and the window in which the table is missing shrinks to two catalog calls. The
-        swap is still not atomic, and the new table starts a new snapshot history.
+        A new table is created by DuckDB. An existing one is replaced atomically by one
+        catalog commit that keeps its snapshot history (:mod:`platybus_iceberg.overwrite`),
+        evolving its schema when the query's columns changed. Only where that path is
+        unavailable (SigV4 catalogs) is the table swapped by DROP + RENAME.
         """
         select = storable_select(con, select_sql)
         target = quote_qualified(self.name, schema, name)
         if not self._exists(con, schema, name):
             con.execute(f"CREATE TABLE {target} AS\n{select}\n")
             return
+        if self.overwriter is not None:
+            self.overwriter.overwrite(con, schema, name, select)
+            return
+        self._swap(con, schema, name, select)
+
+    def _swap(self, con: duckdb.DuckDBPyConnection, schema: str, name: str, select: str) -> None:
+        """Build the table under a temporary name, then DROP + RENAME it into place.
+
+        A failing query leaves the old table intact, but the swap is two catalog calls
+        (not atomic) and the new table starts a new snapshot history.
+        """
+        target = quote_qualified(self.name, schema, name)
         staging_name = f"{name}__pb_{uuid.uuid4().hex[:8]}"
         staging = quote_qualified(self.name, schema, staging_name)
         try:

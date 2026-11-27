@@ -21,7 +21,7 @@ plugin = Plugin(
             "Spark, Trino and others. Snapshots and time travel; no views.",
             settings_model=IcebergSettings,
             capabilities=CAPABILITIES,
-            transforms=("sql",),
+            transforms=("sql", "dbt"),
             sandbox=ICEBERG_PRESET,
         ),
     ),

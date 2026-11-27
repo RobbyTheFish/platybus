@@ -60,10 +60,14 @@ the same project runs on any of them:
 
 | Capability | DuckLake | DuckDB | Iceberg | PostgreSQL | When missing |
 |---|---|---|---|---|---|
-| `replace_table` — atomic `CREATE OR REPLACE TABLE` | yes | yes | no | yes | DROP + CREATE: a failure in between leaves the table missing until the next run |
+| `replace_table` — atomic `CREATE OR REPLACE TABLE` | yes | yes | no¹ | yes | DROP + CREATE: a failure in between leaves the table missing until the next run |
 | `views` | yes | yes | no | no | `view` models are built as tables (the run log says so) |
 | `merge` — `MERGE INTO` | yes | yes | yes | yes | DELETE + INSERT in one transaction |
 | `snapshots` — time travel | yes | no | yes | no | the Snapshots tab is hidden |
+
+¹ Not in SQL, but ETL rebuilds (seeds, `full` extracts, `table` models with the `sql`
+engine) replace an existing Iceberg table atomically in one catalog commit that keeps
+its snapshot history and evolves its schema ([iceberg.md](iceberg.md#rebuilds)).
 
 Which transform engines work on a store type is part of the catalog (`transforms`);
 "Create project" only offers compatible ones.
