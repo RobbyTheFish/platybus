@@ -82,3 +82,36 @@ jobs:
         run: uv sync --all-packages --all-extras
       - if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
         run: uv run pytest -m integration
+
+  # Playwright against a real hub: `npm run e2e` starts `platybus up -d --port 8820` in a
+  # temporary hub, serving the production UI build.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv sync --all-packages --all-extras
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 14

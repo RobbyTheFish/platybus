@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules", "dist", "src/api/schema.d.ts"] },
+  { ignores: ["node_modules", "dist", "src/api/schema.d.ts", "playwright-report", "test-results", "blob-report"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -27,5 +27,11 @@ export default tseslint.config(
   {
     files: ["**/*.test.{ts,tsx}", "src/test/**"],
     rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
+    // Playwright specs and config run in Node
+    files: ["e2e/**/*.ts", "playwright.config.ts"],
+    languageOptions: { globals: globals.node },
+    rules: { "react-hooks/rules-of-hooks": "off", "react-refresh/only-export-components": "off" },
   },
 );
