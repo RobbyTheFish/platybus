@@ -83,6 +83,18 @@ extract:
   an escaped string that ClickHouse converts to the column type (decimals, UUIDs, enums,
   dates). The cursor column must be one of the query's result columns.
 
+## Sandbox
+
+The plugin adds a `clickhouse` service to the [sandbox](../sandbox.md)
+(`clickhouse/clickhouse-server:25.8`, HTTP on `127.0.0.1:18123`, user `platybus`,
+password `platybus-sandbox`) with a seeded table `analytics.events` (5000 rows). The
+connector's sandbox preset points at it:
+
+```bash
+platybus sandbox up clickhouse
+platybus connect add events 'clickhouse://platybus:platybus-sandbox@127.0.0.1:18123/analytics'
+```
+
 ## Type mapping
 
 ClickHouse serializes the result to Arrow. Types it cannot serialize, or serializes in a
