@@ -89,7 +89,8 @@ function eventsOf(blocks: Block[], userId = "u1"): SseItem[] {
       const half = Math.floor(block.text.length / 2);
       items.push(["text", { delta: block.text.slice(0, half) }], ["text", { delta: block.text.slice(half) }]);
     } else {
-      const { type: _type, ...data } = block;
+      const data: Record<string, unknown> = { ...block };
+      delete data.type;
       items.push([block.type, data]);
     }
   }

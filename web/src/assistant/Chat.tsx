@@ -115,14 +115,16 @@ export function Chat({
     if (stick.current) toBottom();
   }, [messages, turn, notice, toBottom]);
 
+  const ready = config.data?.configured === true && !chat.notConfigured;
+  // focus the composer once it is there (after the config loaded) and on every conversation
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus();
-  }, [autoFocus, conversation]);
+    if (autoFocus && ready) inputRef.current?.focus();
+  }, [autoFocus, conversation, ready]);
 
   if (isApiError(config.error) && config.error.isMissingEndpoint) return <MissingFeature feature="Assistant features" />;
   if (config.error) return <ErrorState error={config.error} title="Could not load the assistant settings" />;
   if (!config.data) return <Skeleton height={120} />;
-  if (!config.data.configured || chat.notConfigured) return <NotConfigured compact={compact} />;
+  if (!ready) return <NotConfigured compact={compact} />;
 
   const submit = (text = draft) => {
     if (!text.trim() || chat.streaming) return;
