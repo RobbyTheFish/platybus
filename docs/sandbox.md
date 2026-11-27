@@ -27,7 +27,7 @@ running. Without it every sandbox command says so clearly; `platybus sandbox sta
 | Service | Kind | Host port | Image | What it holds |
 |---|---|---|---|---|
 | `s3` | storage | `127.0.0.1:18333` | `chrislusf/seaweedfs:4.47` | bucket `platybus` (created by an init container) |
-| `postgres` | warehouse | `127.0.0.1:15432` | `postgres:16-alpine` | databases `warehouse` (empty), `shop` (sample source), `lake_catalog` (DuckLake metadata) |
+| `postgres` | warehouse | `127.0.0.1:15432` | `postgres:16-alpine` | databases `warehouse` (empty), `shop` (sample source), `lake_catalog` (DuckLake metadata, a schema per project), `wh_<project>` (one per project on the warehouse preset) |
 | `clickhouse` | source | `127.0.0.1:18123` (HTTP) | `clickhouse/clickhouse-server:25.8` | database `analytics`, table `events` (5000 rows); plugin `platybus-clickhouse` |
 
 Plugins add more through `Plugin.sandbox` (see [plugins/README.md](plugins/README.md));
@@ -67,12 +67,27 @@ The seed scripts are idempotent: they run on every start and never duplicate row
 
 | Where | Preset |
 |---|---|
-| store `ducklake` | Parquet in `s3://platybus/ducklake/` on the sandbox S3, metadata in `postgres` / `lake_catalog` |
+| store `ducklake` | Parquet in `s3://platybus/ducklake/<project>/` on the sandbox S3, metadata in `postgres` / `lake_catalog`, schema `lake_<project>` |
+| store `postgres` | `postgres` / database `wh_<project>` (created on first use) |
+| connector `postgres` | `postgres` / database `shop` (the sample source, shared) |
 | connector `clickhouse` | `127.0.0.1:18123`, database `analytics` |
 | plugins | e.g. the Iceberg store type on the sandbox REST catalog + S3 (see its docs) |
 
-Projects that use the same preset share the same sandbox lake: the sandbox is for trying
-things out, not for keeping projects apart.
+Store presets are **per project**: `<project>` is the project's id with `-` turned into
+`_` (`jaffle-shop` → `jaffle_shop`; other names are lower-cased, with a short hash added
+when characters had to be replaced or the name is longer than 40 characters). So two
+projects created with `--sandbox` never see each other's tables, even though they share
+the containers. The metadata schema (DuckLake creates it) and the warehouse database
+(the store creates it, `create_database: true`) appear the first time the project
+attaches its store; nothing has to be prepared in the sandbox.
+
+Preset settings are written to the project's `stores.yml` when the store is added, with
+`{project}` already replaced; the service catalog (`GET /api/services`) shows them with the
+placeholder.
+The sample sources (`shop`, `analytics`) are shared on purpose: they are read-only.
+
+Projects created before presets were per project keep their settings (the shared
+`s3://platybus/ducklake/` lake, database `warehouse`) until you change them.
 
 ## Commands and API
 

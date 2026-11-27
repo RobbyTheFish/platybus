@@ -104,11 +104,15 @@ class DuckLakeFormat:
         *,
         name: str = "lake",
         environ: Mapping[str, str] | None = None,
+        metadata_schema: str | None = None,
     ) -> None:
         self.catalog_url = catalog_url
         self.store = store
         self.name = name
         self.environ = dict(environ or {})
+        #: Postgres schema holding the metadata tables (DuckLake creates it); ``None`` =
+        #: the database's default schema. Lets several lakes share one catalog database.
+        self.metadata_schema = metadata_schema
         scheme = catalog_url.split(":", 1)[0].lower()
         if scheme == "sqlite":
             self.backend = "sqlite"
@@ -118,6 +122,8 @@ class DuckLakeFormat:
             raise ConfigError(
                 f"unsupported catalog URL {mask(catalog_url)!r} (expected sqlite:/// or postgres://)"
             )
+        if metadata_schema and self.backend != "postgres":
+            raise ConfigError("metadata_schema needs a postgres:// catalog")
 
     def __repr__(self) -> str:
         return f"DuckLakeFormat({mask(self.catalog_url)!r}, store={self.store.uri!r})"
@@ -166,10 +172,10 @@ class DuckLakeFormat:
     def attach_statement(self) -> str:
         target = quote_literal("ducklake:" + self._metadata_target())
         # Inlining is disabled so table data always lands as Parquet in the store.
-        return (
-            f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} "
-            f"(DATA_PATH {quote_literal(self.data_path)}, DATA_INLINING_ROW_LIMIT 0)"
-        )
+        options = [f"DATA_PATH {quote_literal(self.data_path)}", "DATA_INLINING_ROW_LIMIT 0"]
+        if self.metadata_schema:
+            options.append(f"METADATA_SCHEMA {quote_literal(self.metadata_schema)}")
+        return f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} ({', '.join(options)})"
 
     def attach_sql(self) -> list[str]:
         """Statements equivalent to :meth:`attach` (they contain credentials)."""

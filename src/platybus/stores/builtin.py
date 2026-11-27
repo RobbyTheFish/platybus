@@ -15,6 +15,7 @@ from platybus.config.runtime import resolve_runtime
 from platybus.config.secrets import mask
 from platybus.sandbox.builtin import (
     DUCKLAKE_CATALOG_URL,
+    DUCKLAKE_METADATA_SCHEMA,
     DUCKLAKE_STORAGE_URL,
     POSTGRES_SERVICE,
     S3_SERVICE,
@@ -45,6 +46,13 @@ class DuckLakeSettings(StrictModel):
         description="Metadata catalog: postgres://user:${PASSWORD}@host:5432/db or "
         "sqlite:///path. Empty = a local SQLite file in the project.",
     )
+    metadata_schema: str | None = Field(
+        None,
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,62}$",
+        description="Postgres schema for the metadata tables (created when missing), so "
+        "several lakes can share one catalog database. Empty = the database's default "
+        "schema. Postgres catalogs only.",
+    )
 
 
 class DuckLakeStore(BaseStore):
@@ -71,11 +79,14 @@ class DuckLakeStore(BaseStore):
         return self.format.snapshots(con, table)
 
     def describe(self) -> dict[str, str]:
-        return {
+        facts = {
             "catalog": self.format.backend,
             "catalog_url": mask(self.format.catalog_url),
             "location": self.format.store.uri,
         }
+        if self.format.metadata_schema:
+            facts["metadata_schema"] = self.format.metadata_schema
+        return facts
 
     def secrets(self) -> list[str]:
         values = []
@@ -101,7 +112,13 @@ def ducklake_store(context: StoreContext) -> StoreBackend:
     if not catalog:
         catalog = "sqlite:///" + (context.state_dir / "catalog.sqlite").resolve().as_posix()
     store = open_store(storage, project.environ)
-    table_format = DuckLakeFormat(catalog, store, name=context.name, environ=project.environ)
+    table_format = DuckLakeFormat(
+        catalog,
+        store,
+        name=context.name,
+        environ=project.environ,
+        metadata_schema=settings.metadata_schema,
+    )
     return DuckLakeStore(context.name, table_format)
 
 
@@ -175,10 +192,15 @@ BUILTIN_STORES: tuple[StoreSpec, ...] = (
         settings_model=DuckLakeSettings,
         capabilities=DuckLakeStore.capabilities,
         zero_config=True,
-        # Parquet files in the sandbox bucket, metadata in the sandbox Postgres.
+        # Parquet files in the sandbox bucket, metadata in the sandbox Postgres; each
+        # project under its own S3 prefix and metadata schema.
         sandbox=SandboxPreset(
             services=(S3_SERVICE.name, POSTGRES_SERVICE.name),
-            settings={"storage": DUCKLAKE_STORAGE_URL, "catalog": DUCKLAKE_CATALOG_URL},
+            settings={
+                "storage": DUCKLAKE_STORAGE_URL,
+                "catalog": DUCKLAKE_CATALOG_URL,
+                "metadata_schema": DUCKLAKE_METADATA_SCHEMA,
+            },
         ),
     ),
     StoreSpec(

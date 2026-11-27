@@ -2,7 +2,7 @@
 
 from platybus.plugins import ConnectorSpec, FormField, Plugin
 from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
-from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
+from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_PROJECT_DB, POSTGRES_SOURCE_DB
 from platybus.stores import SandboxPreset, StoreSpec
 from platybus_postgres.connector import PostgresConnector
 from platybus_postgres.store import PostgresSettings, PostgresStore, postgres_store
@@ -67,14 +67,16 @@ plugin = Plugin(
             capabilities=PostgresStore.capabilities,
             # Both transform engines are verified on this store (integration tests).
             transforms=("sql", "dbt"),
+            # One database per project (wh_<project>), created on first attach.
             sandbox=SandboxPreset(
                 services=("postgres",),
                 settings={
                     "host": SANDBOX_HOST,
                     "port": POSTGRES_PORT,
-                    "database": POSTGRES_WAREHOUSE_DB,
+                    "database": POSTGRES_PROJECT_DB,
                     "user": SANDBOX_USER,
                     "password": SANDBOX_PASSWORD,
+                    "create_database": True,
                 },
             ),
         ),

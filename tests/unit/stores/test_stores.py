@@ -29,10 +29,11 @@ from platybus.stores import (
     create_store,
     manage,
     register_store,
+    sandbox_key,
     store_spec,
     store_specs,
 )
-from platybus.stores.builtin import DuckDBStore
+from platybus.stores.builtin import DuckDBStore, DuckLakeStore
 from platybus.stores.registry import _REGISTRY
 
 
@@ -109,6 +110,48 @@ def test_builtin_store_types() -> None:
     assert store_spec("ducklake").capabilities.snapshots is True
     with pytest.raises(NotFoundError, match="unknown store type 'oracle'"):
         store_spec("oracle")
+
+
+def test_sandbox_key() -> None:
+    assert sandbox_key("shop") == "shop"
+    assert sandbox_key("jaffle-shop") == "jaffle_shop"
+    # lossy or long names get a hash: distinct names, distinct keys
+    assert sandbox_key("My Shop") != sandbox_key("my shop")
+    assert sandbox_key("My Shop").startswith("my_shop_")
+    long = sandbox_key("x" * 80)
+    assert len(long) <= 40 and long != sandbox_key("x" * 81)
+    assert sandbox_key("--").startswith("project_")
+
+
+def test_ducklake_sandbox_preset_is_per_project(project_dir: Path) -> None:
+    """Regression: every project on the sandbox DuckLake preset shared one lake."""
+    preset = store_spec("ducklake").sandbox
+    assert preset is not None
+    one, two = preset.settings_for("shop"), preset.settings_for("jaffle-shop")
+    assert one["storage"].startswith("s3://platybus/ducklake/shop/?endpoint=")
+    assert two["storage"].startswith("s3://platybus/ducklake/jaffle_shop/?endpoint=")
+    assert one["catalog"] == two["catalog"]  # one catalog database ...
+    assert (one["metadata_schema"], two["metadata_schema"]) == ("lake_shop", "lake_jaffle_shop")
+    assert "{project}" not in repr(one)
+
+    project = write_stores(project_dir, "lake", lake={"type": "ducklake", **one})
+    backend = create_store(project, "lake")
+    assert isinstance(backend, DuckLakeStore)
+    attach = backend.attach_sql()[-1]
+    assert "METADATA_SCHEMA 'lake_shop'" in attach
+    assert "DATA_PATH 's3://platybus/ducklake/shop/" in attach
+    assert backend.describe()["metadata_schema"] == "lake_shop"
+
+
+def test_metadata_schema_needs_a_postgres_catalog(project_dir: Path) -> None:
+    project = write_stores(
+        project_dir, "lake", lake={"type": "ducklake", "metadata_schema": "lake_x"}
+    )
+    with pytest.raises(ConfigError, match="postgres"):
+        create_store(project, "lake")
+    bad = write_stores(project_dir, "lake", lake={"type": "ducklake", "metadata_schema": "x;y"})
+    with pytest.raises(ConfigError):
+        create_store(bad, "lake")
 
 
 def test_create_store_validates_settings(project_dir: Path) -> None:

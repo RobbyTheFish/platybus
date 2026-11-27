@@ -36,14 +36,20 @@ POSTGRES_IMAGE = "postgres:16-alpine"
 CURL_IMAGE = "curlimages/curl:8.10.1"
 
 #: Settings of a ``ducklake`` store on the sandbox: Parquet files in the sandbox bucket,
-#: metadata in the sandbox Postgres. Every project using it shares one lake.
+#: metadata in the sandbox Postgres. ``{project}`` is replaced by the project's sandbox key
+#: (:func:`platybus.stores.base.sandbox_key`): every project gets its own S3 prefix and
+#: metadata schema, i.e. its own lake.
 DUCKLAKE_STORAGE_URL = (
-    f"s3://{SANDBOX_BUCKET}/ducklake/?endpoint={S3_ENDPOINT}&region={SANDBOX_REGION}"
+    f"s3://{SANDBOX_BUCKET}/ducklake/{{project}}/?endpoint={S3_ENDPOINT}&region={SANDBOX_REGION}"
     f"&url_style=path&key_id={SANDBOX_USER}&secret={SANDBOX_PASSWORD}"
 )
 DUCKLAKE_CATALOG_URL = (
     f"postgres://{SANDBOX_USER}:{SANDBOX_PASSWORD}@127.0.0.1:{POSTGRES_PORT}/{POSTGRES_CATALOG_DB}"
 )
+DUCKLAKE_METADATA_SCHEMA = "lake_{project}"
+#: Database of a ``postgres`` warehouse store on the sandbox, one per project (created by
+#: the store on first use).
+POSTGRES_PROJECT_DB = "wh_{project}"
 
 # A signed CreateBucket request (curl ships in the SeaweedFS image); 200 (created) and
 # 409 (exists) both mean the bucket is there, so the init is idempotent.

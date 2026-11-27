@@ -159,7 +159,7 @@ def add(
         if sandbox:
             if spec.sandbox is None:
                 raise fail(f"store type '{store_type}' has no sandbox preset")
-            settings = dict(spec.sandbox.settings)
+            settings = spec.sandbox.settings_for(project.name)
         path = project.stores_file
         previous = path.read_bytes() if path.is_file() else None
         manage.add_store(project, name, store_type, settings, make_default=default)

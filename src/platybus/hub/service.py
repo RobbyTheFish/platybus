@@ -29,6 +29,7 @@ from platybus.plugins.registry import (
     plugins_of,
 )
 from platybus.stores import manage as stores_manage
+from platybus.stores.base import SandboxPreset
 from platybus.stores.registry import store_spec
 
 log = get_logger(__name__)
@@ -177,10 +178,10 @@ def _pick_transform(requested: str | None, allowed: tuple[str, ...] | None) -> s
     )
 
 
-def _sandbox_settings(preset: Any, what: str) -> dict[str, Any]:
+def _sandbox_settings(preset: SandboxPreset | None, what: str, project: str) -> dict[str, Any]:
     if preset is None:
         raise InvalidRequestError(f"{what} has no sandbox preset")
-    return dict(preset.settings)
+    return preset.settings_for(project)
 
 
 def provision_project(runtime: ProjectRuntime, request: ProjectRequest) -> ProvisionResult:
@@ -216,7 +217,7 @@ def provision_project(runtime: ProjectRuntime, request: ProjectRequest) -> Provi
     try:
         if store_request is not None and spec is not None:
             settings = (
-                _sandbox_settings(spec.sandbox, f"store type '{spec.key}'")
+                _sandbox_settings(spec.sandbox, f"store type '{spec.key}'", request.id)
                 if store_request.sandbox
                 else dict(store_request.settings)
             )
@@ -237,7 +238,7 @@ def provision_project(runtime: ProjectRuntime, request: ProjectRequest) -> Provi
         for source in request.sources:
             cspec = connector_spec(source.connector)
             values = (
-                _sandbox_settings(cspec.sandbox, f"connector '{cspec.key}'")
+                _sandbox_settings(cspec.sandbox, f"connector '{cspec.key}'", request.id)
                 if source.sandbox
                 else dict(source.values)
             )

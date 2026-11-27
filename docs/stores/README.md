@@ -84,9 +84,12 @@ remote warehouse is a good place for.
 |---|---|
 | `storage` | Where Parquet goes: `s3://bucket/prefix?endpoint=...&region=...&key_id=...&secret=...` or `file:///path`. Empty: a directory under `.platybus/` |
 | `catalog` | Metadata: `postgres://user:${PASSWORD}@host:5432/db` or `sqlite:///path`. Empty: a SQLite file under `.platybus/` |
+| `metadata_schema` | Postgres catalogs only: the schema holding the metadata tables (created when missing), so several lakes can share one catalog database. Empty: the database's default schema |
 
 With no settings it needs nothing at all, which makes it the default. A SQLite catalog
 allows one writer at a time; use a Postgres catalog when several processes write.
+Two lakes are separate only if both their `storage` prefix and their metadata
+(`catalog` database or `metadata_schema`) differ.
 
 ### `duckdb`
 

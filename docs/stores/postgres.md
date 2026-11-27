@@ -21,11 +21,12 @@ stores:
     type: postgres
     host: db.internal
     port: 5432               # default
-    database: warehouse      # must exist
+    database: warehouse      # must exist, unless create_database is true
     user: platybus           # needs CREATE on the database
     password: ${WH_PASSWORD} # secrets live in .env
     sslmode: require         # disable | allow | prefer (default) | require | verify-ca | verify-full
     connect_timeout: 10      # seconds
+    create_database: false   # true: create the database on first attach (needs CREATEDB)
 ```
 
 ```bash
@@ -34,6 +35,13 @@ platybus stores add wh postgres --set host=db.internal --set database=warehouse 
 platybus stores add wh postgres --sandbox       # the local sandbox Postgres (port 15432)
 platybus stores test wh
 ```
+
+The sandbox preset gives every project its own database, `wh_<project>` (e.g.
+`wh_jaffle_shop`), with `create_database: true`; see [sandbox](../sandbox.md#presets).
+
+A failed attach or check names the server as `host:port/database` (never the
+credentials), e.g. `Unable to connect to Postgres at db.internal:5432/warehouse:
+timeout expired`.
 
 The password is kept in an in-memory DuckDB secret, never in the `ATTACH` string (which
 is visible in `duckdb_databases()`), never in `stores.yml` (only `${VAR}`), and it is

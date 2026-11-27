@@ -11,6 +11,8 @@ file store are built into the core. See ADR 0005.
 
 from __future__ import annotations
 
+import hashlib
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -158,14 +160,52 @@ class StoreContext:
         return self.project.state_dir / "stores" / self.name
 
 
+#: Placeholder in sandbox preset settings, replaced by the project's :func:`sandbox_key`.
+PROJECT_PLACEHOLDER = "{project}"
+_KEY_UNSAFE = re.compile(r"[^a-z0-9]+")
+_KEY_MAX = 40
+
+
+def sandbox_key(project: str) -> str:
+    """A project's name in the shared sandbox: a database, schema and S3 path segment.
+
+    Lower-case letters, digits and ``_``, at most 40 characters (long names are shortened
+    with a hash, so distinct projects keep distinct keys).
+
+    >>> sandbox_key("jaffle-shop")
+    'jaffle_shop'
+    """
+    lowered = project.lower()
+    key = _KEY_UNSAFE.sub("_", lowered).strip("_") or "project"
+    # Hub project ids (letters, digits, hyphens) map one to one; anything lossy or too
+    # long gets a hash of the original name, so different names keep different keys.
+    if key == lowered.replace("-", "_") and len(key) <= _KEY_MAX:
+        return key
+    digest = hashlib.sha256(project.encode()).hexdigest()[:8]
+    return f"{key[: _KEY_MAX - 9].rstrip('_')}_{digest}"
+
+
 @dataclass(frozen=True)
 class SandboxPreset:
-    """How to point a store (or connector) at the local sandbox containers."""
+    """How to point a store (or connector) at the local sandbox containers.
+
+    String settings may contain ``{project}``: :meth:`settings_for` replaces it with the
+    project's :func:`sandbox_key`, so every project gets its own database, schema or
+    S3 prefix in the shared sandbox.
+    """
 
     #: Sandbox services that must be running (see :mod:`platybus.sandbox`).
     services: tuple[str, ...]
     #: Settings (stores) or form values (connectors) that connect to them.
     settings: Mapping[str, Any] = field(default_factory=dict)
+
+    def settings_for(self, project: str) -> dict[str, Any]:
+        """The settings for project ``project`` (placeholders replaced)."""
+        key = sandbox_key(project)
+        return {
+            name: value.replace(PROJECT_PLACEHOLDER, key) if isinstance(value, str) else value
+            for name, value in self.settings.items()
+        }
 
 
 @dataclass(frozen=True)

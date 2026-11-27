@@ -10,6 +10,7 @@ from platybus.stores.base import (
     StoreSpec,
     TableWriter,
     TypeMapper,
+    sandbox_key,
 )
 from platybus.stores.registry import create_store, register_store, store_spec, store_specs
 
@@ -25,6 +26,7 @@ __all__ = [
     "TypeMapper",
     "create_store",
     "register_store",
+    "sandbox_key",
     "store_spec",
     "store_specs",
 ]

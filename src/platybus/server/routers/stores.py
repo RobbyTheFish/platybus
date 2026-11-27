@@ -96,7 +96,11 @@ def add_store(body: StoreCreate, ctx: Ctx) -> StoreModel:
     spec = store_spec(body.type)
     if body.sandbox and spec.sandbox is None:
         raise InvalidRequestError(f"store type '{spec.key}' has no sandbox preset")
-    settings = dict(spec.sandbox.settings) if body.sandbox and spec.sandbox else dict(body.settings)
+    settings = (
+        spec.sandbox.settings_for(ctx.project.name)
+        if body.sandbox and spec.sandbox
+        else dict(body.settings)
+    )
     previous = ctx.project.stores_file.read_bytes() if ctx.project.stores_file.is_file() else None
     manage.add_store(ctx.project, body.name, body.type, settings, make_default=body.make_default)
     try:

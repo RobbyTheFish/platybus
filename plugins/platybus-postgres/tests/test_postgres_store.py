@@ -13,7 +13,7 @@ from platybus.errors import CatalogError, ConfigError
 from platybus.etl.sql import storable_select
 from platybus.plugins import get_plugin
 from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
-from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
+from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB
 from platybus.stores import (
     StoreCapabilities,
     TableWriter,
@@ -48,17 +48,47 @@ def test_store_type_is_registered_with_its_sandbox_preset() -> None:
     )
     assert spec.transforms == ("sql", "dbt")
     assert spec.sandbox is not None and spec.sandbox.services == ("postgres",)
-    assert dict(spec.sandbox.settings) == {
+    # one database per project, created on first use
+    assert spec.sandbox.settings_for("jaffle-shop") == {
         "host": "127.0.0.1",
         "port": POSTGRES_PORT,
-        "database": POSTGRES_WAREHOUSE_DB,
+        "database": "wh_jaffle_shop",
         "user": SANDBOX_USER,
         "password": SANDBOX_PASSWORD,
+        "create_database": True,
     }
-    PostgresSettings.model_validate(dict(spec.sandbox.settings))  # a valid configuration
+    assert spec.sandbox.settings_for("other")["database"] == "wh_other"
+    PostgresSettings.model_validate(spec.sandbox.settings_for("p"))  # a valid configuration
     (connector,) = get_plugin("postgres", "connector").connectors
     assert connector.sandbox is not None
-    assert connector.sandbox.settings["database"] == POSTGRES_SOURCE_DB
+    # the sample source is shared on purpose: it is read-only
+    assert connector.sandbox.settings_for("p")["database"] == POSTGRES_SOURCE_DB
+
+
+def test_ensure_database_statements() -> None:
+    """``create_database`` creates the database through the maintenance database, outside a
+    transaction (the server side is tested in tests/integration/sandbox)."""
+    store = make_store(database='new"db', create_database=True)
+    statements: list[str] = []
+
+    class Recorder:
+        def execute(self, sql: str) -> Recorder:
+            statements.append(sql)
+            return self
+
+        def fetchall(self) -> list[tuple[int]]:
+            return []
+
+    assert store.ensure_database(Recorder()) is True  # type: ignore[arg-type]
+    secret, attach, probe, create, detach, drop = statements
+    assert "DATABASE 'postgres'" in secret and '"platybus_admin_wh"' in secret
+    assert attach.startswith("ATTACH 'connect_timeout=10'") and PASSWORD not in attach
+    assert probe.endswith("'select 1 from pg_database where datname = ''new\"db''')")
+    assert create == (
+        "CALL postgres_execute('platybus_admin_wh', 'CREATE DATABASE \"new\"\"db\"', "
+        "use_transaction := false)"
+    )
+    assert detach.startswith("DETACH") and drop.startswith("DROP SECRET")
 
 
 def test_attach_sql_keeps_the_password_in_a_secret() -> None:

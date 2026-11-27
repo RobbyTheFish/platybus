@@ -24,7 +24,12 @@ from platybus.hub import service as hub_service
 from platybus.plugins.forms import build_url, clean_values
 from platybus.plugins.registry import connector_spec
 from platybus.sandbox.base import SANDBOX_PASSWORD, SANDBOX_USER
-from platybus.sandbox.builtin import POSTGRES_PORT, POSTGRES_SOURCE_DB, POSTGRES_WAREHOUSE_DB
+from platybus.sandbox.builtin import (
+    POSTGRES_CATALOG_DB,
+    POSTGRES_PORT,
+    POSTGRES_SOURCE_DB,
+    POSTGRES_WAREHOUSE_DB,
+)
 from platybus.sandbox.registry import sandbox_services
 from platybus.sandbox.runner import SandboxRunner, SandboxStatus
 from platybus.scaffold import create_project
@@ -47,16 +52,19 @@ class Sandbox:
 
     def remap(self, value: Any) -> Any:
         """Rewrite declared host ports in a preset value to this test's ports."""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return self.runner.port_map.get(value, value)
         if not isinstance(value, str):
             return value
         for declared, actual in self.runner.port_map.items():
             value = value.replace(str(declared), str(actual))
         return value
 
-    def settings(self, preset: SandboxPreset | None) -> dict[str, Any]:
+    def settings(self, preset: SandboxPreset | None, project: str = "test") -> dict[str, Any]:
+        """The preset's settings for ``project``, as the hub would apply them."""
         assert preset is not None, "no sandbox preset"
         assert set(preset.services) <= set(SERVICES)
-        return {key: self.remap(value) for key, value in preset.settings.items()}
+        return {key: self.remap(value) for key, value in preset.settings_for(project).items()}
 
 
 @pytest.fixture(scope="module")
@@ -120,14 +128,16 @@ def test_ducklake_preset_on_sandbox_s3_and_postgres(sandbox: Sandbox, tmp_path: 
                 store=hub_service.StoreRequest(
                     type="ducklake",
                     name="lake",
-                    settings=sandbox.settings(store_spec("ducklake").sandbox),
+                    settings=sandbox.settings(store_spec("ducklake").sandbox, "lakehouse"),
                 ),
             ),
         )
         assert result.store_check is not None and result.store_check.ok, result.store_check
         ctx = runtime.get("lakehouse")
         facts = ctx.engine.primary.describe()
-        assert facts["catalog"] == "postgres" and facts["location"].startswith("s3://platybus/")
+        assert facts["catalog"] == "postgres"
+        assert facts["location"] == "s3://platybus/ducklake/lakehouse/"
+        assert facts["metadata_schema"] == "lake_lakehouse"
         assert SANDBOX_PASSWORD not in str(facts)
         run = run_pipeline(ctx.engine, ctx.project, "demo")
         assert run.status == "success", run.error
@@ -138,6 +148,58 @@ def test_ducklake_preset_on_sandbox_s3_and_postgres(sandbox: Sandbox, tmp_path: 
         assert isinstance(files, int) and files > 0
     finally:
         runtime.close_all()
+
+
+@pytest.mark.parametrize("store_type", ["ducklake", "postgres"])
+def test_projects_on_the_same_preset_are_isolated(
+    sandbox: Sandbox, engine: Engine, tmp_path: Path, store_type: str
+) -> None:
+    """Regression: every project on the sandbox DuckLake preset shared one lake (same
+    catalog database and S3 prefix). Now each gets its own metadata schema and prefix
+    (DuckLake) or its own database (Postgres), created on first use."""
+    hub = Hub.init(tmp_path / "hub")
+    runtime = HubContext(hub)
+    ids = (f"{store_type}-one", f"{store_type}-two")
+    try:
+        for project_id in ids:
+            settings = sandbox.settings(store_spec(store_type).sandbox, project_id)
+            result = hub_service.provision_project(
+                runtime,
+                hub_service.ProjectRequest(
+                    id=project_id,
+                    transform="sql",
+                    store=hub_service.StoreRequest(type=store_type, name="wh", settings=settings),
+                ),
+            )
+            assert result.store_check is not None and result.store_check.ok, result.store_check
+            project_engine = runtime.get(project_id).engine
+            project_engine.run("drop table if exists raw.items")
+            project_engine.run(f"create table raw.items as select '{project_id}' as owner")
+        for project_id in ids:
+            project_engine = runtime.get(project_id).engine
+            assert project_engine.execute("select owner from raw.items").rows() == [(project_id,)]
+            if store_type == "ducklake":
+                key = project_id.replace("-", "_")
+                files = project_engine.execute(
+                    f"select count(*) from glob('s3://platybus/ducklake/{key}/**/*.parquet')"
+                ).scalar()
+                assert isinstance(files, int) and files > 0
+        # Opening a project again finds its lake / database as it was left.
+        for project_id in ids:
+            ctx = runtime.reopen(project_id)
+            assert ctx.engine.execute("select owner from raw.items").rows() == [(project_id,)]
+    finally:
+        runtime.close_all()
+    # What the sandbox Postgres holds now: one metadata schema / database per project.
+    if store_type == "ducklake":
+        database, expected = POSTGRES_CATALOG_DB, {"lake_ducklake_one", "lake_ducklake_two"}
+        listing = "select nspname from pg_namespace where nspname like ''lake_%''"
+    else:
+        database, expected = POSTGRES_WAREHOUSE_DB, {"wh_postgres_one", "wh_postgres_two"}
+        listing = "select datname from pg_database where datname like ''wh_%''"
+    engine.attach_connector(create_connector("pg", _postgres_url(sandbox, database)))
+    rows = engine.execute(f"select * from postgres_query('pg', '{listing}')").rows()
+    assert expected <= {r[0] for r in rows}
 
 
 def _postgres_url(sandbox: Sandbox, database: str) -> str:
