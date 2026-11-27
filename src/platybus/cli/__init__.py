@@ -12,6 +12,7 @@ from typer import _click
 from typer.core import TyperGroup
 
 from platybus import __version__
+from platybus.cli import assistant as assistant_cli
 from platybus.cli import connect, datasets, dev, sandbox, stores
 from platybus.cli import hub as hub_cli
 from platybus.cli import plugins as plugins_cli
@@ -96,6 +97,9 @@ app.add_typer(connect.app, name="connect")
 app.add_typer(sandbox.app, name="sandbox")
 app.add_typer(datasets.app, name="datasets")
 app.add_typer(plugins_cli.app, name="plugins")
+app.add_typer(assistant_cli.app, name="assistant")
+app.add_typer(assistant_cli.skills_app, name="skills")
+app.command("mcp")(assistant_cli.mcp)
 app.add_typer(dev.app, name="dev")
 
 

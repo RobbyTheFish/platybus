@@ -224,7 +224,14 @@ class RemoteClient:
         self.project = project
 
     def _scoped(self, path: str) -> str:
-        hub_level = ("/api/projects", "/api/health", "/api/hub", "/api/services")
+        hub_level = (
+            "/api/projects",
+            "/api/health",
+            "/api/hub",
+            "/api/services",
+            "/api/assistant/providers",
+            "/api/skills/marketplace",
+        )
         if self.project is None or not path.startswith("/api/") or path.startswith(hub_level):
             return path
         return f"/api/projects/{quote(self.project, safe='')}{path[4:]}"
@@ -257,6 +264,48 @@ class RemoteClient:
                 f"cannot reach server at {self.target}: {exc.reason}"
             ) from None
         return json.loads(raw) if raw else None
+
+    def stream_events(
+        self, method: str, path: str, body: Any = None
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """Call an endpoint answering with server-sent events; yields ``(event, data)``."""
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(  # noqa: S310 - base URL comes from our state file
+            f"{self.target}{self._scoped(path)}", data=data, method=method
+        )
+        req.add_header("Accept", "text/event-stream")
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        if self.token:
+            req.add_header("Authorization", f"Bearer {self.token}")
+        try:
+            resp = urllib.request.urlopen(req, timeout=self.timeout)  # noqa: S310
+        except urllib.error.HTTPError as exc:
+            payload = exc.read()
+            try:
+                err = json.loads(payload)["error"]
+            except (ValueError, KeyError, TypeError):
+                raise errors.PlatybusError(
+                    f"server returned HTTP {exc.code}: {payload[:200]!r}"
+                ) from None
+            raise _error_class(str(err["code"]))(str(err["message"])) from None
+        except urllib.error.URLError as exc:
+            raise errors.DeployError(
+                f"cannot reach server at {self.target}: {exc.reason}"
+            ) from None
+        with resp:
+            event = "message"
+            lines: list[str] = []
+            for raw in resp:
+                line = raw.decode("utf-8").rstrip("\r\n")
+                if not line:
+                    if lines:
+                        yield event, json.loads("\n".join(lines))
+                    event, lines = "message", []
+                elif line.startswith("event:"):
+                    event = line[6:].strip()
+                elif line.startswith("data:"):
+                    lines.append(line[5:].strip())
 
     def sql(
         self,
