@@ -71,6 +71,42 @@ file on the `iceberg-catalog` volume, so tables survive restarts and re-created 
 (verified); the data lives in the sandbox bucket. The fixture is a reference server — fine
 for development, not for production.
 
+## Apache Polaris
+
+Verified with `apache/polaris:1.9.0` (in-memory metastore) over SeaweedFS
+(`tests/integration/stores/test_iceberg_polaris.py`): a dedicated principal with only
+`CATALOG_MANAGE_CONTENT` on the catalog connects with OAuth2 client credentials (and
+with a static `token` obtained from it); the default template runs twice with atomic
+rebuilds; a wrong secret is a redacted attach error.
+
+```yaml
+ice:
+  type: iceberg
+  uri: http://polaris:8181/api/catalog
+  warehouse: my_catalog              # the Polaris catalog name
+  client_id: ${POLARIS_CLIENT_ID}
+  client_secret: ${POLARIS_CLIENT_SECRET}
+  # scope: PRINCIPAL_ROLE:ALL        # the default
+  s3_endpoint: http://127.0.0.1:9000
+  s3_access_key_id: ${S3_KEY}
+  s3_secret_access_key: ${S3_SECRET}
+```
+
+What a Polaris catalog needs for this:
+
+- S3-compatible storage without STS: `storageConfigInfo` with `endpoint` (as clients
+  reach it), `endpointInternal` (as Polaris reaches it), `pathStyleAccess: true` and
+  `stsUnavailable: true`, plus S3 credentials in Polaris' environment
+  (`AWS_ACCESS_KEY_ID`, ...). Platybus then uses its own `s3_*` settings for the data
+  files (`access_delegation: none`).
+- **Dropping tables with purge** (the default `purge_dropped_tables: true`) is refused
+  with 403 "DROP_WITH_PURGE_ENABLED" unless the catalog has the property
+  `polaris.config.drop-with-purge.enabled: "true"`. Either set it, or set
+  `purge_dropped_tables: false` in `stores.yml` (dropped tables' files then stay in the
+  bucket). Rebuilds do not drop tables, so this only affects explicit drops (and the
+  DROP + RENAME fallback of SigV4 stores).
+- Credential vending was not tested (it needs STS on the storage side).
+
 ## What works
 
 Everything the ETL needs, on Iceberg as the primary store:
@@ -188,5 +224,12 @@ dbt models are not rewritten: a column of a type Iceberg lacks (`SMALLINT`, `JSO
   Hand-written `CREATE TABLE ... AS` in the SQL editor is not rewritten and fails with
   "Column type SMALLINT is not a valid Iceberg Type": cast in the query.
 - **Row counts** are not shown in the catalog browser (the extension reports none).
-- **Credential vending** (`access_delegation: vended_credentials`) and SigV4 are passed
-  through to DuckDB as is; they were not tested against a real Polaris / Glue here.
+- **Not verified here:** credential vending (`access_delegation: vended_credentials`;
+  passed through to DuckDB and pyiceberg as is — it needs a catalog with STS-capable
+  storage) and SigV4 (AWS Glue / S3 Tables; needs an AWS account). OAuth2 client
+  credentials and static tokens are verified against Polaris.
+- **One catalog, shared namespaces.** Schemas are the catalog's top-level namespaces, so
+  two projects on the same catalog and warehouse see each other's `raw`, `staging`, ...
+  The sandbox's reference REST server ignores the client's `warehouse` (it has one,
+  configured on the server), so projects cannot be separated there by store settings;
+  catalogs with several warehouses (Polaris, Lakekeeper) can give each project its own.
