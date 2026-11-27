@@ -7013,7 +7013,7 @@
             "default": "json"
           },
           "value": {
-            "$ref": "#/components/schemas/platybus__server__schemas__assistant__JsonValue"
+            "$ref": "#/components/schemas/JsonValue"
           }
         },
         "type": "object",
@@ -7038,6 +7038,25 @@
           },
           {
             "type": "null"
+          }
+        ]
+      },
+      "JsonValue": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/JsonScalar"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "array"
+          },
+          {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object"
           }
         ]
       },
@@ -9920,7 +9939,7 @@
           "rows": {
             "items": {
               "items": {
-                "$ref": "#/components/schemas/platybus__server__schemas__sql__JsonValue"
+                "$ref": "#/components/schemas/JsonValue"
               },
               "type": "array"
             },
@@ -10279,7 +10298,7 @@
           "rows": {
             "items": {
               "items": {
-                "$ref": "#/components/schemas/platybus__server__schemas__assistant__JsonValue"
+                "$ref": "#/components/schemas/JsonValue"
               },
               "type": "array"
             },
@@ -10593,7 +10612,7 @@
           },
           "input": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/platybus__server__schemas__assistant__JsonValue"
+              "$ref": "#/components/schemas/JsonValue"
             },
             "type": "object",
             "title": "Input"
@@ -10773,7 +10792,7 @@
           "rows": {
             "items": {
               "items": {
-                "$ref": "#/components/schemas/platybus__server__schemas__sql__JsonValue"
+                "$ref": "#/components/schemas/JsonValue"
               },
               "type": "array"
             },
@@ -10833,26 +10852,6 @@
           "params"
         ],
         "title": "WidgetQueryResponse"
-      },
-      "platybus__server__schemas__assistant__JsonValue": {},
-      "platybus__server__schemas__sql__JsonValue": {
-        "anyOf": [
-          {
-            "$ref": "#/components/schemas/JsonScalar"
-          },
-          {
-            "items": {
-              "$ref": "#/components/schemas/platybus__server__schemas__sql__JsonValue"
-            },
-            "type": "array"
-          },
-          {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/platybus__server__schemas__sql__JsonValue"
-            },
-            "type": "object"
-          }
-        ]
       }
     }
   }

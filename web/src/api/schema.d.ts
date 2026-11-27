@@ -226,6 +226,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Providers
+         * @description LLM providers offered by installed plugins.
+         */
+        get: operations["list_providers_api_assistant_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/skills/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Marketplace
+         * @description Installable skills: bundled with plugins, plus the project's remote index.
+         */
+        get: operations["marketplace_api_skills_marketplace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/sql": {
         parameters: {
             query?: never;
@@ -873,6 +913,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/assistant/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description The project's assistant settings (secrets masked) and whether they are usable.
+         */
+        get: operations["get_config_api_projects__project_id__assistant_config_get"];
+        /**
+         * Put Config
+         * @description Change the assistant section of platybus.yml (typed secrets go to .env).
+         */
+        put: operations["put_config_api_projects__project_id__assistant_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/assistant/config:test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Config
+         * @description Send a tiny prompt to the configured provider.
+         */
+        post: operations["test_config_api_projects__project_id__assistant_config_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Conversations
+         * @description Conversations, most recently updated first.
+         */
+        get: operations["list_conversations_api_projects__project_id__assistant_conversations_get"];
+        put?: never;
+        /**
+         * Create Conversation
+         * @description Start a conversation (titled after the first message unless a title is given).
+         */
+        post: operations["create_conversation_api_projects__project_id__assistant_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Conversation
+         * @description A conversation with its messages.
+         */
+        get: operations["get_conversation_api_projects__project_id__assistant_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Conversation
+         * @description Delete a conversation.
+         */
+        delete: operations["delete_conversation_api_projects__project_id__assistant_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Conversation
+         * @description Rename a conversation.
+         */
+        patch: operations["rename_conversation_api_projects__project_id__assistant_conversations__conversation_id__patch"];
+        trace?: never;
+    };
+    "/api/projects/{project_id}/assistant/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Message
+         * @description Send a message and stream the assistant's answer as server-sent events.
+         */
+        post: operations["send_message_api_projects__project_id__assistant_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/assistant/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mcp Info
+         * @description How to connect an MCP client (Claude Desktop, Cursor, ...) to this project.
+         */
+        get: operations["mcp_info_api_projects__project_id__assistant_mcp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Skills
+         * @description Skills installed in the project (skills/<name>/SKILL.md).
+         */
+        get: operations["list_skills_api_projects__project_id__skills_get"];
+        put?: never;
+        /**
+         * Install Skill
+         * @description Install a marketplace skill (``{name}``) or create a custom one (``{name, content}``).
+         */
+        post: operations["install_skill_api_projects__project_id__skills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/skills/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Skill
+         * @description One skill with its instructions.
+         */
+        get: operations["get_skill_api_projects__project_id__skills__name__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Skill
+         * @description Remove a skill folder from the project.
+         */
+        delete: operations["delete_skill_api_projects__project_id__skills__name__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Skill
+         * @description Enable/disable a skill or replace its instructions.
+         */
+        patch: operations["update_skill_api_projects__project_id__skills__name__patch"];
+        trace?: never;
+    };
     "/api/projects/{project_id}/dashboards": {
         parameters: {
             query?: never;
@@ -1031,6 +1259,142 @@ export interface components {
              */
             smooth: boolean;
         };
+        /** AssistantConfigModel */
+        AssistantConfigModel: {
+            /** Enabled */
+            enabled: boolean;
+            /** Provider */
+            provider: string | null;
+            /** Model */
+            model: string | null;
+            /**
+             * Effective Model
+             * @description The model used: model, or the provider's default.
+             */
+            effective_model?: string | null;
+            /**
+             * Settings
+             * @description Provider settings; secrets read "********" when set.
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** Allow Dashboard Writes */
+            allow_dashboard_writes: boolean;
+            /** Max Steps */
+            max_steps: number;
+            /** Row Limit */
+            row_limit: number;
+            /**
+             * Max Output Tokens
+             * @default 16000
+             */
+            max_output_tokens: number;
+            /**
+             * Tool Output Chars
+             * @default 20000
+             */
+            tool_output_chars: number;
+            /**
+             * Skills Enabled
+             * @description Installed project skills the assistant may load.
+             */
+            skills_enabled?: string[];
+            /** Marketplace Url */
+            marketplace_url: string | null;
+            /**
+             * Configured
+             * @description Provider, key and model are usable.
+             */
+            configured: boolean;
+            /**
+             * Ready
+             * @description Configured and enabled.
+             * @default false
+             */
+            ready: boolean;
+            /** Problems */
+            problems?: string[];
+        };
+        /**
+         * AssistantConfigUpdate
+         * @description Fields to change; fields left out are kept.
+         */
+        AssistantConfigUpdate: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Provider */
+            provider?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Settings
+             * @description Provider settings. Secrets go to .env; "********" or leaving the key out keeps the stored one, an empty value removes it.
+             */
+            settings?: {
+                [key: string]: unknown;
+            } | null;
+            /** Allow Dashboard Writes */
+            allow_dashboard_writes?: boolean | null;
+            /** Max Steps */
+            max_steps?: number | null;
+            /** Row Limit */
+            row_limit?: number | null;
+            /** Max Output Tokens */
+            max_output_tokens?: number | null;
+            /** Tool Output Chars */
+            tool_output_chars?: number | null;
+            /** Skills Enabled */
+            skills_enabled?: string[] | null;
+            /** Marketplace Url */
+            marketplace_url?: string | null;
+        };
+        /** AssistantProviderModel */
+        AssistantProviderModel: {
+            /**
+             * Key
+             * @description Provider id used in assistant.provider.
+             */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Plugin
+             * @description Plugin that provides it.
+             */
+            plugin: string;
+            /**
+             * Settings Schema
+             * @description JSON Schema of assistant.settings for this provider.
+             */
+            settings_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Models
+             * @description Suggested model ids.
+             */
+            models?: string[];
+            /** Default Model */
+            default_model?: string | null;
+            /**
+             * Requires Key
+             * @default true
+             */
+            requires_key: boolean;
+            /**
+             * Key Env
+             * @description Environment variable used when no api_key is set.
+             */
+            key_env?: string | null;
+            /** Help */
+            help?: string | null;
+        };
         /**
          * BarWidget
          * @description Bar chart.
@@ -1112,6 +1476,13 @@ export interface components {
             /** Cancelled */
             cancelled: boolean;
         };
+        /** ColumnInfo */
+        ColumnInfo: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
         /** ColumnInfoModel */
         ColumnInfoModel: {
             /** Name */
@@ -1131,6 +1502,15 @@ export interface components {
             name: string;
             /** Type */
             type: string;
+        };
+        /** ConfigTestResult */
+        ConfigTestResult: {
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Model */
+            model?: string | null;
         };
         /** ConnectionCheckModel */
         ConnectionCheckModel: {
@@ -1252,6 +1632,61 @@ export interface components {
             strategy: string;
             /** Fields */
             fields: components["schemas"]["FormFieldModel"][];
+        };
+        /** ConversationCreate */
+        ConversationCreate: {
+            /** Title */
+            title?: string | null;
+        };
+        /** ConversationDetail */
+        ConversationDetail: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Messages */
+            messages: components["schemas"]["MessageModel"][];
+        };
+        /** ConversationRename */
+        ConversationRename: {
+            /** Title */
+            title: string;
+        };
+        /** ConversationSummary */
+        ConversationSummary: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Message Count */
+            message_count: number;
+        };
+        /** DashboardData */
+        DashboardData: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "dashboard";
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Path */
+            path: string;
+            /**
+             * Url
+             * @description UI route of the dashboard.
+             */
+            url: string;
         };
         /** DashboardDetail */
         DashboardDetail: {
@@ -1685,6 +2120,15 @@ export interface components {
             /** Auth */
             auth: boolean;
         };
+        /** JsonData */
+        JsonData: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "json";
+            value: components["schemas"]["JsonValue"];
+        };
         JsonScalar: string | number | boolean | null;
         JsonValue: components["schemas"]["JsonScalar"] | components["schemas"]["JsonValue"][] | {
             [key: string]: components["schemas"]["JsonValue"];
@@ -1842,6 +2286,18 @@ export interface components {
              */
             smooth: boolean;
         };
+        /** LogData */
+        LogData: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "log";
+            /** Source */
+            source: string;
+            /** Lines */
+            lines: string[];
+        };
         /**
          * MarkdownWidget
          * @description Static Markdown text (not queryable).
@@ -1883,6 +2339,93 @@ export interface components {
              * @description Markdown text (rendered sanitized, no raw HTML).
              */
             content: string;
+        };
+        /** MarketplaceSkillModel */
+        MarketplaceSkillModel: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+            /** Tags */
+            tags: string[];
+            /** Author */
+            author?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "bundled" | "remote";
+            /** Plugin */
+            plugin?: string | null;
+            /** Installed */
+            installed: boolean;
+        };
+        /** McpInfo */
+        McpInfo: {
+            /**
+             * Http Url
+             * @description Streamable HTTP endpoint of this project.
+             */
+            http_url: string;
+            stdio: components["schemas"]["McpStdio"];
+            /** Tools */
+            tools: components["schemas"]["McpTool"][];
+            client_snippets: components["schemas"]["McpSnippets"];
+            /**
+             * Auth
+             * @description Whether the endpoint needs the server's bearer token.
+             * @default false
+             */
+            auth: boolean;
+        };
+        /** McpSnippets */
+        McpSnippets: {
+            /** Claude Desktop */
+            claude_desktop: string;
+            /** Cursor */
+            cursor: string;
+        };
+        /** McpStdio */
+        McpStdio: {
+            /** Command */
+            command: string;
+            /** Args */
+            args: string[];
+        };
+        /** McpTool */
+        McpTool: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Read Only */
+            read_only: boolean;
+        };
+        /** MessageCreate */
+        MessageCreate: {
+            /**
+             * Content
+             * @description The user's message.
+             */
+            content: string;
+        };
+        /** MessageModel */
+        MessageModel: {
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Created At */
+            created_at: string;
+            /** Content */
+            content: (components["schemas"]["TextBlock"] | components["schemas"]["ToolCallBlock"] | components["schemas"]["ToolResultBlock"])[];
         };
         /** ModelDetail */
         ModelDetail: {
@@ -2104,7 +2647,7 @@ export interface components {
              * Kind
              * @description Null when the plugin failed to load.
              */
-            kind?: ("connector" | "transform" | "dashboards" | "store" | "datasets") | null;
+            kind?: ("connector" | "transform" | "dashboards" | "store" | "datasets" | "assistant") | null;
             /** Title */
             title: string;
             /** Description */
@@ -2279,6 +2822,65 @@ export interface components {
             /** Stores */
             stores: components["schemas"]["StoreModel"][];
             counts: components["schemas"]["ProjectCounts"];
+        };
+        /** ProjectSkillDetail */
+        ProjectSkillDetail: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+            /** Tags */
+            tags: string[];
+            /** Author */
+            author?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "bundled" | "remote" | "custom";
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Error
+             * @description Why the SKILL.md is invalid (then disabled).
+             */
+            error?: string | null;
+            /**
+             * Content
+             * @description The whole SKILL.md: YAML front matter followed by the instructions.
+             */
+            content: string;
+        };
+        /** ProjectSkillModel */
+        ProjectSkillModel: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+            /** Tags */
+            tags: string[];
+            /** Author */
+            author?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "bundled" | "remote" | "custom";
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Error
+             * @description Why the SKILL.md is invalid (then disabled).
+             */
+            error?: string | null;
         };
         /** ProjectSourceCreate */
         ProjectSourceCreate: {
@@ -2648,6 +3250,23 @@ export interface components {
             /** Examples */
             examples: string[];
         };
+        /** SkillCreate */
+        SkillCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Content
+             * @description Custom skill: a whole SKILL.md (front matter + body) or just the body. Omit to install the skill from the marketplace.
+             */
+            content?: string | null;
+        };
+        /** SkillUpdate */
+        SkillUpdate: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Content */
+            content?: string | null;
+        };
         /** SnapshotModel */
         SnapshotModel: {
             /** Snapshot Id */
@@ -2891,6 +3510,24 @@ export interface components {
             /** @description Preset for the local sandbox, if the type has one. */
             sandbox?: components["schemas"]["SandboxPresetModel"] | null;
         };
+        /** TableData */
+        TableData: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "table";
+            /** Columns */
+            columns: components["schemas"]["ColumnInfo"][];
+            /** Rows */
+            rows: components["schemas"]["JsonValue"][][];
+            /** Row Count */
+            row_count: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Sql */
+            sql: string;
+        };
         /** TableDetail */
         TableDetail: {
             /** Schema */
@@ -2991,6 +3628,50 @@ export interface components {
             title: string;
             /** Description */
             description: string;
+        };
+        /** TextBlock */
+        TextBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            /** Text */
+            text: string;
+        };
+        /** ToolCallBlock */
+        ToolCallBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tool_call";
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Input */
+            input: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** ToolResultBlock */
+        ToolResultBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tool_result";
+            /** Tool Call Id */
+            tool_call_id: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Summary */
+            summary: string;
+            /** Data */
+            data?: (components["schemas"]["TableData"] | components["schemas"]["DashboardData"] | components["schemas"]["LogData"] | components["schemas"]["JsonData"]) | null;
         };
         /** TransformTypeModel */
         TransformTypeModel: {
@@ -3577,6 +4258,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_providers_api_assistant_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantProviderModel"][];
+                };
+            };
+        };
+    };
+    marketplace_api_skills_marketplace_get: {
+        parameters: {
+            query?: {
+                /** @description Project whose remote index and installs to use. */
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceSkillModel"][];
                 };
             };
             /** @description Validation Error */
@@ -5270,6 +6003,684 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardEntryModel"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_config_api_projects__project_id__assistant_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConfigModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_config_api_projects__project_id__assistant_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConfigModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_config_api_projects__project_id__assistant_config_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigTestResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_conversations_api_projects__project_id__assistant_conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_conversation_api_projects__project_id__assistant_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConversationCreate"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_projects__project_id__assistant_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_projects__project_id__assistant_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_conversation_api_projects__project_id__assistant_conversations__conversation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_projects__project_id__assistant_conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events: message, text, tool_call, tool_result, done, error (see docs/assistant.md). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mcp_info_api_projects__project_id__assistant_mcp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_skills_api_projects__project_id__skills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSkillModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_skill_api_projects__project_id__skills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSkillDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_skill_api_projects__project_id__skills__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSkillDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_skill_api_projects__project_id__skills__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_skill_api_projects__project_id__skills__name__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description Project id (see GET /api/projects). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSkillDetail"];
                 };
             };
             /** @description Bad Request */

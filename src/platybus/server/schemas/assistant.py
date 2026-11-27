@@ -7,8 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field
 
 from platybus.config.assistant import SKILL_NAME_PATTERN
-
-type JsonValue = Any
+from platybus.server.schemas.sql import JsonValue
 
 
 # ---------------------------------------------------------------------- providers / config
