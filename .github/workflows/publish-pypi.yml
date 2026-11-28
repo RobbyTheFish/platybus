@@ -26,6 +26,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 240
     environment:
       name: pypi
       url: https://pypi.org/project/platybus/
@@ -61,15 +62,31 @@ jobs:
             echo "::error title=No token::The PYPI_API_TOKEN secret is empty or not available to this workflow."
             exit 1
           fi
+          # PyPI limits how many new projects an account creates per hour (HTTP 429): on a
+          # 429 wait and retry, up to ~3 hours in total; skip-existing makes retries safe.
           failed=0
           for name in $(ls dist | sed -E 's/-[0-9][^-]*(-py3-none-any\.whl|\.tar\.gz)$//' | sort -u); do
             files=$(ls dist/"$name"-*)
-            if out=$(pipx run twine upload --skip-existing --disable-progress-bar $files 2>&1); then
-              echo "::notice title=$name::$(echo "$out" | grep -E 'Uploading|Skipping|View at' | tr '\n' ' ')"
-            else
+            wait=300
+            for attempt in $(seq 1 12); do
+              if out=$(pipx run twine upload --skip-existing --disable-progress-bar $files 2>&1); then
+                echo "::notice title=$name::$(echo "$out" | grep -E 'Uploading|Skipping|View at' | tr '\n' ' ')"
+                break
+              fi
+              if echo "$out" | grep -q "429"; then
+                echo "$name: PyPI rate limit (429), attempt $attempt, waiting ${wait}s"
+                sleep "$wait"
+                wait=$(( wait < 1200 ? wait * 2 : 1200 ))
+                continue
+              fi
               failed=1
               msg=$(echo "$out" | grep -vE '^\s*$|Uploading distributions|^INFO' | tail -n 6 | tr '\n' ' ')
               echo "::error title=$name::$msg"
+              break
+            done
+            if [ "$attempt" = 12 ] && ! echo "$out" | grep -qE 'View at|Skipping'; then
+              failed=1
+              echo "::error title=$name::Still rate limited by PyPI (429); run the workflow again later."
             fi
           done
           exit $failed
