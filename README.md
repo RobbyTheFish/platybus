@@ -252,8 +252,8 @@ Extras: `platybus[standard]` (dbt, native dashboards, Postgres, files, samples) 
 ```
 
 Module boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · decisions:
-[docs/adr/](docs/adr/) · full map of the code (in Russian):
-[docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+[docs/adr/](docs/adr/) · full map of the code:
+[docs/code-map.md](docs/code-map.md).
 
 ## Development
 
