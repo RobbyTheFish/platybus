@@ -1528,10 +1528,28 @@ input[type="radio"] {
 }
 .pick-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-2);
   font-weight: 600;
+}
+/* chips sit on the right and wrap under the name instead of overflowing the card */
+.pick-title > .chip:first-of-type,
+.pick-chips {
+  margin-left: auto;
+}
+.pick-title .chip {
+  white-space: nowrap;
+}
+.pick-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pick-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
 }
 .pick-desc {
   font-size: var(--fs-xs);

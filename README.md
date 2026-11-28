@@ -16,9 +16,8 @@
   from a cloud-console-style UI, the CLI or plain YAML.
 </p>
 
-> **Status: `0.1.0`, release prepared.** Milestones M0–M6.6 of the [roadmap](docs/PLAN.md)
-> are done and M7 is ready in the repository (docs site, benchmark, release workflows); the
-> packages are not on PyPI yet, so install from source for now.
+> **`v0.1.0` — first release.** Install it from PyPI, run it with one command, keep everything
+> it builds in git. See the [CHANGELOG](CHANGELOG.md) for what is in it.
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Creating a project, running SQL and browsing the catalog in the Platybus UI" width="820">
@@ -29,14 +28,14 @@
 ## Contents
 
 - [What it is](#what-it-is)
+- [Install](#install)
 - [Quick start](#quick-start)
 - [Features](#features)
 - [Stores](#stores)
 - [Plugins](#plugins)
 - [Architecture](#architecture)
 - [Development](#development)
-- [Roadmap and checkpoints](#roadmap-and-checkpoints)
-- [TODO](#todo)
+- [Roadmap](#roadmap)
 - [Documentation](#documentation)
 
 ## What it is
@@ -61,23 +60,26 @@ Everything a project is made of is a file you can keep in git: `platybus.yml`, `
 `connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets live only
 in `.env` and are masked in logs, the API and the UI.
 
-## Quick start
-
-Requirements: [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.18 (to build the UI), Docker only
-for the sandbox and the integration tests.
+## Install
 
 ```bash
-git clone https://github.com/RobbyTheFish/platybus.git && cd platybus
-uv sync --all-packages --all-extras          # core + every plugin in plugins/
-cd web && npm ci && npm run build && cd ..   # web UI, bundled into the Python package
+pip install "platybus[standard]"         # or: uv tool install "platybus[standard]"
+platybus --version
 ```
+
+Python 3.12+. The `standard` extra brings what a new project expects: dbt, native dashboards,
+PostgreSQL, file sources, sample datasets and the AI assistant; `platybus[all]` installs every
+plugin, and single plugins are extras too (`platybus[iceberg]`, `platybus[clickhouse]`, …).
+Docker is needed only for the sandbox and for `platybus up` in full mode, which runs the
+image `ghcr.io/robbythefish/platybus`.
+
+## Quick start
 
 ### 1. Start a hub
 
 ```bash
-uv run platybus hub init .tmp/myhub
-cd .tmp/myhub
-uv run platybus up -d                        # http://127.0.0.1:8765
+platybus hub init myhub && cd myhub
+platybus up -d                               # http://127.0.0.1:8765
 ```
 
 Open <http://127.0.0.1:8765> and click **Create project**. The wizard goes
@@ -88,36 +90,48 @@ template, the DuckLake store, the dbt engine and the *Jaffle shop* sample datase
 The same from the CLI:
 
 ```bash
-uv run platybus projects create shop
-uv run platybus -P shop datasets load jaffle_shop
-uv run platybus -P shop sql "select count(*) from jaffle_shop.orders"
+platybus projects create shop
+platybus -P shop datasets load jaffle_shop
+platybus -P shop sql "select count(*) from jaffle_shop.orders"
 ```
 
-### 2. Try Iceberg or PostgreSQL with the sandbox
+### 2. Ask the assistant
+
+In a project open **Settings → Assistant**, choose a provider (Anthropic, an OpenAI-compatible
+API or a local Ollama) and enter its API key (it is saved to the project's `.env`). Then ask in **Assistant** or in the side panel
+(Ctrl/Cmd+I), for example *"which customers ordered most last month? make a dashboard"*: it looks up the
+catalog, runs read-only SQL and saves a dashboard. Install more skills from **Marketplace**.
+The same tools are available to Claude Desktop, Cursor and other MCP clients:
 
 ```bash
-uv run platybus sandbox up        # S3, Postgres, ClickHouse, Iceberg REST catalog (first start pulls images)
-uv run platybus sandbox status
+platybus mcp -P shop               # stdio; or http://127.0.0.1:8765/mcp/shop
+```
+
+### 3. Try Iceberg or PostgreSQL with the sandbox
+
+```bash
+platybus sandbox up        # S3, Postgres, ClickHouse, Iceberg REST catalog (first start pulls images)
+platybus sandbox status
 ```
 
 In the wizard choose **Apache Iceberg** or **PostgreSQL** and click **Use sandbox**; the store
 settings are filled in for the local containers. The sandbox Postgres also has a `shop`
 database with source data for ingestion jobs. Details: [docs/sandbox.md](docs/sandbox.md).
 
-### 3. Stop
+### 4. Stop
 
 ```bash
-uv run platybus down
-uv run platybus sandbox down      # --volumes also deletes the sandbox data
+platybus down
+platybus sandbox down      # --volumes also deletes the sandbox data
 ```
 
 ### A single project without a hub
 
 ```bash
-uv run platybus init .tmp/demo --example jaffle-shop && cd .tmp/demo
-uv run platybus up --lite -d      # no Docker: local files + SQLite catalog
-uv run platybus run jaffle        # seeds -> models -> checks
-uv run platybus sql "select * from marts.orders_daily order by day desc limit 7"
+platybus init demo --example jaffle-shop && cd demo
+platybus up --lite -d      # no Docker: local files + SQLite catalog
+platybus run jaffle        # seeds -> models -> checks
+platybus sql "select * from marts.orders_daily order by day desc limit 7"
 ```
 
 `platybus up` without `--lite` runs the project with Docker Compose (SeaweedFS + Postgres +
@@ -236,8 +250,18 @@ Module boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · decisions:
 
 ## Development
 
+From a checkout — [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.18 for the UI:
+
 ```bash
-uv sync --all-packages --all-extras
+git clone https://github.com/RobbyTheFish/platybus.git && cd platybus
+uv sync --all-packages --all-extras          # core + every plugin in plugins/
+cd web && npm ci && npm run build && cd ..   # web UI, bundled into the Python package
+uv run platybus --version                    # in a checkout, prefix commands with `uv run`
+```
+
+Checks:
+
+```bash
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src plugins/*/src
 uv run pytest -m "not integration"         # ~850 unit tests, no Docker
@@ -252,66 +276,36 @@ uv run python scripts/benchmark.py --scale 0.1   # TPC-H benchmark (docs/benchma
 Conventions (Conventional Commits, ADRs, secrets handling, tests for every fix) are in
 [AGENTS.md](AGENTS.md).
 
-## Roadmap and checkpoints
+## Roadmap
 
-Each milestone ends with a checkpoint that must hold before the next one starts. Full plan
-(in Russian): [docs/PLAN.md](docs/PLAN.md).
+`v0.1.0` completes milestones M0–M7 and the first part of M8 (assistant, skills, MCP). The
+full plan with checkpoints (in Russian) is [docs/PLAN.md](docs/PLAN.md).
 
-| | Milestone | Checkpoint |
-|---|---|---|
-| ✅ | **M0** Foundation: skeleton, CLI, config models, CI | `platybus --help`, lint, types and tests green on Linux, macOS, Windows |
-| ✅ | **M1** Object store + DuckLake catalog | `platybus sql` writes and reads lake tables with snapshots |
-| ✅ | **M2** Engine + HTTP API | SQL, catalog and query cancel over `/api` |
-| ✅ | **M3** Connectors by URL | Postgres, MySQL, SQLite, S3, GCS, HTTP and files readable from SQL |
-| ✅ | **M4** ETL | jaffle-shop runs end to end: seeds, four load modes, models, checks, schedules |
-| ✅ | **M5** Web UI + dashboards | catalog, SQL editor, pipelines and dashboards in the browser |
-| ✅ | **M6** One-command deployment | `platybus up` brings up S3 + Postgres + Platybus with Docker |
-| ✅ | **M6.5** Plugin architecture, UI configuration | sources, transform engine and dashboard providers chosen without touching the core |
-| ✅ | **M6.6** Hub, stores, sandbox | a project on Iceberg or PostgreSQL created from the UI with sandbox data, ingestion and models run, results visible in catalog and SQL |
-| 🟡 | **M7** First release | docs site, benchmark, `v0.1.0` on PyPI and an image on GHCR — everything is in the repo; publishing is the last step ([docs/releasing.md](docs/releasing.md)) |
-| ✅ | **M8.1** AI assistant, skills, MCP | a question in the chat runs SQL, reads logs and saves a dashboard; the same tools work over MCP |
-| ⬜ | **M8** Stretch goals | see below |
+| | Milestone |
+|---|---|
+| ✅ | **M0–M6** Foundation, DuckLake lakehouse, engine and HTTP API, connectors by URL, ETL, web UI and dashboards, one-command deployment |
+| ✅ | **M6.5–M6.6** Plugin architecture; hub of projects, Iceberg and PostgreSQL stores, sandbox, sample datasets |
+| ✅ | **M7** First release: docs site, TPC-H benchmark, PyPI packages and GHCR image |
+| ✅ | **M8.1** AI assistant, skills marketplace, MCP server |
+| ⬜ | **M8** Next — see below |
 
-## TODO
+**Next**
 
-**M7 — release**
-
-- [x] Documentation site (mkdocs-material, deployed to GitHub Pages by `docs.yml`): quickstart, guides for stores and connectors.
-- [x] Demo GIF; CI, docs, PyPI, Python and license badges.
-- [x] Benchmark: TPC-H SF1 and SF0.1 through the `tpch` dataset with resource usage — [docs/benchmark.md](docs/benchmark.md).
-- [x] CHANGELOG, release-please, release workflow (PyPI Trusted Publishing, GHCR image) — [docs/releasing.md](docs/releasing.md).
-- [ ] Publish `v0.1.0`: PyPI trusted publishers, Pages and the `pypi` environment in the repository settings, then the first tag.
-- [ ] Coverage badge (needs a coverage service).
-
-**Known gaps (closed)**
-
-- [x] Iceberg: atomic table rebuilds in one catalog commit, keeping the snapshot history.
-- [x] Iceberg: dbt verified and enabled; OAuth2 verified against Apache Polaris.
-- [x] PostgreSQL store: HUGEINT kept exact as `numeric(38,0)`; ENUM, STRUCT, MAP and UNION columns stored.
-- [x] Sandbox: every project gets its own DuckLake (catalog schema and S3 prefix) and its own Postgres warehouse database.
-- [x] UI: create-project draft survives reloads (secrets are never stored); unsaved file edits guarded on in-app navigation; accessible names.
-- [x] Postgres connection errors name host, port and database.
-- [x] A changed connection URL is re-attached at once; removed connections are detached.
-- [x] Playwright end-to-end tests for the main UI flows (`npm run e2e`, `e2e` CI job).
-
-**Known gaps (open)**
-
-- [ ] Iceberg views: DuckDB cannot read Iceberg views, so `view` models stay tables.
-- [ ] Iceberg: AWS Glue / SigV4 and credential vending are unverified; SigV4 catalogs fall back to non-atomic rebuilds.
-- [ ] Iceberg sandbox: the REST fixture has one shared namespace registry, so sandbox projects share the Iceberg catalog.
-- [ ] dbt on PostgreSQL: types Postgres cannot hold must be cast in the model (the ETL cast layer does not apply to tables dbt creates).
-- [ ] Integration tests in CI are a placeholder (run on demand); make them run on every push.
-
-**M8 — stretch goals**
-
-- [x] MCP server (`platybus mcp`): catalog, read-only SQL, logs and dashboards for LLM agents.
-- [x] AI assistant chat with Anthropic / OpenAI-compatible / Ollama providers; skills marketplace.
-- [ ] Assistant: verify the providers against the live Anthropic, OpenAI and Ollama APIs (adapters are tested against mocked streams).
 - [ ] Authentication with tokens and read-only roles.
 - [ ] Column-level lineage graph of models in the UI.
 - [ ] Postgres wire protocol or Arrow Flight SQL for external BI tools.
 - [ ] Python steps in pipelines, `dlt` integration for SaaS sources.
 - [ ] Helm chart for Kubernetes.
+
+**Known limitations**
+
+- Iceberg: DuckDB cannot read Iceberg views, so `view` models stay tables; AWS Glue / SigV4
+  catalogs are unverified and fall back to non-atomic rebuilds; sandbox projects share one
+  Iceberg catalog.
+- dbt on PostgreSQL: types Postgres cannot hold must be cast in the model.
+- Assistant providers are tested against mocked API streams; report issues with
+  live APIs.
+- Integration tests run in CI on demand (`workflow_dispatch`), unit and e2e tests on every push.
 
 ## Documentation
 

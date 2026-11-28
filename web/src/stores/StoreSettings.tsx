@@ -43,10 +43,12 @@ export function StoreTypeCards({
                   onClick={() => onSelect(t)}
                 >
                   <span className="pick-title">
-                    {t.title}
-                    <span className="chip chip-sm">{t.key}</span>
-                    {t.zero_config ? <span className="chip chip-sm chip-good">no setup</span> : null}
-                    {t.sandbox ? <span className="chip chip-sm">sandbox</span> : null}
+                    <span className="pick-name">{t.title}</span>
+                    <span className="pick-chips">
+                      <span className="chip chip-sm">{t.key}</span>
+                      {t.zero_config ? <span className="chip chip-sm chip-good">no setup</span> : null}
+                      {t.sandbox ? <span className="chip chip-sm">sandbox</span> : null}
+                    </span>
                   </span>
                   <span className="pick-desc">{t.description}</span>
                   <CapabilityBadges capabilities={t.capabilities} />
