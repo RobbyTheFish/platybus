@@ -4,8 +4,9 @@ name: Publish to PyPI
 # before PyPI publishing was set up (v0.1.0). Run it from the Actions tab: "Publish to
 # PyPI" -> Run workflow -> tag. Later releases publish from release.yml.
 #
-# Authentication: the PYPI_API_TOKEN secret if it is set, otherwise Trusted Publishing
-# (a trusted publisher for workflow `publish-pypi.yml`, environment `pypi`).
+# Authentication: Trusted Publishing — on PyPI, a (pending) trusted publisher for every
+# package with workflow `publish-pypi.yml` and environment `pypi`. To use the
+# PYPI_API_TOKEN secret instead, set the repository variable PYPI_AUTH=token.
 
 on:
   workflow_dispatch:
@@ -50,4 +51,5 @@ jobs:
         with:
           packages-dir: dist/
           skip-existing: true
-          password: ${{ secrets.PYPI_API_TOKEN }}
+          # empty = Trusted Publishing; any password switches it off
+          password: ${{ vars.PYPI_AUTH == 'token' && secrets.PYPI_API_TOKEN || '' }}

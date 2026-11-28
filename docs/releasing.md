@@ -46,7 +46,7 @@ configured:
 
 | Variable | Turns on | Needs |
 |---|---|---|
-| `PYPI_PUBLISH=true` | publishing to PyPI in `release.yml` | the `PYPI_API_TOKEN` secret or trusted publishers |
+| `PYPI_PUBLISH=true` | publishing to PyPI in `release.yml` | trusted publishers (or `PYPI_AUTH=token` and the `PYPI_API_TOKEN` secret) |
 | `PAGES_ENABLED=true` | deploying the docs site in `docs.yml` (it is always built) | GitHub Pages |
 | `RELEASE_PLEASE=true` | the release PR in `release-please.yml` | Actions allowed to create pull requests |
 
@@ -62,7 +62,8 @@ tag `v0.1.0`. Packages already on PyPI are skipped, so it is safe to run again.
    projects do not exist yet; after the first upload replace it with project-scoped tokens
    or Trusted Publishing).
 2. On GitHub: Settings → Secrets and variables → Actions → *New repository secret*
-   `PYPI_API_TOKEN` with the token, and the variable `PYPI_PUBLISH=true`.
+   `PYPI_API_TOKEN` with the token, and the variables `PYPI_AUTH=token` and
+   `PYPI_PUBLISH=true`. Without `PYPI_AUTH=token` the workflows use Trusted Publishing.
 
 What each setting needs:
 
