@@ -308,6 +308,14 @@ milestone ends with green CI and an updated README.
 - [ ] Verify the providers against the live APIs (now tested against mocked streams and a mock server).
 - **Done when:** a question in the chat leads to a SQL query and a saved dashboard, and the same tools are available from Claude Desktop or Cursor over MCP.
 
+### M8.2. Snowflake and Databricks connectors
+> Design: [design/warehouse-connectors.md](design/warehouse-connectors.md).
+- [ ] `platybus-snowflake`: extracts from Snowflake (key-pair, PAT or OAuth auth), queries run in Snowflake and stream back as Arrow, cursor pushdown with bound parameters, upper-case names folded to lower case.
+- [ ] `platybus-databricks`: extracts from a Databricks SQL warehouse (PAT or OAuth M2M), Arrow / Cloud Fetch results, Unity Catalog three-part names.
+- [ ] Connection test and source browsing never start warehouse compute; a `platybus` query tag for cost tracking.
+- [ ] Tests on fake drivers in CI, live tests on real accounts run by hand; `docs/connectors/snowflake.md` and `databricks.md`.
+- **Done when:** an incremental ingestion job from each service, configured from the UI, loads data into a DuckLake project and a second run picks up only new rows.
+
 ### M8. Stretch goals (optional)
 - ~~**MCP server** `platybus mcp`~~ — done in M8.1.
 - Basic authentication (tokens) and read-only roles.

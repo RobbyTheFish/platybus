@@ -298,6 +298,7 @@ full plan with checkpoints is [docs/PLAN.md](docs/PLAN.md).
 
 **Next**
 
+- [ ] Snowflake and Databricks connectors for ingestion jobs — [design](docs/design/warehouse-connectors.md).
 - [ ] Authentication with tokens and read-only roles.
 - [ ] Column-level lineage graph of models in the UI.
 - [ ] Postgres wire protocol or Arrow Flight SQL for external BI tools.

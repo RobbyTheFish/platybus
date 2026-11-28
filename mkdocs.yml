@@ -121,3 +121,4 @@ nav:
           - adr/0006-assistant-skills-mcp.md
   - Internal:
       - Plan: PLAN.md
+      - "Design: Snowflake and Databricks": design/warehouse-connectors.md
