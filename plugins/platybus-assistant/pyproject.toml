@@ -1,6 +1,6 @@
 [project]
 name = "platybus-assistant"
-version = "0.1.0"  # x-release-please-version
+version = "0.2.0"  # x-release-please-version
 description = "Platybus plugin: LLM providers (Anthropic, OpenAI-compatible, Ollama) for the project assistant."
 readme = "README.md"
 license = "MIT"
@@ -19,7 +19,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "platybus>=0.1.0",  # x-release-please-version
+    "platybus>=0.2.0",  # x-release-please-version
     "anthropic>=2.14,<3",
     "openai>=3.60,<4",
 ]
