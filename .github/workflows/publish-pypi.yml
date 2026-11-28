@@ -47,9 +47,35 @@ jobs:
       - name: Check versions, packages and the UI bundle
         run: python3 scripts/check_dist.py --dist dist --version "${{ inputs.tag }}"
 
+      # Token: upload package by package, so PyPI's answer for each one lands in the run's
+      # annotations (readable without access to the logs) and one failure does not hide
+      # the rest.
+      - name: Upload with the API token
+        if: vars.PYPI_AUTH == 'token'
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+          TWINE_NON_INTERACTIVE: "1"
+        run: |
+          if [ -z "$TWINE_PASSWORD" ]; then
+            echo "::error title=No token::The PYPI_API_TOKEN secret is empty or not available to this workflow."
+            exit 1
+          fi
+          failed=0
+          for name in $(ls dist | sed -E 's/-[0-9][^-]*(-py3-none-any\.whl|\.tar\.gz)$//' | sort -u); do
+            files=$(ls dist/"$name"-*)
+            if out=$(pipx run twine upload --skip-existing --disable-progress-bar $files 2>&1); then
+              echo "::notice title=$name::$(echo "$out" | grep -E 'Uploading|Skipping|View at' | tr '\n' ' ')"
+            else
+              failed=1
+              msg=$(echo "$out" | grep -vE '^\s*$|Uploading distributions|^INFO' | tail -n 6 | tr '\n' ' ')
+              echo "::error title=$name::$msg"
+            fi
+          done
+          exit $failed
+
       - uses: pypa/gh-action-pypi-publish@release/v1
+        if: vars.PYPI_AUTH != 'token'
         with:
           packages-dir: dist/
           skip-existing: true
-          # empty = Trusted Publishing; any password switches it off
-          password: ${{ vars.PYPI_AUTH == 'token' && secrets.PYPI_API_TOKEN || '' }}
