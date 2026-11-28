@@ -98,7 +98,7 @@ dataplatform/
 ├── docker/Dockerfile        # образ: сборка web → сборка ядра с плагинами → runtime
 ├── scripts/                 # generate_jaffle_seeds.py — генератор демо-данных
 ├── docs/                    # документация, ADR, план
-├── .github/workflows/       # ci.yml (lint, mypy, unit ×3 ОС, e2e Playwright; integration — плейсхолдер, запуск вручную), docs.yml (сайт на Pages), docker.yml (образ в GHCR), release.yml + release-please.yml (PyPI, GHCR)
+├── .github/workflows/       # ci.yml (ruff, mypy, web lint/typecheck/vitest, unit ×3 ОС × 2 Python, e2e Playwright), integration.yml (Docker-интеграция, вручную), docs.yml (сайт на Pages), docker.yml (образ в GHCR), release.yml + release-please.yml + publish-pypi.yml (релиз, PyPI, GHCR)
 ├── pyproject.toml, uv.lock  # ядро, extras с плагинами, настройки ruff/mypy/pytest
 ├── AGENTS.md, CLAUDE.md     # инструкции для агентов-разработчиков
 └── README.md, LICENSE (MIT)

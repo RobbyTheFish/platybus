@@ -1,15 +1,27 @@
 name: CI
 
+# Checks for every push to main and every pull request: Python lint, types and unit tests
+# on three OSes, the web UI (lint, types, unit tests) and Playwright end-to-end tests.
+# Docker integration tests live in integration.yml (run by hand).
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - docs/**
+      - "**/*.md"
+      - mkdocs.yml
+      - assets/**
   pull_request:
+    paths-ignore:
+      - docs/**
+      - "**/*.md"
+      - mkdocs.yml
+      - assets/**
   workflow_dispatch:
-    inputs:
-      integration:
-        description: Run the Docker integration tests (sandbox, Iceberg, full mode)
-        type: boolean
-        default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,10 +29,12 @@ concurrency:
 
 jobs:
   lint:
+    name: Python lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv sync --all-packages --all-extras
@@ -28,16 +42,38 @@ jobs:
       - run: uv run ruff format --check .
 
   typecheck:
+    name: Python types
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv sync --all-packages --all-extras
       - run: uv run mypy src plugins/*/src
 
+  web:
+    name: Web UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
   unit:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python }})
     needs: [lint, typecheck]
     strategy:
       fail-fast: false
@@ -45,56 +81,36 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.12", "3.13"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           python-version: ${{ matrix.python }}
       - run: uv sync --all-packages --all-extras
       - run: uv run pytest -m "not integration and not e2e" --cov --cov-report=xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         with:
           name: coverage
           path: coverage.xml
-
-  # Placeholder: the integration suite starts many containers (sandbox, Iceberg REST,
-  # the full docker compose stack) and is not runnable on every push yet. Run it locally
-  # with `uv run pytest -m integration`, or start this workflow by hand with
-  # "integration" ticked.
-  integration:
-    needs: [lint, typecheck]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Integration tests (placeholder)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.integration) }}
-        run: |
-          echo "::notice title=Integration tests skipped::Placeholder. Run locally: uv run pytest -m integration, or dispatch CI with 'integration' enabled."
-      - uses: actions/checkout@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-      - uses: astral-sh/setup-uv@v6
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-        with:
-          enable-cache: true
-      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-        run: uv sync --all-packages --all-extras
-      - if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-        run: uv run pytest -m integration
+          retention-days: 14
 
   # Playwright against a real hub: `npm run e2e` starts `platybus up -d --port 8820` in a
   # temporary hub, serving the production UI build.
   e2e:
+    name: End-to-end (Playwright)
+    needs: [web]
     # Pinned: `playwright install --with-deps` supports only the Ubuntu releases it knows.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -111,7 +127,7 @@ jobs:
           exit 1
       - run: npm run e2e
         working-directory: web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report

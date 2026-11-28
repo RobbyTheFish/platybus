@@ -29,6 +29,21 @@ git tag -a v0.1.0 -m "Platybus 0.1.0" && git push origin v0.1.0
 The GitHub release does not wait for PyPI or the image, so it is created even when those
 steps are switched off or fail.
 
+## Workflows
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| `ci.yml` | push to `main`, pull requests (not for docs-only changes) | ruff, mypy, web lint / types / unit tests, Python unit tests on Linux, macOS and Windows × Python 3.12 and 3.13, Playwright e2e |
+| `integration.yml` | by hand | Docker integration tests (sandbox, Iceberg REST, full mode) |
+| `docs.yml` | docs changes on `main`, pull requests | builds the site; deploys it with `PAGES_ENABLED=true` |
+| `docker.yml` | push to `main`, Dockerfile-related pull requests, releases | multi-arch image `ghcr.io/robbythefish/platybus` (`:main`, `:sha-…`, versions) |
+| `release-please.yml` | push to `main` with `RELEASE_PLEASE=true` | the release PR |
+| `release.yml` | a pushed `v*` tag | packages, GitHub release, image, PyPI with `PYPI_PUBLISH=true` |
+| `publish-pypi.yml` | by hand | uploads an existing GitHub release to PyPI |
+
+Dependabot (`.github/dependabot.yml`) opens one grouped pull request a month with action
+updates.
+
 ## Check a release locally
 
 ```bash

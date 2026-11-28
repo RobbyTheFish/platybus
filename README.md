@@ -312,7 +312,8 @@ full plan with checkpoints (in Russian) is [docs/PLAN.md](docs/PLAN.md).
 - dbt on PostgreSQL: types Postgres cannot hold must be cast in the model.
 - Assistant providers are tested against mocked API streams; report issues with
   live APIs.
-- Integration tests run in CI on demand (`workflow_dispatch`), unit and e2e tests on every push.
+- The Docker integration tests run on demand (the *Integration tests* workflow); unit, web
+  and e2e tests run on every push.
 
 ## Documentation
 

@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions up to date (one grouped PR a month), so runner deprecations
+# such as Node versions do not pile up as warnings.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
