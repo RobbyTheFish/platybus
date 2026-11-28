@@ -110,6 +110,43 @@ describe("app routes", () => {
     for (const control of controls) expect(control).toHaveAccessibleName();
   });
 
+  it("keeps the navigation on hub pages and collapses it with the menu button", async () => {
+    // regression: on hub pages (Marketplace, Sandbox, ...) the sidebar vanished and the
+    // menu button did nothing on wide screens
+    window.localStorage.removeItem("platybus.navCollapsed");
+    renderAt("/marketplace");
+    const sidebar = await screen.findByRole("complementary", { name: "Main navigation" });
+    expect(within(sidebar).getByRole("link", { name: "Marketplace" })).toBeInTheDocument();
+    expect(within(sidebar).getByRole("link", { name: "Projects" })).toBeInTheDocument();
+
+    const shell = sidebar.closest(".shell");
+    const button = screen.getByRole("button", { name: "Hide navigation" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(button);
+    expect(shell).toHaveClass("nav-collapsed");
+    expect(window.localStorage.getItem("platybus.navCollapsed")).toBe("1");
+    await userEvent.click(screen.getByRole("button", { name: "Show navigation" }));
+    expect(shell).not.toHaveClass("nav-collapsed");
+    expect(window.localStorage.getItem("platybus.navCollapsed")).toBe("0");
+  });
+
+  it("opens the navigation as a drawer on phones", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    renderAt("/sandbox");
+    const sidebar = await screen.findByRole("complementary", { name: "Main navigation" });
+    const shell = sidebar.closest(".shell");
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    expect(shell).toHaveClass("menu-open");
+    expect(shell).not.toHaveClass("nav-collapsed");
+    await userEvent.keyboard("{Escape}");
+    expect(shell).not.toHaveClass("menu-open");
+  });
+
   it("explains an unknown project", async () => {
     renderAt("/p/ghost/sql");
     expect(await screen.findByText(/There is no project “ghost”/)).toBeInTheDocument();

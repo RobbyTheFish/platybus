@@ -359,8 +359,13 @@ export function CatalogPage() {
             />
             <EmptyState title="Select a table">
               Pick a table on the left to see its columns and a data preview
-              {store?.capabilities.snapshots ? ", and its snapshots" : ""}. No tables yet? Load{" "}
-              <Link to={path("/data")}>sample data</Link> or run an <Link to={path("/ingestion")}>ingestion job</Link>.
+              {store?.capabilities.snapshots ? ", and its snapshots" : ""}.
+              {schemas.data && schemas.data.every((s) => s.table_count === 0) ? (
+                <>
+                  {" "}No tables yet: load <Link to={path("/data")}>sample data</Link> or run an{" "}
+                  <Link to={path("/ingestion")}>ingestion job</Link>.
+                </>
+              ) : null}
             </EmptyState>
           </>
         )}

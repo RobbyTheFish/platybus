@@ -111,6 +111,21 @@ function HubLinks({ single, className }: { single: boolean; className: string })
   );
 }
 
+const NAV_COLLAPSED_KEY = "platybus.navCollapsed";
+const MOBILE_QUERY = "(max-width: 720px)";
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function isMobile(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia(MOBILE_QUERY).matches;
+}
+
 /**
  * The console shell: a top bar with the project picker and hub-level links, and — inside
  * a project — a left navigation grouped by plane (ingestion, transform, store).
@@ -119,6 +134,9 @@ export function Shell() {
   const hub = useHub();
   const { project } = useParams();
   const [menuOpen, setMenuOpen] = useState(false);
+  // desktop: the sidebar can be collapsed (remembered); phones: it is a drawer (menuOpen)
+  const [navCollapsed, setNavCollapsed] = useState(readCollapsed);
+  const [mobile, setMobile] = useState(isMobile);
   const [tokenOpen, setTokenOpen] = useState(false);
   const location = useLocation();
 
@@ -126,6 +144,41 @@ export function Shell() {
   const toggleAssistant = useCallback(() => setAssistantOpen((v) => !v), []);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(MOBILE_QUERY);
+    const onChange = () => {
+      setMobile(query.matches);
+      setMenuOpen(false);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  const toggleNav = useCallback(() => {
+    if (isMobile()) {
+      setMenuOpen((v) => !v);
+      return;
+    }
+    setNavCollapsed((v) => {
+      try {
+        window.localStorage.setItem(NAV_COLLAPSED_KEY, v ? "0" : "1");
+      } catch {
+        // storage unavailable: the choice lasts for this page only
+      }
+      return !v;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   // Ctrl/Cmd+I toggles the assistant panel inside a project (capture: editors see it too)
   useEffect(() => {
@@ -149,17 +202,19 @@ export function Shell() {
 
   return (
     <div
-      className={`shell${menuOpen ? " menu-open" : ""}${project ? " in-project" : ""}${panelOpen ? " assistant-open" : ""}`}
+      className={`shell${menuOpen ? " menu-open" : ""}${navCollapsed ? " nav-collapsed" : ""}${project ? " in-project" : ""}${panelOpen ? " assistant-open" : ""}`}
     >
       <header className="topbar">
         <button
           type="button"
           className="btn btn-ghost btn-icon menu-button"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((v) => !v)}
+          aria-label={mobile ? (menuOpen ? "Close menu" : "Open menu") : navCollapsed ? "Show navigation" : "Hide navigation"}
+          aria-expanded={mobile ? menuOpen : !navCollapsed}
+          aria-controls="main-navigation"
+          title={mobile ? undefined : navCollapsed ? "Show navigation" : "Hide navigation"}
+          onClick={toggleNav}
         >
-          <Icon name={menuOpen ? "close" : "menu"} size={16} />
+          <Icon name={mobile && menuOpen ? "close" : "menu"} size={16} />
         </button>
         <NavLink to={home} className="brand" aria-label="Platybus home">
           <img src="/mark.png" alt="" width={22} height={22} />
@@ -214,7 +269,7 @@ export function Shell() {
         <ThemeToggle />
       </header>
       <div className="shell-body">
-        <aside className="sidebar" aria-label="Main navigation">
+        <aside className="sidebar" id="main-navigation" aria-label="Main navigation">
           {project ? (
             <nav className="nav" aria-label="Project">
               {PROJECT_NAV.map((group) => (

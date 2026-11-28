@@ -139,22 +139,21 @@ h3 {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.menu-button {
-  display: none;
+.topbar .menu-button {
+  display: inline-flex;
+  flex: none;
 }
 
 .shell-body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 0;
 }
-.in-project .shell-body {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-}
 
+/* the sidebar is on every page: the project's planes inside a project, the hub pages always */
 .sidebar {
-  display: none;
+  display: flex;
   position: sticky;
   top: var(--topbar-h);
   height: calc(100vh - var(--topbar-h));
@@ -165,12 +164,14 @@ h3 {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-.in-project .sidebar {
-  display: flex;
-}
-/* hub links live in the top bar; the drawer repeats them on small screens */
-.nav-hub {
-  display: none;
+/* desktop: the menu button collapses the sidebar */
+@media (min-width: 721px) {
+  .nav-collapsed .shell-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nav-collapsed .sidebar {
+    display: none;
+  }
 }
 
 .brand {
@@ -1769,23 +1770,16 @@ input[type="radio"] {
 }
 
 @media (max-width: 720px) {
-  .in-project .shell-body {
+  .shell-body {
     grid-template-columns: minmax(0, 1fr);
   }
   .topbar {
     gap: var(--sp-2);
     padding: 0 var(--sp-3);
   }
-  .menu-button {
-    display: inline-flex;
-    flex: none;
-  }
   .topbar-links,
   .brand-name {
     display: none;
-  }
-  .nav-hub {
-    display: flex;
   }
   .picker {
     flex: 1;
@@ -1803,8 +1797,7 @@ input[type="radio"] {
   .webview-bar {
     flex-wrap: wrap;
   }
-  .sidebar,
-  .in-project .sidebar {
+  .sidebar {
     display: flex;
     position: fixed;
     z-index: 30;
