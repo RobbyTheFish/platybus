@@ -7,7 +7,9 @@
 ARG PYTHON_VERSION=3.12
 
 # --------------------------------------------------------------------------- web UI
-FROM node:22-alpine AS web
+# The bundle is platform-independent: build it natively instead of under QEMU (Node and
+# esbuild crash with SIGILL when emulated for arm64).
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /src
 # `web*` may match nothing (the UI lives in a separate milestone); pyproject.toml always
 # matches so COPY never fails. Without web/package.json the stage produces an empty
