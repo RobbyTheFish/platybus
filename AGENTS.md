@@ -3,7 +3,7 @@
 Platybus is a compact data platform: S3 object store + DuckDB/DuckLake lakehouse
 tables + declarative ETL + dashboards, deployed with one command (`platybus up`).
 
-Read first: [docs/PLAN.md](docs/PLAN.md) (roadmap, RU), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Read first: [docs/PLAN.md](docs/PLAN.md) (roadmap), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 (module boundaries), [docs/adr/](docs/adr/) (decisions). Check which milestone is current
 in PLAN.md §6 and do not build features from later milestones unless asked.
 

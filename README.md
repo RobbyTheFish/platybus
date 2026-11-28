@@ -286,7 +286,7 @@ Conventions (Conventional Commits, ADRs, secrets handling, tests for every fix) 
 ## Roadmap
 
 `v0.1.0` completes milestones M0–M7 and the first part of M8 (assistant, skills, MCP). The
-full plan with checkpoints (in Russian) is [docs/PLAN.md](docs/PLAN.md).
+full plan with checkpoints is [docs/PLAN.md](docs/PLAN.md).
 
 | | Milestone |
 |---|---|

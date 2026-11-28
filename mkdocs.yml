@@ -119,5 +119,5 @@ nav:
           - adr/0004-plugin-architecture.md
           - adr/0005-hub-projects-stores.md
           - adr/0006-assistant-skills-mcp.md
-  - Internal (RU):
+  - Internal:
       - Plan: PLAN.md
