@@ -5,9 +5,8 @@ name: Release Please
 # release and starts release.yml on that tag.
 
 on:
-  # push to main is paused until the first release is out
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +20,10 @@ concurrency:
 
 jobs:
   release-please:
+    # Needs "Allow GitHub Actions to create and approve pull requests" (Settings ->
+    # Actions -> General) and the repository variable RELEASE_PLEASE=true. Without them,
+    # release by pushing a v* tag (docs/releasing.md).
+    if: vars.RELEASE_PLEASE == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v4

@@ -292,7 +292,8 @@ platybus/
 - [x] Демо-GIF в README, бейджи (CI, docs, PyPI, Python, license); бейдж coverage — когда появится сервис покрытия.
 - [x] Бенчмарк TPC-H SF1 и SF0.1 (`scripts/benchmark.py`, [benchmark.md](benchmark.md)): загрузка 26,7 с, 22 запроса 3,05 с, пик памяти 1,7 ГБ.
 - [x] CHANGELOG, release-please, workflow релиза: PyPI через Trusted Publishing и образ в GHCR ([releasing.md](releasing.md)).
-- [ ] Публикация `v0.1.0`: настроить trusted publishers на PyPI, Pages и окружение `pypi` в репозитории, поставить первый тег.
+- [x] Релиз `v0.1.0` на GitHub: тег, GitHub Release с пакетами, образ в GHCR.
+- [ ] Пакеты `v0.1.0` на PyPI (`publish-pypi.yml` после настройки токена или trusted publishers) и сайт документации на Pages.
 - [x] Закрыты известные пробелы после M6.6: атомарная пересборка и dbt на Iceberg, проверка Polaris (OAuth2), типы PostgreSQL, изоляция проектов в песочнице, переподключение при смене URL, черновик мастера и защита правок в UI, e2e-тесты на Playwright.
 - **Готово, когда:** `pip install platybus` ставит релиз с PyPI, сайт документации открывается, образ тянется из GHCR.
 

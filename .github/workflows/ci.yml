@@ -86,7 +86,8 @@ jobs:
   # Playwright against a real hub: `npm run e2e` starts `platybus up -d --port 8820` in a
   # temporary hub, serving the production UI build.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: `playwright install --with-deps` supports only the Ubuntu releases it knows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -103,8 +104,11 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium for Playwright (retried, apt mirrors are flaky)
         working-directory: web
+        run: |
+          for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; sleep 15; done
+          exit 1
       - run: npm run e2e
         working-directory: web
       - uses: actions/upload-artifact@v4

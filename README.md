@@ -67,6 +67,13 @@ pip install "platybus[standard]"         # or: uv tool install "platybus[standar
 platybus --version
 ```
 
+Until the packages reach PyPI, install them from the
+[GitHub release](https://github.com/RobbyTheFish/platybus/releases/tag/v0.1.0):
+
+```bash
+pip install --find-links https://github.com/RobbyTheFish/platybus/releases/expanded_assets/v0.1.0 "platybus[standard]"
+```
+
 Python 3.12+. The `standard` extra brings what a new project expects: dbt, native dashboards,
 PostgreSQL, file sources, sample datasets and the AI assistant; `platybus[all]` installs every
 plugin, and single plugins are extras too (`platybus[iceberg]`, `platybus[clickhouse]`, …).

@@ -17,9 +17,17 @@ version. Plugins depend on `platybus>=<that version>`.
    (`uv build --all-packages`), checks them with `scripts/check_dist.py` and `twine check`,
    publishes them to PyPI with Trusted Publishing, builds and pushes the multi-arch image
    `ghcr.io/robbythefish/platybus:X.Y.Z` (and `:X.Y`, `:latest`) through
-   `.github/workflows/docker.yml`, and attaches the files to the GitHub release.
+   `.github/workflows/docker.yml`, and creates the GitHub release with the files attached
+   and the notes taken from the version's section of `CHANGELOG.md`.
 
-Pushing a `v*` tag by hand runs the same `release.yml`.
+Pushing a `v*` tag by hand runs the same `release.yml` — this is how `v0.1.0` was released:
+
+```bash
+git tag -a v0.1.0 -m "Platybus 0.1.0" && git push origin v0.1.0
+```
+
+The GitHub release does not wait for PyPI or the image, so it is created even when those
+steps are switched off or fail.
 
 ## Check a release locally
 
@@ -32,9 +40,36 @@ uvx twine check --strict dist/*
 
 ## One-time setup
 
+Steps that need settings outside the repository are switched on by repository variables
+(Settings → Secrets and variables → Actions → Variables), so CI stays green until they are
+configured:
+
+| Variable | Turns on | Needs |
+|---|---|---|
+| `PYPI_PUBLISH=true` | publishing to PyPI in `release.yml` | the `PYPI_API_TOKEN` secret or trusted publishers |
+| `PAGES_ENABLED=true` | deploying the docs site in `docs.yml` (it is always built) | GitHub Pages |
+| `RELEASE_PLEASE=true` | the release PR in `release-please.yml` | Actions allowed to create pull requests |
+
+### Publishing a release that is already out
+
+`v0.1.0` was released before PyPI was set up. `.github/workflows/publish-pypi.yml` uploads
+the files of an existing GitHub release: Actions → *Publish to PyPI* → *Run workflow* →
+tag `v0.1.0`. Packages already on PyPI are skipped, so it is safe to run again.
+
+### PyPI with an API token (quickest)
+
+1. On PyPI: Account settings → API tokens → *Add API token*, scope *Entire account* (the
+   projects do not exist yet; after the first upload replace it with project-scoped tokens
+   or Trusted Publishing).
+2. On GitHub: Settings → Secrets and variables → Actions → *New repository secret*
+   `PYPI_API_TOKEN` with the token, and the variable `PYPI_PUBLISH=true`.
+
+What each setting needs:
+
 - **PyPI Trusted Publishing**: for each package name (`platybus` and every
   `platybus-*` plugin) add a trusted publisher on PyPI — owner `RobbyTheFish`, repository
-  `platybus`, workflow `release.yml`, environment `pypi`. For names that do not exist yet
+  `platybus`, workflow `release.yml` (and `publish-pypi.yml` for an existing release),
+  environment `pypi`. For names that do not exist yet
   use a *pending* publisher.
 - **GitHub environment** `pypi` in the repository settings (optionally with required
   reviewers).

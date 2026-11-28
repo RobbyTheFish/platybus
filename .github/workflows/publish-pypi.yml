@@ -1,0 +1,53 @@
+name: Publish to PyPI
+
+# Uploads the files of an existing GitHub release to PyPI, for a release that was cut
+# before PyPI publishing was set up (v0.1.0). Run it from the Actions tab: "Publish to
+# PyPI" -> Run workflow -> tag. Later releases publish from release.yml.
+#
+# Authentication: the PYPI_API_TOKEN secret if it is set, otherwise Trusted Publishing
+# (a trusted publisher for workflow `publish-pypi.yml`, environment `pypi`).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish
+        required: true
+        default: v0.1.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pypi
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/platybus/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist             --pattern "*.whl" --pattern "*.tar.gz"
+          ls -l dist
+
+      - name: Check versions, packages and the UI bundle
+        run: python3 scripts/check_dist.py --dist dist --version "${{ inputs.tag }}"
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          skip-existing: true
+          password: ${{ secrets.PYPI_API_TOKEN }}

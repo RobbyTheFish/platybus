@@ -1,10 +1,16 @@
 name: Docs
 
 on:
-  # push to main is paused until the first release is out
-  # push:
-  #   branches: [main]
-  #   paths: [docs/**, mkdocs.yml]
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - mkdocs.yml
+      - scripts/mkdocs_hooks.py
+      - CHANGELOG.md
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/docs.yml
   pull_request:
     paths:
       - docs/**
@@ -35,14 +41,16 @@ jobs:
         env:
           NO_MKDOCS_2_WARNING: "1"
         run: uv run --only-group docs mkdocs build --strict --site-dir site
+      # Publishing needs GitHub Pages (Settings -> Pages -> GitHub Actions) and the
+      # repository variable PAGES_ENABLED=true; otherwise the site is only built.
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true'
         with:
           path: site
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

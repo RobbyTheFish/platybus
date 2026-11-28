@@ -59,8 +59,8 @@ jobs:
   pypi:
     name: Publish to PyPI
     needs: build
-    # Needs a trusted publisher on PyPI (docs/releasing.md); then set the repository
-    # variable PYPI_PUBLISH=true.
+    # Needs a trusted publisher on PyPI or the PYPI_API_TOKEN secret (docs/releasing.md),
+    # then the repository variable PYPI_PUBLISH=true.
     if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
     environment:
@@ -77,6 +77,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+          # empty (no secret) = Trusted Publishing
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   docker:
     name: Docker image
