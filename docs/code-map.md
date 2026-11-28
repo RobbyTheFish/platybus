@@ -6,7 +6,6 @@ Topic references: [CLI](cli.md), [pipelines](pipelines.md), [models](models.md),
 [stores](stores/README.md), [sandbox](sandbox.md), [datasets](datasets.md), [UI](ui.md),
 [assistant](assistant.md), [connectors](connectors/README.md), [plugins](plugins/README.md).
 Architecture rules: [ARCHITECTURE.md](ARCHITECTURE.md); decisions: [ADRs](adr/README.md).
-A Russian version of this overview: [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).
 
 ## 1. What it is
 
