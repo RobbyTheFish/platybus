@@ -2,8 +2,10 @@ name: Docker image
 
 # Releases (v* tags) build the image through release.yml, which calls this workflow.
 on:
-  push:
-    branches: [main]
+  # push to main is paused until the first release is out
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
   workflow_call:
   pull_request:
     paths:

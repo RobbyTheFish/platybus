@@ -1,16 +1,10 @@
 name: Docs
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - docs/**
-      - mkdocs.yml
-      - scripts/mkdocs_hooks.py
-      - CHANGELOG.md
-      - pyproject.toml
-      - uv.lock
-      - .github/workflows/docs.yml
+  # push to main is paused until the first release is out
+  # push:
+  #   branches: [main]
+  #   paths: [docs/**, mkdocs.yml]
   pull_request:
     paths:
       - docs/**

@@ -5,8 +5,9 @@ name: Release Please
 # release and starts release.yml on that tag.
 
 on:
-  push:
-    branches: [main]
+  # push to main is paused until the first release is out
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 permissions:
