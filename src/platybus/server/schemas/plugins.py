@@ -27,6 +27,9 @@ class PluginModel(BaseModel):
         None, description="JSON Schema of the settings (null = nothing to configure)."
     )
     settings_error: str | None = None
+    settings_sandbox: SandboxPresetModel | None = Field(
+        None, description="Settings that connect the plugin to its sandbox service, if any."
+    )
 
 
 class PluginSettingsRequest(BaseModel):

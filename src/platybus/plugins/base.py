@@ -114,6 +114,9 @@ class Plugin:
     skills: tuple[str, str] | None = None
     #: Pydantic model of ``plugins.settings.<name>`` in ``platybus.yml`` (optional).
     settings_model: type[BaseModel] | None = None
+    #: Settings that point the plugin at its sandbox service (e.g. a local Superset); the
+    #: Plugins page offers them as "Use sandbox".
+    settings_sandbox: SandboxPreset | None = None
     #: Extra API routers (imported lazily, only when the server starts).
     routers: Callable[[], Sequence[APIRouter]] | None = None
     #: Spec models exported by ``platybus dev schema`` (file stem → model).

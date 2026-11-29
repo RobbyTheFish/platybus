@@ -146,6 +146,7 @@ export function SandboxPage() {
             className="btn btn-primary btn-sm"
             disabled={!status.available || busy || status.state === "running"}
             onClick={() => start.mutate(undefined)}
+            title="Starts every service except the on-demand ones (BI tools); start those one by one below."
           >
             <Icon name="play" size={11} /> Start all
           </button>
@@ -200,6 +201,11 @@ export function SandboxPage() {
                   </td>
                   <td>
                     <span className="chip chip-sm">{s.kind}</span>
+                    {s.on_demand ? (
+                      <span className="chip chip-sm" title="Not started by Start all: start it when you need it">
+                        on demand
+                      </span>
+                    ) : null}
                     {s.plugin ? <div className="muted small">{s.plugin} plugin</div> : null}
                   </td>
                   <td>
@@ -223,7 +229,7 @@ export function SandboxPage() {
                   </td>
                   <td className="mono small muted">{s.image}</td>
                   <td className="right">
-                    {s.state === "running" ? null : (
+                    {s.state !== "running" && s.state !== "starting" ? (
                       <button
                         type="button"
                         className="btn btn-sm"
@@ -232,7 +238,17 @@ export function SandboxPage() {
                       >
                         <Icon name="play" size={11} /> Start
                       </button>
-                    )}
+                    ) : s.on_demand && s.state === "running" ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={`Stop ${s.title || s.name}`}
+                        disabled={!status.available || busy}
+                        onClick={() => stop.mutate({ services: [s.name] })}
+                      >
+                        <Icon name="close" size={11} /> Stop
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -261,7 +277,7 @@ export function SandboxPage() {
         pending={stop.isPending}
         error={stop.error ? <ErrorState error={stop.error} title="Could not stop" compact /> : null}
         onClose={() => setStopping(false)}
-        onConfirm={() => stop.mutate(volumes, { onSuccess: () => setStopping(false) })}
+        onConfirm={() => stop.mutate({ volumes }, { onSuccess: () => setStopping(false) })}
       >
         <p>Stop every sandbox container? Projects that use them lose their stores and sources until it is started again.</p>
         <label className="check-row">

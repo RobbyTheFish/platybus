@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { isApiError } from "../api/client";
 import {
@@ -72,6 +72,27 @@ function SettingsPanel({ plugin }: { plugin: PluginInfo }) {
       {plugin.settings_error && plugin.configured ? (
         <div className="notice notice-warn" role="status">
           <pre className="notice-message">{plugin.settings_error}</pre>
+        </div>
+      ) : null}
+      {plugin.settings_sandbox ? (
+        <div className="plugin-sandbox">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate(
+                { name: plugin.name, settings: plugin.settings_sandbox?.settings ?? {} },
+                { onSuccess: () => setVersion((v) => v + 1) },
+              )
+            }
+          >
+            <Icon name="flask" size={12} /> Use sandbox
+          </button>
+          <span className="muted small">
+            Points the plugin at the local {plugin.settings_sandbox.services.join(", ")} of the{" "}
+            <Link to="/sandbox">sandbox</Link> (on demand: start it there first).
+          </span>
         </div>
       ) : null}
       <SchemaForm

@@ -44,8 +44,12 @@ export function useStartSandbox() {
 export function useStopSandbox() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (volumes: boolean) =>
-      api<SandboxStatus>("/api/sandbox:stop", { method: "POST", body: { volumes } }),
+    /** Stop the whole sandbox, or only `services` (and their on-demand dependencies). */
+    mutationFn: ({ volumes = false, services }: { volumes?: boolean; services?: string[] }) =>
+      api<SandboxStatus>("/api/sandbox:stop", {
+        method: "POST",
+        body: services ? { volumes, services } : { volumes },
+      }),
     onSuccess: (status) => client.setQueryData(sandboxKeys.status, status),
   });
 }

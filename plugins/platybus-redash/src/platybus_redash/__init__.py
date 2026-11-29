@@ -21,6 +21,8 @@ from pydantic import Field
 
 from platybus.plugins import DashboardEntry, Plugin, ProviderContext
 from platybus.plugins.webview import WebviewProvider, WebviewSettings, http_json, settings_of
+from platybus.stores import SandboxPreset
+from platybus_redash.sandbox import REDASH_API_KEY, REDASH_SERVICES, REDASH_URL
 
 #: Dashboards whose detail (public URL) is fetched per listing.
 DETAIL_LIMIT = 50
@@ -82,6 +84,11 @@ plugin = Plugin(
     description="Show dashboards of an existing Redash instance inside Platybus (web view).",
     dashboards=_provider,
     settings_model=RedashSettings,
+    # on demand: `platybus sandbox up redash`
+    sandbox=REDASH_SERVICES,
+    settings_sandbox=SandboxPreset(
+        services=("redash",), settings={"url": REDASH_URL, "api_key": REDASH_API_KEY}
+    ),
 )
 
 __all__ = ["RedashProvider", "RedashSettings", "plugin"]

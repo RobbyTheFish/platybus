@@ -1,38 +1,15 @@
 /**
  * Types for the sandbox API (`/api/sandbox`): local containers that emulate storage and
- * source systems.
- *
- * Hand-written from the API contract: the endpoints are not in `openapi.json` of every
- * build yet. Replace with aliases of the generated schema once they are.
+ * source systems, plus on-demand BI tools. Aliased from the generated OpenAPI schema
+ * (`npm run gen:api`).
  */
+import type { components } from "./schema";
 
-export type SandboxState = "stopped" | "starting" | "running" | "partial" | "error";
-export type SandboxServiceState = "running" | "starting" | "exited" | "missing";
-export type SandboxServiceKind = "storage" | "catalog" | "warehouse" | "source";
+type S = components["schemas"];
 
-export interface SandboxService {
-  name: string;
-  title: string;
-  kind: SandboxServiceKind;
-  description: string;
-  image: string;
-  plugin: string | null;
-  state: SandboxServiceState;
-  healthy: boolean;
-  ports: number[];
-  endpoints: Record<string, string>;
-  depends_on: string[];
-}
-
-export interface SandboxStatus {
-  available: boolean;
-  reason: string | null;
-  state: SandboxState;
-  error: string | null;
-  services: SandboxService[];
-}
-
-export interface SandboxLogs {
-  service: string;
-  lines: string[];
-}
+export type SandboxStatus = S["SandboxStatusModel"];
+export type SandboxState = SandboxStatus["state"];
+export type SandboxService = S["SandboxServiceModel"];
+export type SandboxServiceState = SandboxService["state"];
+export type SandboxServiceKind = SandboxService["kind"];
+export type SandboxLogs = S["SandboxLogsModel"];

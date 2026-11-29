@@ -55,8 +55,11 @@ def start_sandbox(manager: Manager, body: SandboxStartRequest | None = None) -> 
 
 @router.post("/api/sandbox:stop", response_model=SandboxStatusModel, responses=_ERRORS)
 def stop_sandbox(manager: Manager, body: SandboxStopRequest | None = None) -> SandboxStatusModel:
-    """Stop and remove the sandbox containers (``volumes: true`` also deletes their data)."""
-    return status_model(manager.stop(volumes=body.volumes if body is not None else False))
+    """Stop and remove the sandbox containers, or only ``services`` (``volumes: true`` also
+    deletes their data)."""
+    if body is None:
+        return status_model(manager.stop())
+    return status_model(manager.stop(body.services, volumes=body.volumes))
 
 
 @router.get("/api/sandbox/logs", response_model=SandboxLogsModel, responses=_ERRORS)

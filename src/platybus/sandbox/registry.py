@@ -133,10 +133,13 @@ def sandbox_services() -> list[RegisteredService]:
 def dependency_closure(
     entries: Sequence[RegisteredService], selected: Iterable[str] | None
 ) -> list[str]:
-    """``selected`` plus everything they depend on, in definition order (default: all)."""
+    """``selected`` plus everything they depend on, in definition order.
+
+    The default (``None``) is every service that is not *on demand*.
+    """
     known = {e.name: e.service for e in entries}
     if selected is None:
-        return list(known)
+        return [name for name, service in known.items() if not service.on_demand]
     wanted: set[str] = set()
     stack = list(selected)
     while stack:

@@ -325,6 +325,11 @@ milestone ends with green CI and an updated README.
 - [ ] Reading the sandbox Iceberg catalog from Spark (needs the Iceberg runtime and S3 jars in the image).
 - **Done when:** an incremental ingestion job from the sandbox Spark, configured from the UI, loads a table into a DuckLake project, and a second run picks up only new rows.
 
+### M8.4. BI tools in the sandbox
+- [x] On-demand sandbox services: not started by `platybus sandbox up` / Start all, started and stopped by name (CLI, API, Sandbox page).
+- [x] Superset and Redash in the sandbox, set up with an admin and the sample `shop` data; **Use sandbox** in their plugin settings.
+- **Done when:** a Superset or Redash dashboard on sandbox data shows in the Dashboards tab of a project, with both tools started from the UI.
+
 ### M8. Stretch goals (optional)
 - ~~**MCP server** `platybus mcp`~~ — done in M8.1.
 - Basic authentication (tokens) and read-only roles.

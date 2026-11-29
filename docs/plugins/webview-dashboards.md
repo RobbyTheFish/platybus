@@ -8,6 +8,18 @@ list the dashboards of a tool you already run and show each one inside Platybus 
 Dashboards   [ Platybus ] [ Superset · web view ] [ Redash · web view ]
 ```
 
+## Trying it locally
+
+The [sandbox](../sandbox.md) runs both tools on demand, already set up with sample data:
+
+```bash
+platybus sandbox up superset     # http://127.0.0.1:18088, user platybus / platybus-sandbox
+platybus sandbox up redash       # http://127.0.0.1:18500, platybus@example.com
+```
+
+Then **Plugins → Dashboards → Configure → Use sandbox** fills in the URL and credentials.
+Open Platybus as `http://127.0.0.1:8765` so the tools are on the same site as the UI.
+
 ## Enabling a provider
 
 1. Install the plugin: `pip install 'platybus[superset]'` or `'platybus[redash]'`

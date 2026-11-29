@@ -162,7 +162,8 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
   disk; the `sql` engine starts instantly and needs no dbt.
 - **Dashboards as code** — YAML + SQL rendered with ECharts, or existing Superset / Redash
   embedded as [web views](docs/plugins/webview-dashboards.md).
-- **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse, Spark and Iceberg REST
+- **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse, Spark, Iceberg REST and,
+  on demand, Superset and Redash
   containers with one command, bound to `127.0.0.1` only.
 - **Sample datasets** — `tpch` (scale 0.01 / 0.1 / 1), `jaffle_shop`, `web_events`,
   `taxi_trips`, loadable into any store. See [docs/datasets.md](docs/datasets.md).

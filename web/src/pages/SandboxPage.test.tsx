@@ -20,6 +20,7 @@ function service(state: SandboxService["state"], healthy = state === "running"):
     ports: [9000],
     endpoints: { s3: "http://127.0.0.1:9000" },
     depends_on: [],
+    on_demand: false,
   };
 }
 
@@ -73,6 +74,38 @@ describe("sandbox page", () => {
     await userEvent.click(within(dialog).getByLabelText(/delete the sandbox data/));
     await userEvent.click(within(dialog).getByRole("button", { name: "Stop and delete data" }));
     await waitFor(() => expect(calls.find((c) => c.path === "/api/sandbox:stop")?.body).toEqual({ volumes: true }));
+  });
+
+  it("starts and stops an on-demand service on its own", async () => {
+    let up = false;
+    const superset: () => SandboxService = () => ({
+      ...service(up ? "running" : "missing"),
+      name: "superset",
+      title: "Apache Superset",
+      kind: "bi",
+      on_demand: true,
+    });
+    const calls = mockApi((call) => {
+      if (call.path === "/api/sandbox" && call.method === "GET") return json(status("running", superset()));
+      if (call.path === "/api/sandbox:start") {
+        up = true;
+        return json(status("running", superset()), 202);
+      }
+      if (call.path === "/api/sandbox:stop") {
+        up = false;
+        return json(status("running", superset()));
+      }
+      return undefined;
+    });
+    renderApp(<SandboxPage />, "/sandbox", null);
+    const table = await screen.findByRole("table", { name: "Sandbox services" });
+    expect(within(table).getByText("on demand")).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole("button", { name: /Start/ }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/sandbox:start")?.body).toEqual({ services: ["superset"] }));
+    await userEvent.click(await within(table).findByRole("button", { name: "Stop Apache Superset" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/sandbox:stop")?.body).toEqual({ volumes: false, services: ["superset"] }),
+    );
   });
 
   it("says when the sandbox is not part of this build", async () => {

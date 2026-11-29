@@ -27,6 +27,7 @@ from platybus.plugins.registry import (
     load_plugins,
     plugins_of,
 )
+from platybus.stores.base import SandboxPreset
 
 _HEADER = (
     "# Plugin selection and settings managed by the Platybus UI (`platybus plugins`).\n"
@@ -51,6 +52,8 @@ class PluginInfo:
     settings: dict[str, Any] = field(default_factory=dict)
     settings_schema: dict[str, Any] | None = None
     settings_error: str | None = None
+    #: Settings that connect the plugin to the local sandbox, if it has a preset.
+    settings_sandbox: SandboxPreset | None = None
 
 
 def _is_secret(key: str) -> bool:
@@ -143,6 +146,7 @@ def plugin_infos(project: Project) -> list[PluginInfo]:
                 settings=_masked(raw_settings(project, loaded.name)),
                 settings_schema=schema,
                 settings_error=settings_error,
+                settings_sandbox=plugin.settings_sandbox if plugin else None,
             )
         )
     return result

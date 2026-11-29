@@ -39,6 +39,10 @@ DEFAULT_PROJECT = "platybus-sandbox"
 DIR_ENV = "PLATYBUS_SANDBOX_DIR"
 COMPOSE_FILE = "compose.yml"
 INIT_DIR = "init"
+#: ``SandboxService.start_period`` of services that need no extra time to start.
+DEFAULT_START_PERIOD = 5
+#: Sub-directory with the files mounted into services (``SandboxService.files``).
+FILES_DIR = "files"
 #: ``docker compose up`` includes image pulls, which can take minutes on first use.
 UP_TIMEOUT = 1800.0
 #: How long to wait for services to become healthy once the containers are created.
@@ -80,6 +84,8 @@ class SandboxServiceStatus:
     ports: list[int] = field(default_factory=list)
     endpoints: dict[str, str] = field(default_factory=dict)
     depends_on: list[str] = field(default_factory=list)
+    #: Started only when asked for by name (see :attr:`SandboxService.on_demand`).
+    on_demand: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,21 +144,27 @@ def _service_status(
             ports=ports,
             endpoints=dict(service.endpoints),
             depends_on=list(service.depends_on),
+            on_demand=service.on_demand,
         ),
         problem,
     )
 
 
 def summarize(services: Sequence[SandboxServiceStatus], problems: Sequence[str]) -> SandboxStatus:
-    """Overall state from the per-service ones."""
+    """Overall state from the per-service ones.
+
+    On-demand services count only while they are up: a sandbox with every default service
+    healthy and Superset not started is "running", not "partly running".
+    """
     state: SandboxState
+    counted = [s for s in services if not s.on_demand or s.state in ("running", "starting")]
     if problems:
         state = "error"
-    elif any(s.state == "starting" for s in services):
+    elif any(s.state == "starting" for s in counted):
         state = "starting"
-    elif services and all(s.state == "running" and s.healthy for s in services):
+    elif counted and all(s.state == "running" and s.healthy for s in counted):
         state = "running"
-    elif any(s.state == "running" for s in services):
+    elif any(s.state == "running" for s in counted):
         state = "partial"
     else:
         state = "stopped"
@@ -285,16 +297,19 @@ class SandboxRunner:
                     f"127.0.0.1:{self.host_port(host)}:{container}"
                     for host, container in service.ports.items()
                 ]
-            if service.volumes:
-                spec["volumes"] = [f"{name}:{path}" for name, path in service.volumes.items()]
-                volumes.update(dict.fromkeys(service.volumes))
+            mounts = [f"{name}:{path}" for name, path in service.volumes.items()]
+            volumes.update(dict.fromkeys(service.volumes))
+            if service.files:
+                mounts.append(f"./{FILES_DIR}/{service.name}:/sandbox:ro")
+            if mounts:
+                spec["volumes"] = mounts
             if service.healthcheck is not None:
                 spec["healthcheck"] = {
                     "test": [_esc(part) for part in service.healthcheck],
                     "interval": "2s",
                     "timeout": "5s",
                     "retries": 60,
-                    "start_period": "5s",
+                    "start_period": f"{max(service.start_period, 1)}s",
                 }
             if service.depends_on:
                 # a dependency is ready when it is healthy *and* initialised
@@ -323,18 +338,20 @@ class SandboxRunner:
         return header + body
 
     def write(self) -> Path:
-        """Write the compose file and the files of init containers."""
+        """Write the compose file and the files of services and init containers."""
         self.state_dir.mkdir(parents=True, exist_ok=True)
         for entry in self.services:
-            for init in entry.service.init:
-                if not init.files:
+            groups = [(FILES_DIR, entry.service.name, entry.service.files)]
+            groups += [(INIT_DIR, init.name, init.files) for init in entry.service.init]
+            for subdir, owner, files in groups:
+                if not files:
                     continue
-                directory = self.state_dir / INIT_DIR / init.name
+                directory = self.state_dir / subdir / owner
                 directory.mkdir(parents=True, exist_ok=True)
-                for file_name, content in init.files.items():
+                for file_name, content in files.items():
                     if Path(file_name).name != file_name:
                         raise DeployError(
-                            f"sandbox init '{init.name}': invalid file name '{file_name}'"
+                            f"sandbox service '{owner}': invalid file name '{file_name}'"
                         )
                     # LF line endings: the files are read inside Linux containers
                     (directory / file_name).write_text(content, encoding="utf-8", newline="\n")
@@ -459,7 +476,13 @@ class SandboxRunner:
         return self.wait_ready(names, timeout=wait)
 
     def wait_ready(self, names: Sequence[str], *, timeout: float = WAIT_TIMEOUT) -> SandboxStatus:
-        """Poll until the named services are healthy and initialised."""
+        """Poll until the named services are healthy and initialised.
+
+        Services with a long ``start_period`` (first-start migrations) extend ``timeout``.
+        """
+        slow = [e.service.start_period for e in self.services if e.name in names]
+        if max(slow, default=0) > DEFAULT_START_PERIOD:
+            timeout = max(timeout, max(slow) + 60)
         deadline = time.monotonic() + timeout
         while True:
             status = self.status()
@@ -477,15 +500,67 @@ class SandboxRunner:
                 )
             time.sleep(1.0)
 
-    def stop(self, *, volumes: bool = False) -> SandboxStatus:
-        """Stop and remove the containers (and the data volumes with ``volumes=True``)."""
+    def stop(
+        self, services: Iterable[str] | None = None, *, volumes: bool = False
+    ) -> SandboxStatus:
+        """Stop and remove the containers (and the data volumes with ``volumes=True``).
+
+        With ``services`` only those are removed, together with the on-demand services
+        they depend on that nothing else needs (stopping ``redash`` also stops its Redis);
+        the rest of the sandbox keeps running.
+        """
         docker = require_docker()
         self.write()
-        args = ["down", "--remove-orphans"]
+        if services is None:
+            args = ["down", "--remove-orphans"]
+            if volumes:
+                args.append("--volumes")
+            self._compose(docker, *args, timeout=300)
+            return self.status()
+        names = self.stop_set(services)
+        targets: list[str] = []
+        for name in names:
+            targets += [name, *(init.name for init in self._entry(name).service.init)]
+        self._compose(docker, "rm", "--stop", "--force", *targets, timeout=300)
         if volumes:
-            args.append("--volumes")
-        self._compose(docker, *args, timeout=300)
+            for name in names:
+                for volume in self._entry(name).service.volumes:
+                    self._docker(docker, "volume", "rm", "--force", f"{self.project_name}_{volume}")
         return self.status()
+
+    def _docker(self, docker: str, *args: str) -> None:
+        """A plain ``docker`` command (not compose); failures are logged, not raised."""
+        try:
+            result = subprocess.run(  # noqa: S603 - argv list built from fixed parts, no shell
+                [docker, *args],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdin=subprocess.DEVNULL,
+                timeout=120,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            log.warning("docker command failed", args=list(args), error=str(exc))
+            return
+        if result.returncode != 0:
+            log.warning("docker command failed", args=list(args), error=result.stderr.strip())
+
+    def stop_set(self, services: Iterable[str]) -> list[str]:
+        """The named services plus their on-demand dependencies that no other service
+        needs, in definition order."""
+        named = [self._entry(name).name for name in services]
+        closure = set(dependency_closure(self.services, named))
+        by_name = {e.name: e.service for e in self.services}
+        stop = set(named)
+        for name in closure - stop:
+            needed_elsewhere = any(
+                name in other.depends_on and other.name not in closure for other in by_name.values()
+            )
+            if by_name[name].on_demand and not needed_elsewhere:
+                stop.add(name)
+        return [e.name for e in self.services if e.name in stop]
 
     def logs(self, service: str, tail: int = 100) -> list[str]:
         """The last ``tail`` log lines of a service and its init containers (redacted)."""

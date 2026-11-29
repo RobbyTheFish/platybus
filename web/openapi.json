@@ -521,7 +521,7 @@
           "sandbox"
         ],
         "summary": "Stop Sandbox",
-        "description": "Stop and remove the sandbox containers (``volumes: true`` also deletes their data).",
+        "description": "Stop and remove the sandbox containers, or only ``services`` (``volumes: true`` also\ndeletes their data).",
         "operationId": "stop_sandbox_api_sandbox_stop_post",
         "requestBody": {
           "content": {
@@ -8359,6 +8359,17 @@
               }
             ],
             "title": "Settings Error"
+          },
+          "settings_sandbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SandboxPresetModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Settings that connect the plugin to its sandbox service, if any."
           }
         },
         "type": "object",
@@ -9484,7 +9495,8 @@
               "storage",
               "catalog",
               "warehouse",
-              "source"
+              "source",
+              "bi"
             ],
             "title": "Kind"
           },
@@ -9540,6 +9552,12 @@
             "type": "array",
             "title": "Depends On",
             "description": "Services started together with this one."
+          },
+          "on_demand": {
+            "type": "boolean",
+            "title": "On Demand",
+            "description": "Started only when named; not part of 'start all'.",
+            "default": false
           }
         },
         "type": "object",
@@ -9573,7 +9591,7 @@
               }
             ],
             "title": "Services",
-            "description": "Services to start, with their dependencies (default: all)."
+            "description": "Services to start, with their dependencies (default: every service that is not on demand)."
           }
         },
         "type": "object",
@@ -9639,10 +9657,25 @@
       },
       "SandboxStopRequest": {
         "properties": {
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services",
+            "description": "Services to stop (with on-demand dependencies nothing else needs); default: the whole sandbox."
+          },
           "volumes": {
             "type": "boolean",
             "title": "Volumes",
-            "description": "Also delete the data volumes.",
+            "description": "Also delete the data volumes (of those services).",
             "default": false
           }
         },

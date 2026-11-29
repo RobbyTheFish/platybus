@@ -197,7 +197,8 @@ export interface paths {
         put?: never;
         /**
          * Stop Sandbox
-         * @description Stop and remove the sandbox containers (``volumes: true`` also deletes their data).
+         * @description Stop and remove the sandbox containers, or only ``services`` (``volumes: true`` also
+         *     deletes their data).
          */
         post: operations["stop_sandbox_api_sandbox_stop_post"];
         delete?: never;
@@ -2692,6 +2693,8 @@ export interface components {
             } | null;
             /** Settings Error */
             settings_error?: string | null;
+            /** @description Settings that connect the plugin to its sandbox service, if any. */
+            settings_sandbox?: components["schemas"]["SandboxPresetModel"] | null;
         };
         /** PluginSelection */
         PluginSelection: {
@@ -3144,7 +3147,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "storage" | "catalog" | "warehouse" | "source";
+            kind: "storage" | "catalog" | "warehouse" | "source" | "bi";
             /** Description */
             description: string;
             /**
@@ -3184,12 +3187,18 @@ export interface components {
              * @description Services started together with this one.
              */
             depends_on: string[];
+            /**
+             * On Demand
+             * @description Started only when named; not part of 'start all'.
+             * @default false
+             */
+            on_demand: boolean;
         };
         /** SandboxStartRequest */
         SandboxStartRequest: {
             /**
              * Services
-             * @description Services to start, with their dependencies (default: all).
+             * @description Services to start, with their dependencies (default: every service that is not on demand).
              */
             services?: string[] | null;
         };
@@ -3219,8 +3228,13 @@ export interface components {
         /** SandboxStopRequest */
         SandboxStopRequest: {
             /**
+             * Services
+             * @description Services to stop (with on-demand dependencies nothing else needs); default: the whole sandbox.
+             */
+            services?: string[] | null;
+            /**
              * Volumes
-             * @description Also delete the data volumes.
+             * @description Also delete the data volumes (of those services).
              * @default false
              */
             volumes: boolean;

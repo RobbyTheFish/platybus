@@ -18,7 +18,7 @@ demand ([ADR 0004](adr/0004-plugin-architecture.md)).
 | Hub | Many projects on one server; "Create project" with a store, transform engine, sources and data; project API under `/api/projects/{id}/…` ([ADR 0005](adr/0005-hub-projects-stores.md)) | core |
 | Storage | Object storage for lake data: a local folder or S3 | core |
 | Stores | Where tables live (`stores.yml`): DuckLake and DuckDB built in, Apache Iceberg and PostgreSQL as plugins; several stores per project, queries across them | core + plugins |
-| Sandbox | Local S3, Postgres, ClickHouse, Spark and Iceberg REST containers with one command | core + plugins |
+| Sandbox | Local S3, Postgres, ClickHouse, Spark and Iceberg REST containers with one command; Superset and Redash on demand | core + plugins |
 | Datasets | `tpch`, `jaffle_shop`, `web_events`, `taxi_trips`, loadable into any store | plugin `samples` |
 | Pipelines | Seeds, extracts from sources, incremental watermarks, data quality checks, schedules, run history | core |
 | API and UI | HTTP API (FastAPI) and web console (React) | core |
@@ -322,6 +322,8 @@ More: [stores/README.md](stores/README.md), [stores/iceberg.md](stores/iceberg.m
 | `postgres` (`warehouse` and `shop` databases with data) | 15432 | core |
 | `clickhouse` (`events` table) | 18123 | plugin `clickhouse` |
 | `spark` (Spark Connect, `demo.orders`) | 18002 | plugin `spark` |
+| `superset` (on demand) | 18088 | plugin `superset` |
+| `redash` + `redash-redis` (on demand) | 18500 | plugin `redash` |
 | `iceberg` (REST catalog) | 18181 | plugin `iceberg` |
 
 Datasets of the `samples` plugin: `tpch` (scale 0.01 / 0.1 / 1), `jaffle_shop`,

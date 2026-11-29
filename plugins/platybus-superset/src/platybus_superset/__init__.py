@@ -20,6 +20,9 @@ from pydantic import Field
 
 from platybus.plugins import DashboardEntry, Plugin, ProviderContext
 from platybus.plugins.webview import WebviewProvider, WebviewSettings, http_json, settings_of
+from platybus.sandbox import SANDBOX_PASSWORD, SANDBOX_USER
+from platybus.stores import SandboxPreset
+from platybus_superset.sandbox import SUPERSET_SERVICE, SUPERSET_URL
 
 
 class SupersetSettings(WebviewSettings):
@@ -82,6 +85,12 @@ plugin = Plugin(
     description="Show dashboards of an existing Superset instance inside Platybus (web view).",
     dashboards=_provider,
     settings_model=SupersetSettings,
+    # on demand: `platybus sandbox up superset`
+    sandbox=(SUPERSET_SERVICE,),
+    settings_sandbox=SandboxPreset(
+        services=(SUPERSET_SERVICE.name,),
+        settings={"url": SUPERSET_URL, "username": SANDBOX_USER, "password": SANDBOX_PASSWORD},
+    ),
 )
 
 __all__ = ["SupersetProvider", "SupersetSettings", "plugin"]

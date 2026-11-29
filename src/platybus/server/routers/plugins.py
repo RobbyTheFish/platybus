@@ -46,6 +46,14 @@ def _plugins(ctx: AppContext) -> list[PluginModel]:
             settings=p.settings,
             settings_schema=p.settings_schema,
             settings_error=p.settings_error,
+            settings_sandbox=(
+                SandboxPresetModel(
+                    services=list(p.settings_sandbox.services),
+                    settings=dict(p.settings_sandbox.settings),
+                )
+                if p.settings_sandbox is not None
+                else None
+            ),
         )
         for p in manage.plugin_infos(ctx.project)
     ]

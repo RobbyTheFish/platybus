@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 class SandboxServiceModel(BaseModel):
     name: str = Field(..., description="Service name, e.g. 's3'.")
     title: str
-    kind: Literal["storage", "catalog", "warehouse", "source"]
+    kind: Literal["storage", "catalog", "warehouse", "source", "bi"]
     description: str
     image: str = Field(..., description="Container image.")
     plugin: str = Field(..., description="Plugin that contributes the service ('core' = built in).")
@@ -23,6 +23,7 @@ class SandboxServiceModel(BaseModel):
         ..., description="Connection facts to show (host, port, user, ...)."
     )
     depends_on: list[str] = Field(..., description="Services started together with this one.")
+    on_demand: bool = Field(False, description="Started only when named; not part of 'start all'.")
 
 
 class SandboxStatusModel(BaseModel):
@@ -39,12 +40,19 @@ class SandboxStatusModel(BaseModel):
 
 class SandboxStartRequest(BaseModel):
     services: list[str] | None = Field(
-        None, description="Services to start, with their dependencies (default: all)."
+        None,
+        description="Services to start, with their dependencies (default: every service "
+        "that is not on demand).",
     )
 
 
 class SandboxStopRequest(BaseModel):
-    volumes: bool = Field(False, description="Also delete the data volumes.")
+    services: list[str] | None = Field(
+        None,
+        description="Services to stop (with on-demand dependencies nothing else needs); "
+        "default: the whole sandbox.",
+    )
+    volumes: bool = Field(False, description="Also delete the data volumes (of those services).")
 
 
 class SandboxLogsModel(BaseModel):

@@ -45,6 +45,10 @@ function server(initial: { plugins?: PluginInfo[]; selection?: PluginSelection }
       configured: false,
       settings_schema: supersetSchema,
       settings_error: "not configured yet",
+      settings_sandbox: {
+        services: ["superset"],
+        settings: { url: "http://127.0.0.1:18088", username: "platybus", password: "platybus-sandbox" },
+      },
     }),
     plugin({ name: "redash", kind: "dashboards", title: "Redash", active: false }),
     plugin({ name: "broken", kind: null, title: "", active: false, error: "ImportError: no module named kafka" }),
@@ -220,6 +224,20 @@ describe("plugins page", () => {
     expect(within(superset).getByLabelText(/^URL/)).toHaveValue("http://localhost:8088");
     expect(document.body.innerHTML).not.toContain("hunter2!");
     expect(within(superset).queryByText("not configured")).not.toBeInTheDocument();
+  });
+
+  it("points a plugin at its sandbox service in one click", async () => {
+    const { calls } = server();
+    renderApp(<PluginsPage />, "/plugins?configure=superset");
+    const superset = await card("Apache Superset");
+    expect(within(superset).getByRole("link", { name: "sandbox" })).toHaveAttribute("href", "/sandbox");
+    await userEvent.click(await within(superset).findByRole("button", { name: /Use sandbox/ }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
+        settings: { url: "http://127.0.0.1:18088", username: "platybus", password: "platybus-sandbox" },
+      }),
+    );
+    expect(await within(superset).findByLabelText(/^URL/)).toHaveValue("http://127.0.0.1:18088");
   });
 
   it("explains how to install plugins when none are present, and when the API is missing", async () => {

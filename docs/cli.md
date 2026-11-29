@@ -211,8 +211,8 @@ Works inside or outside a hub, with or without a running server. Needs Docker. S
 
 | Command | Description |
 |---|---|
-| `sandbox up [SERVICE...] [--wait/--no-wait]` | Start the services (default: all) with their dependencies; waits until healthy and seeded unless `--no-wait` |
-| `sandbox down [--volumes]` | Stop and remove the containers; `--volumes` also deletes the sandbox data |
+| `sandbox up [SERVICE...] [--wait/--no-wait]` | Start the services (default: all but the on-demand ones, `superset` and `redash`) with their dependencies; waits until healthy and seeded unless `--no-wait` |
+| `sandbox down [SERVICE...] [--volumes]` | Stop and remove the containers (default: all; named: just those); `--volumes` also deletes their data |
 | `sandbox status [--json]` | Services, state, ports and contributing plugin; exit code `2` if Docker is unavailable |
 | `sandbox logs SERVICE [-n N]` | Last `N` (default 100) log lines of a service and its init containers, credentials redacted |
 

@@ -80,10 +80,13 @@ class SandboxManager:
             log.exception("sandbox start crashed")
             self._error = f"{type(exc).__name__}: {exc}"
 
-    def stop(self, *, volumes: bool = False) -> SandboxStatus:
+    def stop(
+        self, services: Sequence[str] | None = None, *, volumes: bool = False
+    ) -> SandboxStatus:
+        """Stop every service, or only ``services`` (see :meth:`SandboxRunner.stop`)."""
         if self.starting:
             raise InvalidRequestError("the sandbox is starting; wait until it is up, then stop it")
-        status = self.runner.stop(volumes=volumes)
+        status = self.runner.stop(services or None, volumes=volumes)
         with self._lock:
             self._error = None
         return status

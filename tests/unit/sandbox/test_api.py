@@ -6,6 +6,7 @@ import threading
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,6 +32,7 @@ class FakeRunner(SandboxRunner):
         self.fail_with: str | None = None
         self.available = True
         self.started: list[list[str]] = []
+        self.stopped: list[tuple[Any, bool]] = []
 
     def status(self) -> SandboxStatus:
         status = self._definitions({})
@@ -61,8 +63,12 @@ class FakeRunner(SandboxRunner):
         self.running.update(names)
         return self.status()
 
-    def stop(self, *, volumes: bool = False) -> SandboxStatus:
-        self.running.clear()
+    def stop(self, services: Any = None, *, volumes: bool = False) -> SandboxStatus:
+        self.stopped.append((services, volumes))
+        if services is None:
+            self.running.clear()
+        else:
+            self.running.difference_update(services)
         return self.status()
 
     def logs(self, service: str, tail: int = 100) -> list[str]:
@@ -117,6 +123,7 @@ def test_status_shape(api: TestClient) -> None:
         "ports": [18001],
         "endpoints": {"url": "http://127.0.0.1:18001"},
         "depends_on": [],
+        "on_demand": False,
     }
     assert body["services"][1]["depends_on"] == ["store"]
 
@@ -188,6 +195,14 @@ def test_stop_while_starting_is_rejected(
     runner.release.set()
     manager.join(5)
     assert api.post("/api/sandbox:stop", json={"volumes": True}).status_code == 200
+
+
+def test_stop_single_services(api: TestClient, runner: FakeRunner) -> None:
+    resp = api.post("/api/sandbox:stop", json={"services": ["source"]})
+    assert resp.status_code == 200, resp.text
+    assert runner.stopped == [(["source"], False)]
+    api.post("/api/sandbox:stop")
+    assert runner.stopped[-1] == (None, False)
 
 
 def test_logs(api: TestClient) -> None:

@@ -32,6 +32,19 @@ def test_connectors_catalog_has_form_fields(client: TestClient) -> None:
     assert connectors["sqlite"]["sandbox"] is None
 
 
+def test_bi_plugins_offer_sandbox_settings(client: TestClient) -> None:
+    plugins = {p["name"]: p for p in client.get("/api/plugins").json()}
+    superset = plugins["superset"]["settings_sandbox"]
+    assert superset["services"] == ["superset"]
+    assert superset["settings"]["url"] == "http://127.0.0.1:18088"
+    assert superset["settings"]["username"] == "platybus"
+    assert plugins["redash"]["settings_sandbox"]["settings"] == {
+        "url": "http://127.0.0.1:18500",
+        "api_key": "platybus-sandbox-redash-api-key",
+    }
+    assert plugins["native"]["settings_sandbox"] is None
+
+
 def test_create_connection_from_form(client: TestClient, project_dir: Path) -> None:
     (project_dir / "data").mkdir()
     (project_dir / "data" / "x.csv").write_text("a,b\n1,2\n", encoding="utf-8")

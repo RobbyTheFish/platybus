@@ -29,7 +29,7 @@ def _render(status: SandboxStatus) -> None:
         ["service", "kind", "state", "ports", "plugin", "title"],
         [
             [
-                s.name,
+                s.name + (" (on demand)" if s.on_demand else ""),
                 s.kind,
                 "healthy" if s.healthy else s.state,
                 ", ".join(f"127.0.0.1:{p}" for p in s.ports),
@@ -48,7 +48,10 @@ def _render(status: SandboxStatus) -> None:
 def up(
     services: Annotated[
         list[str] | None,
-        typer.Argument(help="Services to start, with their dependencies (default: all)."),
+        typer.Argument(
+            help="Services to start, with their dependencies (default: all but the on-demand "
+            "ones, such as superset and redash)."
+        ),
     ] = None,
     wait: Annotated[
         bool,
@@ -71,15 +74,30 @@ def up(
 
 @app.command("down")
 def down(
+    services: Annotated[
+        list[str] | None,
+        typer.Argument(help="Services to stop (default: the whole sandbox)."),
+    ] = None,
     volumes: Annotated[
-        bool, typer.Option("--volumes", help="Also delete the data volumes (all sandbox data).")
+        bool,
+        typer.Option("--volumes", help="Also delete the data volumes (of the stopped services)."),
     ] = False,
 ) -> None:
     """Stop and remove the sandbox containers (data volumes are kept unless --volumes).
 
-    Example: platybus sandbox down --volumes
+    Example: platybus sandbox down superset
     """
-    _runner().stop(volumes=volumes)
+    runner = _runner()
+    if services:
+        stopped = runner.stop_set(services)
+        runner.stop(services, volumes=volumes)
+        what = ", ".join(stopped)
+        console.print(
+            f"[green]Stopped {what}[/]" + (" and deleted their data." if volumes else "."),
+            highlight=False,
+        )
+        return
+    runner.stop(volumes=volumes)
     console.print(
         "[green]Sandbox stopped[/]" + (" and its data volumes deleted." if volumes else ".")
     )
