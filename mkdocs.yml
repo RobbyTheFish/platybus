@@ -122,3 +122,4 @@ nav:
   - Internal:
       - Plan: PLAN.md
       - "Design: Snowflake and Databricks": design/warehouse-connectors.md
+      - "Design: Apache Spark": design/spark-connector.md

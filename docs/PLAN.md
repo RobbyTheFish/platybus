@@ -316,6 +316,14 @@ milestone ends with green CI and an updated README.
 - [ ] Tests on fake drivers in CI, live tests on real accounts run by hand; `docs/connectors/snowflake.md` and `databricks.md`.
 - **Done when:** an incremental ingestion job from each service, configured from the UI, loads data into a DuckLake project and a second run picks up only new rows.
 
+### M8.3. Apache Spark connector
+> Design: [design/spark-connector.md](design/spark-connector.md).
+- [ ] `platybus-spark`: extracts from a Spark cluster through Spark Connect (`sc://`), queries run in Spark, Arrow results, cursor pushdown with parameterized SQL.
+- [ ] Two transfer modes: Arrow over Connect with a size guard, and staging through Parquet in object storage for large loads.
+- [ ] Sandbox service `spark` (Spark Connect server next to the sandbox S3 and Iceberg catalog) and integration tests against it.
+- [ ] `docs/connectors/spark.md`.
+- **Done when:** an incremental ingestion job from the sandbox Spark, configured from the UI, loads a table into a DuckLake project, and a large table loads through staging.
+
 ### M8. Stretch goals (optional)
 - ~~**MCP server** `platybus mcp`~~ — done in M8.1.
 - Basic authentication (tokens) and read-only roles.
