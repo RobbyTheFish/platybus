@@ -34,7 +34,7 @@ def test_set_selection_writes_plugins_yml(project_dir: Path, project: Project) -
     assert reloaded.config.plugins.transform == "sql"
     assert reloaded.config.plugins.dashboards == ["native", "redash"]
     with pytest.raises(NotFoundError):
-        manage.set_selection(project, transform="spark")
+        manage.set_selection(project, transform="flink")
     with pytest.raises(ConfigError, match="connector plugin"):
         manage.set_selection(project, dashboards=["postgres"])
     with pytest.raises(InvalidRequestError, match="at least one"):

@@ -50,7 +50,7 @@ built from three kinds of services — the same idea as a Google Cloud project:
 | Service | What it does | Options |
 |---|---|---|
 | **Store** | Where the tables live. Every store is attached to DuckDB as a catalog, so one project can have several and query across them | DuckLake (default, zero config), DuckDB file, Apache Iceberg (REST catalog), PostgreSQL |
-| **Ingestion** | Sources by URL and ingestion jobs: `full`, `append`, `incremental` (cursor) or `merge` (key), on a cron schedule | PostgreSQL, MySQL, SQLite, ClickHouse, S3, GCS, HTTP and local files |
+| **Ingestion** | Sources by URL and ingestion jobs: `full`, `append`, `incremental` (cursor) or `merge` (key), on a cron schedule | PostgreSQL, MySQL, SQLite, ClickHouse, Apache Spark, S3, GCS, HTTP and local files |
 | **Transform** | Models, data quality checks, run history | dbt (default) or a lightweight dbt-style SQL engine |
 
 Around them: a SQL editor, a catalog browser with snapshots and time travel, dashboards as
@@ -117,7 +117,7 @@ platybus mcp -P shop               # stdio; or http://127.0.0.1:8765/mcp/shop
 ### 3. Try Iceberg or PostgreSQL with the sandbox
 
 ```bash
-platybus sandbox up        # S3, Postgres, ClickHouse, Iceberg REST catalog (first start pulls images)
+platybus sandbox up        # S3, Postgres, ClickHouse, Spark, Iceberg REST catalog (first start pulls images)
 platybus sandbox status
 ```
 
@@ -153,6 +153,7 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
   [PostgreSQL](docs/stores/postgres.md); several stores per project and queries across them
   (`lake.raw.orders join wh.public.customers`). See [Stores](#stores).
 - **Connect anything by URL** — `postgres://`, `mysql://`, `sqlite:///`, `clickhouse://`,
+  `sc://` (Apache Spark Connect),
   `s3://`, `gs://`, `https://…csv|parquet`, `file://`.
 - **ETL as code** — YAML pipelines with seeds, extracts in four load modes, models, checks and
   cron schedules; incremental watermarks are committed right after each extract.
@@ -161,7 +162,7 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
   disk; the `sql` engine starts instantly and needs no dbt.
 - **Dashboards as code** — YAML + SQL rendered with ECharts, or existing Superset / Redash
   embedded as [web views](docs/plugins/webview-dashboards.md).
-- **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse and Iceberg REST
+- **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse, Spark and Iceberg REST
   containers with one command, bound to `127.0.0.1` only.
 - **Sample datasets** — `tpch` (scale 0.01 / 0.1 / 1), `jaffle_shop`, `web_events`,
   `taxi_trips`, loadable into any store. See [docs/datasets.md](docs/datasets.md).
@@ -220,6 +221,7 @@ More: [docs/stores/README.md](docs/stores/README.md).
 | `platybus-iceberg` | Apache Iceberg store, Iceberg REST sandbox service |
 | `platybus-postgres` | PostgreSQL connector and warehouse store |
 | `platybus-clickhouse` | ClickHouse connector and sandbox service |
+| `platybus-spark` | Apache Spark connector (Spark Connect) and sandbox service |
 | `platybus-mysql`, `platybus-sqlite`, `platybus-files` | MySQL, SQLite, S3/GCS/HTTP/local file connectors |
 | `platybus-samples` | sample datasets |
 | `platybus-assistant` | assistant providers: Anthropic, OpenAI-compatible, Ollama |
@@ -299,7 +301,6 @@ full plan with checkpoints is [docs/PLAN.md](docs/PLAN.md).
 **Next**
 
 - [ ] Snowflake and Databricks connectors for ingestion jobs — [design](docs/design/warehouse-connectors.md).
-- [ ] Apache Spark connector through Spark Connect, with a local Spark in the sandbox — [design](docs/design/spark-connector.md).
 - [ ] Authentication with tokens and read-only roles.
 - [ ] Column-level lineage graph of models in the UI.
 - [ ] Postgres wire protocol or Arrow Flight SQL for external BI tools.

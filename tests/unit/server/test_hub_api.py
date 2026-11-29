@@ -87,7 +87,7 @@ def test_create_project_validation_and_conflicts(api: TestClient, hub: Hub) -> N
     assert api.post("/api/projects", json={"id": "ok", "template": "nope"}).status_code == 422
     unknown_store = api.post("/api/projects", json={"id": "shop", "store": {"type": "oracle"}})
     assert unknown_store.status_code == 404
-    unknown_engine = api.post("/api/projects", json={"id": "shop", "transform": "spark"})
+    unknown_engine = api.post("/api/projects", json={"id": "shop", "transform": "flink"})
     assert unknown_engine.status_code == 404
     assert hub.refs() == []
     create(api, "shop")

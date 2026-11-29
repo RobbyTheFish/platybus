@@ -24,6 +24,12 @@ def test_connectors_catalog_has_form_fields(client: TestClient) -> None:
     assert fields["password"]["secret"] is True and fields["password"]["kind"] == "password"
     assert fields["port"]["default"] == "5432"
     assert {"s3", "file", "https", "sqlite", "mysql"} <= set(connectors)
+    # Regression: the sandbox preset was dropped, so the form had no "Use sandbox".
+    assert pg["sandbox"]["services"] == ["postgres"]
+    assert pg["sandbox"]["settings"]["database"] == "shop"
+    assert connectors["clickhouse"]["sandbox"]["services"] == ["clickhouse"]
+    assert connectors["spark"]["sandbox"]["settings"]["port"] == "18002"
+    assert connectors["sqlite"]["sandbox"] is None
 
 
 def test_create_connection_from_form(client: TestClient, project_dir: Path) -> None:
@@ -159,7 +165,7 @@ def test_plugin_selection(client: TestClient, project_dir: Path) -> None:
     assert changed.json() == {"transform": "sql", "dashboards": ["native"]}
     assert [p["name"] for p in client.get("/api/dashboard-providers").json()] == ["native"]
     assert "transform: sql" in (project_dir / "plugins.yml").read_text(encoding="utf-8")
-    assert client.put("/api/plugin-selection", json={"transform": "spark"}).status_code == 404
+    assert client.put("/api/plugin-selection", json={"transform": "flink"}).status_code == 404
 
 
 def test_native_dashboards_router_comes_from_the_plugin(client: TestClient) -> None:

@@ -54,6 +54,7 @@ mysql = ["platybus-mysql"]
 sqlite = ["platybus-sqlite"]
 files = ["platybus-files"]
 iceberg = ["platybus-iceberg"]
+spark = ["platybus-spark"]
 samples = ["platybus-samples"]
 assistant = ["platybus-assistant", "platybus-skills"]
 skills = ["platybus-skills"]
@@ -79,6 +80,7 @@ all = [
     "platybus-sqlite",
     "platybus-files",
     "platybus-iceberg",
+    "platybus-spark",
     "platybus-samples",
     "platybus-assistant",
     "platybus-skills",
@@ -124,6 +126,7 @@ platybus-mysql = { workspace = true }
 platybus-sqlite = { workspace = true }
 platybus-files = { workspace = true }
 platybus-iceberg = { workspace = true }
+platybus-spark = { workspace = true }
 platybus-samples = { workspace = true }
 platybus-assistant = { workspace = true }
 platybus-skills = { workspace = true }

@@ -91,9 +91,9 @@ def test_transform_from_environment(project_dir: Path, monkeypatch: pytest.Monke
     """PLATYBUS_TRANSFORM applies only when the YAML files do not choose an engine."""
     monkeypatch.setenv("PLATYBUS_TRANSFORM", "sql")
     assert active_transform_name(load_project(project_dir)) == "sql"
-    monkeypatch.setenv("PLATYBUS_TRANSFORM", "spark")
-    assert active_transform_name(load_project(project_dir)) == "spark"
-    with pytest.raises(NotFoundError, match="plugin 'spark' is not installed"):
+    monkeypatch.setenv("PLATYBUS_TRANSFORM", "flink")
+    assert active_transform_name(load_project(project_dir)) == "flink"
+    with pytest.raises(NotFoundError, match="plugin 'flink' is not installed"):
         load_transform(load_project(project_dir))
     # plugins.transform (platybus.yml or plugins.yml) wins over the environment
     (project_dir / "plugins.yml").write_text("transform: sql\n", encoding="utf-8")
@@ -109,9 +109,9 @@ def test_transform_from_environment(project_dir: Path, monkeypatch: pytest.Monke
 
 def test_unknown_transform_plugin(project_dir: Path) -> None:
     (project_dir / "platybus.yml").write_text(
-        "name: demo\nplugins: {transform: spark}\n", encoding="utf-8"
+        "name: demo\nplugins: {transform: flink}\n", encoding="utf-8"
     )
-    with pytest.raises(NotFoundError, match="plugin 'spark' is not installed"):
+    with pytest.raises(NotFoundError, match="plugin 'flink' is not installed"):
         load_transform(load_project(project_dir))
 
 

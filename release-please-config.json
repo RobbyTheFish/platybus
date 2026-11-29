@@ -36,6 +36,7 @@
         { "type": "generic", "path": "plugins/platybus-samples/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-skills/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-sqlite/pyproject.toml" },
+        { "type": "generic", "path": "plugins/platybus-spark/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-sqlmodels/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-superset/pyproject.toml" }
       ]

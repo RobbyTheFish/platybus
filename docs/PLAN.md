@@ -318,11 +318,12 @@ milestone ends with green CI and an updated README.
 
 ### M8.3. Apache Spark connector
 > Design: [design/spark-connector.md](design/spark-connector.md).
-- [ ] `platybus-spark`: extracts from a Spark cluster through Spark Connect (`sc://`), queries run in Spark, Arrow results, cursor pushdown with parameterized SQL.
-- [ ] Two transfer modes: Arrow over Connect with a size guard, and staging through Parquet in object storage for large loads.
-- [ ] Sandbox service `spark` (Spark Connect server next to the sandbox S3 and Iceberg catalog) and integration tests against it.
-- [ ] `docs/connectors/spark.md`.
-- **Done when:** an incremental ingestion job from the sandbox Spark, configured from the UI, loads a table into a DuckLake project, and a large table loads through staging.
+- [x] `platybus-spark`: extracts from a Spark cluster through Spark Connect (`sc://`), queries run in Spark, Arrow results, cursor pushdown with parameterized SQL.
+- [x] Large results: Arrow batches are streamed from the server as they arrive, so memory stays bounded (replaces the planned Parquet staging mode).
+- [x] Sandbox service `spark` (Spark Connect server with a `demo.orders` table) and integration tests against it.
+- [x] `docs/connectors/spark.md`.
+- [ ] Reading the sandbox Iceberg catalog from Spark (needs the Iceberg runtime and S3 jars in the image).
+- **Done when:** an incremental ingestion job from the sandbox Spark, configured from the UI, loads a table into a DuckLake project, and a second run picks up only new rows.
 
 ### M8. Stretch goals (optional)
 - ~~**MCP server** `platybus mcp`~~ — done in M8.1.

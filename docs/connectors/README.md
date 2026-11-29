@@ -10,6 +10,7 @@ connector; every connector is a plugin, so install the one you need
 | [MySQL / MariaDB](mysql.md) | `mysql://`, `mariadb://` | `platybus-mysql` |
 | [SQLite](sqlite.md) | `sqlite://` | `platybus-sqlite` |
 | [ClickHouse](clickhouse.md) | `clickhouse://`, `clickhouses://`, `clickhouse+http(s)://` | `platybus-clickhouse` |
+| [Apache Spark](spark.md) | `sc://` (Spark Connect) | `platybus-spark` |
 | [S3](s3.md) | `s3://` | `platybus-files` |
 | [Google Cloud Storage](gs.md) | `gs://`, `gcs://` | `platybus-files` |
 | [HTTP(S)](https.md) | `https://`, `http://` | `platybus-files` |

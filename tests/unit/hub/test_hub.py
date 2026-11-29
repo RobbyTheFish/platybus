@@ -255,7 +255,9 @@ def test_provision_validates_before_creating(runtime: HubContext, numbers_datase
     bad = [
         hub_service.ProjectRequest(id="Bad"),
         hub_service.ProjectRequest(id="ok-id", template="nope"),
-        hub_service.ProjectRequest(id="ok-id", transform="spark"),
+        hub_service.ProjectRequest(id="ok-id", transform="flink"),
+        # a plugin of another kind is not a transform engine (regression: ConfigError)
+        hub_service.ProjectRequest(id="ok-id", transform="files"),
         hub_service.ProjectRequest(id="ok-id", store=hub_service.StoreRequest(type="oracle")),
         hub_service.ProjectRequest(id="ok-id", dataset=hub_service.DatasetRequest(name="nope")),
         hub_service.ProjectRequest(

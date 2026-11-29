@@ -97,6 +97,7 @@ nav:
       - MySQL / MariaDB: connectors/mysql.md
       - SQLite: connectors/sqlite.md
       - ClickHouse: connectors/clickhouse.md
+      - Apache Spark: connectors/spark.md
       - S3: connectors/s3.md
       - Google Cloud Storage: connectors/gs.md
       - HTTP(S): connectors/https.md

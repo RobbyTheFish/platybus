@@ -17,7 +17,7 @@ from platybus.connectors import manage as connections
 from platybus.connectors.base import ConnectionCheck
 from platybus.datasets import DatasetResult, dataset_spec, load_dataset
 from platybus.engine import Engine
-from platybus.errors import InvalidRequestError, PlatybusError
+from platybus.errors import InvalidRequestError, NotFoundError, PlatybusError
 from platybus.hub.core import Hub, ProjectRef, validate_project_id
 from platybus.log import get_logger
 from platybus.plugins import manage as plugin_manage
@@ -159,6 +159,12 @@ def _pick_transform(requested: str | None, allowed: tuple[str, ...] | None) -> s
     """The transform engine to record for a new project (``None`` = keep the default)."""
     installed = [p.name for p in plugins_of("transform")]
     if requested is not None:
+        if requested not in installed:
+            # also covers a plugin of another kind with that name (e.g. the spark connector)
+            raise NotFoundError(
+                f"unknown transform engine '{requested}' "
+                f"(installed: {', '.join(sorted(installed)) or 'none'})"
+            )
         get_plugin(requested, "transform")
         if allowed is not None and requested not in allowed:
             raise InvalidRequestError(

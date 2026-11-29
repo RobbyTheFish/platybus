@@ -18,13 +18,13 @@ demand ([ADR 0004](adr/0004-plugin-architecture.md)).
 | Hub | Many projects on one server; "Create project" with a store, transform engine, sources and data; project API under `/api/projects/{id}/…` ([ADR 0005](adr/0005-hub-projects-stores.md)) | core |
 | Storage | Object storage for lake data: a local folder or S3 | core |
 | Stores | Where tables live (`stores.yml`): DuckLake and DuckDB built in, Apache Iceberg and PostgreSQL as plugins; several stores per project, queries across them | core + plugins |
-| Sandbox | Local S3, Postgres, ClickHouse and Iceberg REST containers with one command | core + plugins |
+| Sandbox | Local S3, Postgres, ClickHouse, Spark and Iceberg REST containers with one command | core + plugins |
 | Datasets | `tpch`, `jaffle_shop`, `web_events`, `taxi_trips`, loadable into any store | plugin `samples` |
 | Pipelines | Seeds, extracts from sources, incremental watermarks, data quality checks, schedules, run history | core |
 | API and UI | HTTP API (FastAPI) and web console (React) | core |
 | Assistant | LLM chat with read-only data tools, skills and an MCP server ([ADR 0006](adr/0006-assistant-skills-mcp.md)) | core + plugins |
 | Deployment | `platybus up` (Docker) or `platybus up --lite` (no Docker) | core |
-| Connectors | External systems by URL: Postgres, ClickHouse, MySQL, SQLite, S3/GCS/HTTP/files | plugins |
+| Connectors | External systems by URL: Postgres, ClickHouse, Spark, MySQL, SQLite, S3/GCS/HTTP/files | plugins |
 | Transform | Model builds: **dbt** (default) or a lightweight SQL + Jinja engine | plugins |
 | Dashboards | Native YAML dashboards, or Superset and Redash embedded | plugins |
 
@@ -74,7 +74,7 @@ through its HTTP API, otherwise they open the lake in-process (`--local` forces 
 ```
 platybus/
 ├── src/platybus/            # core (~20k lines of Python)
-├── plugins/                 # one uv workspace package per plugin (~8.7k lines)
+├── plugins/                 # one uv workspace package per plugin (~9k lines)
 │   ├── platybus-dbt/            # transform: dbt (default)
 │   ├── platybus-sqlmodels/      # transform: SQL + Jinja models
 │   ├── platybus-dashboards/     # dashboards: native YAML dashboards
@@ -83,6 +83,7 @@ platybus/
 │   ├── platybus-postgres/       # connector + warehouse store
 │   ├── platybus-iceberg/        # Iceberg store + Iceberg REST sandbox service
 │   ├── platybus-clickhouse/     # connector + sandbox service
+│   ├── platybus-spark/          # connector (Spark Connect) + sandbox service
 │   ├── platybus-mysql/          # connector
 │   ├── platybus-sqlite/         # connector
 │   ├── platybus-files/          # connector: S3, GCS, HTTP(S), local files
@@ -272,6 +273,7 @@ Load modes (`mode`): `full` — the table is rebuilt; `append` — rows are adde
 |---|---|---|
 | `postgres` | `postgres://`, `postgresql://` | DuckDB attaches the database read-only under the connection name; queries and incremental filters run at the source. In `platybus sql` tables are `<connection>.<schema>.<table>` |
 | `clickhouse` | `clickhouse://`, `clickhouses://` | `clickhouse-connect` over HTTP, streamed as Arrow. A source for extracts; not a catalog in `platybus sql` |
+| `spark` | `sc://` | Spark Connect (`pyspark-client`, no JVM): the query runs in Spark, results stream back as Arrow batches, the cursor is a bound parameter. A source for extracts; not a catalog in `platybus sql`. See [connectors/spark.md](connectors/spark.md) |
 | `mysql` | `mysql://`, `mariadb://` | Like Postgres, through the DuckDB extension |
 | `sqlite` | `sqlite:///path` | A local SQLite file, column types kept |
 | `files` | `s3://`, `gs://`, `gcs://`, `http(s)://`, `file://` | CSV, Parquet and JSON from object stores, URLs and disk |
@@ -319,6 +321,7 @@ More: [stores/README.md](stores/README.md), [stores/iceberg.md](stores/iceberg.m
 | `s3` (SeaweedFS) | 18333 | core |
 | `postgres` (`warehouse` and `shop` databases with data) | 15432 | core |
 | `clickhouse` (`events` table) | 18123 | plugin `clickhouse` |
+| `spark` (Spark Connect, `demo.orders`) | 18002 | plugin `spark` |
 | `iceberg` (REST catalog) | 18181 | plugin `iceberg` |
 
 Datasets of the `samples` plugin: `tpch` (scale 0.01 / 0.1 / 1), `jaffle_shop`,
@@ -445,7 +448,7 @@ screens.
 | Suite | Size |
 |---|---|
 | Core and plugin unit tests (`tests/unit/`, `plugins/*/tests/`) | ~1,010 |
-| Integration (Docker, testcontainers): Postgres, MySQL, ClickHouse, SeaweedFS, S3 lake with a Postgres catalog, full mode, Iceberg and PostgreSQL stores, dbt on PostgreSQL and Iceberg, Apache Polaris (OAuth2), sandbox project isolation | ~75 |
+| Integration (Docker, testcontainers): Postgres, MySQL, ClickHouse, Spark Connect, SeaweedFS, S3 lake with a Postgres catalog, full mode, Iceberg and PostgreSQL stores, dbt on PostgreSQL and Iceberg, Apache Polaris (OAuth2), sandbox project isolation | ~75 |
 | Web unit tests (Vitest) | 139 |
 | End-to-end (Playwright against a real hub) | 7 specs |
 

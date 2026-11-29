@@ -29,6 +29,7 @@ running. Without it every sandbox command says so clearly; `platybus sandbox sta
 | `s3` | storage | `127.0.0.1:18333` | `chrislusf/seaweedfs:4.47` | bucket `platybus` (created by an init container) |
 | `postgres` | warehouse | `127.0.0.1:15432` | `postgres:16-alpine` | databases `warehouse` (empty), `shop` (sample source), `lake_catalog` (DuckLake metadata, a schema per project), `wh_<project>` (one per project on the warehouse preset) |
 | `clickhouse` | source | `127.0.0.1:18123` (HTTP) | `clickhouse/clickhouse-server:25.8` | database `analytics`, table `events` (5000 rows); plugin `platybus-clickhouse` |
+| `spark` | source | `127.0.0.1:18002` (Spark Connect) | `apache/spark:4.3.0` | database `demo`, table `orders` (5000 rows, nested columns); plugin `platybus-spark` |
 
 Plugins add more through `Plugin.sandbox` (see [plugins/README.md](plugins/README.md));
 `platybus sandbox status` lists everything installed, with the plugin that contributes it.
@@ -61,6 +62,10 @@ platybus run jaffle_pg
 (`event_id`, `event_time`, `user_id`, `event_type`, `page`, `country`, `device`,
 `revenue`); the ClickHouse connector's sandbox preset points at it.
 
+`spark` / `demo.orders` holds 5000 deterministic orders (`order_id`, `customer_id`,
+`status`, `amount`, `ordered_at`, a `shipping` struct and an `items` array), kept in a Hive
+metastore on the service's volume; the Spark connector's sandbox preset points at it.
+
 The seed scripts are idempotent: they run on every start and never duplicate rows.
 
 ## Presets
@@ -71,6 +76,7 @@ The seed scripts are idempotent: they run on every start and never duplicate row
 | store `postgres` | `postgres` / database `wh_<project>` (created on first use) |
 | connector `postgres` | `postgres` / database `shop` (the sample source, shared) |
 | connector `clickhouse` | `127.0.0.1:18123`, database `analytics` |
+| connector `spark` | `sc://127.0.0.1:18002`, database `demo` |
 | plugins | e.g. the Iceberg store type on the sandbox REST catalog + S3 (see its docs) |
 
 Store presets are **per project**: `<project>` is the project's id with `-` turned into

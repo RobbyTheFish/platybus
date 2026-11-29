@@ -15,7 +15,7 @@ built from three kinds of services:
 | Service | What it does | Options |
 |---|---|---|
 | **Store** | Where the tables live. Every store is attached to DuckDB as a catalog, so one project can have several and query across them | DuckLake (default, zero config), DuckDB file, Apache Iceberg (REST catalog), PostgreSQL |
-| **Ingestion** | Sources by URL and ingestion jobs: `full`, `append`, `incremental` (cursor) or `merge` (key), on a cron schedule | PostgreSQL, MySQL, SQLite, ClickHouse, S3, GCS, HTTP and local files |
+| **Ingestion** | Sources by URL and ingestion jobs: `full`, `append`, `incremental` (cursor) or `merge` (key), on a cron schedule | PostgreSQL, MySQL, SQLite, ClickHouse, Apache Spark, S3, GCS, HTTP and local files |
 | **Transform** | Models, data quality checks, run history | dbt (default) or a lightweight dbt-style SQL engine |
 
 Around them: a SQL editor, a catalog browser with snapshots and time travel, dashboards as

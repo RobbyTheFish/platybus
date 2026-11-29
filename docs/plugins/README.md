@@ -6,7 +6,7 @@ are **plugins**: separate Python packages the core discovers at start-up
 
 | Kind | What it adds | Plugins in this repository |
 |---|---|---|
-| `connector` | An external system addressed by URL, plus the form the UI shows to add it | [`postgres`](../connectors/postgres.md), [`clickhouse`](../connectors/clickhouse.md), [`mysql`](../connectors/mysql.md), [`sqlite`](../connectors/sqlite.md), `files` ([S3](../connectors/s3.md), [GCS](../connectors/gs.md), [HTTP](../connectors/https.md), [local](../connectors/file.md)) |
+| `connector` | An external system addressed by URL, plus the form the UI shows to add it | [`postgres`](../connectors/postgres.md), [`clickhouse`](../connectors/clickhouse.md), [`spark`](../connectors/spark.md), [`mysql`](../connectors/mysql.md), [`sqlite`](../connectors/sqlite.md), `files` ([S3](../connectors/s3.md), [GCS](../connectors/gs.md), [HTTP](../connectors/https.md), [local](../connectors/file.md)) |
 | `transform` | The engine that builds models in pipelines | [`dbt`](dbt.md) (default), `sql` ([SQL + Jinja models](../models.md)) |
 | `dashboards` | Where dashboards come from | `native` ([YAML dashboards](../dashboards.md)), `superset` and `redash` ([web views](webview-dashboards.md)) |
 | `assistant` | LLM providers of the project [assistant](../assistant.md) (`Plugin.assistants`) and bundled [skills](../skills.md) (`Plugin.skills`) | `assistant` (`anthropic`, `openai`, `ollama`), `skills` |
