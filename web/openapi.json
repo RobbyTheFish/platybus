@@ -5770,6 +5770,17 @@
             },
             "type": "array",
             "title": "Fields"
+          },
+          "sandbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SandboxPresetModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Form values that connect to the local sandbox, if it has a preset."
           }
         },
         "type": "object",

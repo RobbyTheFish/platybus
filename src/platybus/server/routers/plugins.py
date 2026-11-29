@@ -21,6 +21,7 @@ from platybus.server.schemas.plugins import (
     PluginSelection,
     PluginSettingsRequest,
 )
+from platybus.server.schemas.stores import SandboxPresetModel
 
 router = APIRouter(tags=["plugins"])
 Ctx = Annotated[AppContext, Depends(get_context)]
@@ -115,6 +116,13 @@ def list_connectors() -> list[ConnectorModel]:
                 )
                 for f in spec.fields
             ],
+            sandbox=(
+                SandboxPresetModel(
+                    services=list(spec.sandbox.services), settings=dict(spec.sandbox.settings)
+                )
+                if spec.sandbox is not None
+                else None
+            ),
         )
         for spec in manage.connector_catalog()
     ]

@@ -1632,6 +1632,8 @@ export interface components {
             strategy: string;
             /** Fields */
             fields: components["schemas"]["FormFieldModel"][];
+            /** @description Form values that connect to the local sandbox, if it has a preset. */
+            sandbox?: components["schemas"]["SandboxPresetModel"] | null;
         };
         /** ConversationCreate */
         ConversationCreate: {

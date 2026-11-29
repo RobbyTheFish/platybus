@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from platybus.plugins.base import PluginKind
+from platybus.server.schemas.stores import SandboxPresetModel
 
 
 class PluginModel(BaseModel):
@@ -61,6 +62,9 @@ class ConnectorModel(BaseModel):
     schemes: list[str]
     strategy: str
     fields: list[FormFieldModel]
+    sandbox: SandboxPresetModel | None = Field(
+        None, description="Form values that connect to the local sandbox, if it has a preset."
+    )
 
 
 class DashboardProviderModel(BaseModel):
