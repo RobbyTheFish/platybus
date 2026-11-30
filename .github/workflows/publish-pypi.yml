@@ -74,8 +74,11 @@ jobs:
           fi
           # PyPI limits how many new projects an account creates per hour (HTTP 429): on a
           # 429 wait and retry, up to ~3 hours in total; skip-existing makes retries safe.
+          # The core goes last: its extras (`platybus[standard]`) name the plugins, so it
+          # must not be installable from PyPI before they are.
           failed=0
-          for name in $(ls dist | sed -E 's/-[0-9][^-]*(-py3-none-any\.whl|\.tar\.gz)$//' | sort -u); do
+          names=$(ls dist | sed -E 's/-[0-9][^-]*(-py3-none-any\.whl|\.tar\.gz)$//' | sort -u)
+          for name in $(echo "$names" | grep -vx platybus) platybus; do
             files=$(ls dist/"$name"-*)
             wait=300
             for attempt in $(seq 1 12); do
