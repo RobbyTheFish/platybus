@@ -1,6 +1,6 @@
 [project]
 name = "platybus-files"
-version = "0.1.0"  # x-release-please-version
+version = "0.1.1"  # x-release-please-version
 description = "Platybus plugin: File sources: S3, Google Cloud Storage, HTTP(S) and local files."
 readme = "README.md"
 license = "MIT"
@@ -19,7 +19,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "platybus>=0.1.0",  # x-release-please-version
+    "platybus>=0.1.1",  # x-release-please-version
 ]
 
 [project.urls]

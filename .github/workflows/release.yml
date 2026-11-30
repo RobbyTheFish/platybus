@@ -58,27 +58,18 @@ jobs:
 
   pypi:
     name: Publish to PyPI
-    needs: build
-    # Needs trusted publishers on PyPI (or PYPI_AUTH=token + PYPI_API_TOKEN, docs/releasing.md),
-    # then the repository variable PYPI_PUBLISH=true.
+    # From the GitHub release, package by package, waiting out PyPI's rate limit for new
+    # projects (publish-pypi.yml). Needs PYPI_PUBLISH=true and a token (PYPI_AUTH=token +
+    # PYPI_API_TOKEN) or trusted publishers, see docs/releasing.md.
+    needs: github-release
     if: vars.PYPI_PUBLISH == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/platybus/
+    uses: ./.github/workflows/publish-pypi.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
     permissions:
-      id-token: write  # Trusted Publishing: no API token is stored in the repository
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist/
-
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/
-          # empty = Trusted Publishing; the token only with PYPI_AUTH=token
-          password: ${{ vars.PYPI_AUTH == 'token' && secrets.PYPI_API_TOKEN || '' }}
+      contents: read
+      id-token: write
 
   docker:
     name: Docker image

@@ -1,6 +1,6 @@
 [project]
 name = "platybus-clickhouse"
-version = "0.1.0"  # x-release-please-version
+version = "0.1.1"  # x-release-please-version
 description = "Platybus plugin: ClickHouse connector (clickhouse-connect, Arrow over HTTP)."
 readme = "README.md"
 license = "MIT"
@@ -19,7 +19,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "platybus>=0.1.0",  # x-release-please-version
+    "platybus>=0.1.1",  # x-release-please-version
     "clickhouse-connect>=0.8",
 ]
 

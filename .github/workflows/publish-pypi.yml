@@ -1,8 +1,9 @@
 name: Publish to PyPI
 
-# Uploads the files of an existing GitHub release to PyPI, for a release that was cut
-# before PyPI publishing was set up (v0.1.0). Run it from the Actions tab: "Publish to
-# PyPI" -> Run workflow -> tag. Later releases publish from release.yml.
+# Uploads the files of a GitHub release to PyPI. release.yml calls it after creating the
+# release (with PYPI_PUBLISH=true); run it by hand for a release cut before publishing was
+# set up: Actions -> "Publish to PyPI" -> Run workflow -> tag. Packages already on PyPI
+# are skipped and PyPI's new-project rate limit is waited out, so reruns are safe.
 #
 # Authentication: Trusted Publishing — on PyPI, a (pending) trusted publisher for every
 # package with workflow `publish-pypi.yml` and environment `pypi`. To use the
@@ -12,9 +13,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
+        description: Release tag to publish (e.g. v0.1.1)
+        required: true
+  workflow_call:
+    inputs:
+      tag:
         description: Release tag to publish
         required: true
-        default: v0.1.0
+        type: string
 
 permissions:
   contents: read

@@ -15,10 +15,12 @@ version. Plugins depend on `platybus>=<that version>`.
    `.github/workflows/release.yml` on the tag.
 3. `release.yml` builds the web UI, builds a wheel and an sdist of every package
    (`uv build --all-packages`), checks them with `scripts/check_dist.py` and `twine check`,
-   publishes them to PyPI with Trusted Publishing, builds and pushes the multi-arch image
-   `ghcr.io/robbythefish/platybus:X.Y.Z` (and `:X.Y`, `:latest`) through
-   `.github/workflows/docker.yml`, and creates the GitHub release with the files attached
-   and the notes taken from the version's section of `CHANGELOG.md`.
+   builds and pushes the multi-arch image `ghcr.io/robbythefish/platybus:X.Y.Z` (and
+   `:X.Y`, `:latest`) through `.github/workflows/docker.yml`, creates the GitHub release
+   with the files attached and the notes taken from the version's section of
+   `CHANGELOG.md`, and then (with `PYPI_PUBLISH=true`) uploads that release to PyPI through
+   `.github/workflows/publish-pypi.yml`: package by package, skipping what is already
+   there and waiting out PyPI's rate limit for new projects.
 
 Pushing a `v*` tag by hand runs the same `release.yml` — this is how `v0.1.0` was released:
 
@@ -39,7 +41,7 @@ steps are switched off or fail.
 | `docker.yml` | push to `main`, Dockerfile-related pull requests, releases | multi-arch image `ghcr.io/robbythefish/platybus` (`:main`, `:sha-…`, versions) |
 | `release-please.yml` | push to `main` with `RELEASE_PLEASE=true` | the release PR |
 | `release.yml` | a pushed `v*` tag | packages, GitHub release, image, PyPI with `PYPI_PUBLISH=true` |
-| `publish-pypi.yml` | by hand | uploads an existing GitHub release to PyPI |
+| `publish-pypi.yml` | from `release.yml`, or by hand | uploads a GitHub release to PyPI (safe to rerun) |
 
 Dependabot (`.github/dependabot.yml`) opens one grouped pull request a month with action
 updates.
@@ -69,7 +71,9 @@ configured:
 
 `v0.1.0` was released before PyPI was set up. `.github/workflows/publish-pypi.yml` uploads
 the files of an existing GitHub release: Actions → *Publish to PyPI* → *Run workflow* →
-tag `v0.1.0`. Packages already on PyPI are skipped, so it is safe to run again.
+the tag. It checks the files against the tag's own tree, skips packages already on PyPI
+and waits when PyPI rate-limits new projects, so it is safe to run again — also when the
+PyPI step of a release failed.
 
 ### PyPI with an API token (quickest)
 
@@ -84,8 +88,8 @@ What each setting needs:
 
 - **PyPI Trusted Publishing**: for each package name (`platybus` and every
   `platybus-*` plugin) add a trusted publisher on PyPI — owner `RobbyTheFish`, repository
-  `platybus`, workflow `release.yml` (and `publish-pypi.yml` for an existing release),
-  environment `pypi`. For names that do not exist yet
+  `platybus`, workflow `publish-pypi.yml` (the upload runs there, also when `release.yml`
+  calls it), environment `pypi`. For names that do not exist yet
   use a *pending* publisher.
 - **GitHub environment** `pypi` in the repository settings (optionally with required
   reviewers).

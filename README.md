@@ -16,7 +16,7 @@
   from a cloud-console-style UI, the CLI or plain YAML.
 </p>
 
-> **`v0.1.0` — first release.** Install it from PyPI, run it with one command, keep everything
+> **`v0.1.1`.** Install it from PyPI, run it with one command, keep everything
 > it builds in git. See the [CHANGELOG](CHANGELOG.md) for what is in it.
 
 <p align="center">
@@ -68,10 +68,10 @@ platybus --version
 ```
 
 Until the packages reach PyPI, install them from the
-[GitHub release](https://github.com/RobbyTheFish/platybus/releases/tag/v0.1.0):
+[GitHub release](https://github.com/RobbyTheFish/platybus/releases/tag/v0.1.1):
 
 ```bash
-pip install --find-links https://github.com/RobbyTheFish/platybus/releases/expanded_assets/v0.1.0 "platybus[standard]"
+pip install --find-links https://github.com/RobbyTheFish/platybus/releases/expanded_assets/v0.1.1 "platybus[standard]"
 ```
 
 Python 3.12+. The `standard` extra brings what a new project expects: dbt, native dashboards,

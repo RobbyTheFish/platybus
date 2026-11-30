@@ -1,6 +1,6 @@
 [project]
 name = "platybus-spark"
-version = "0.1.0"  # x-release-please-version
+version = "0.1.1"  # x-release-please-version
 description = "Platybus plugin: Apache Spark connector (Spark Connect, Arrow results) and a sandbox Spark."
 readme = "README.md"
 license = "MIT"
@@ -19,7 +19,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "platybus>=0.1.0",  # x-release-please-version
+    "platybus>=0.1.1",  # x-release-please-version
     # The Spark Connect client only: no JVM, talks gRPC to a Connect server.
     "pyspark-client>=4.0,<5",
 ]
