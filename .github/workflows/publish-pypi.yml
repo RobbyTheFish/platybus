@@ -34,7 +34,11 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # the tag's tree: the checks must expect the packages of that release, not of main
+      # (main can have plugins the release does not, e.g. platybus-spark after v0.1.0)
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
 
       - name: Download the release files
         env:
