@@ -37,7 +37,7 @@ steps are switched off or fail.
 |---|---|---|
 | `ci.yml` | push to `main`, pull requests (not for docs-only changes) | ruff, mypy, web lint / types / unit tests, Python unit tests on Linux, macOS and Windows × Python 3.12 and 3.13, Playwright e2e |
 | `integration.yml` | by hand | Docker integration tests (sandbox, Iceberg REST, full mode) |
-| `docs.yml` | docs changes on `main`, pull requests | builds the site; deploys it with `PAGES_ENABLED=true` |
+| `docs.yml` | docs changes on `main`, pull requests | builds the site; deploys it when GitHub Pages uses the *GitHub Actions* source |
 | `docker.yml` | push to `main`, Dockerfile-related pull requests, releases | multi-arch image `ghcr.io/robbythefish/platybus` (`:main`, `:sha-…`, versions) |
 | `release-please.yml` | push to `main` with `RELEASE_PLEASE=true` | the release PR |
 | `release.yml` | a pushed `v*` tag | packages, GitHub release, image, PyPI with `PYPI_PUBLISH=true` |
@@ -64,7 +64,6 @@ configured:
 | Variable | Turns on | Needs |
 |---|---|---|
 | `PYPI_PUBLISH=true` | publishing to PyPI in `release.yml` | trusted publishers (or `PYPI_AUTH=token` and the `PYPI_API_TOKEN` secret) |
-| `PAGES_ENABLED=true` | deploying the docs site in `docs.yml` (it is always built) | GitHub Pages |
 | `RELEASE_PLEASE=true` | the release PR in `release-please.yml` | Actions allowed to create pull requests |
 
 ### Publishing a release that is already out
@@ -93,7 +92,9 @@ What each setting needs:
   use a *pending* publisher.
 - **GitHub environment** `pypi` in the repository settings (optionally with required
   reviewers).
-- **GitHub Pages**: Settings → Pages → Source: *GitHub Actions* (used by `docs.yml`).
+- **GitHub Pages**: Settings → Pages → Source: *GitHub Actions*. `docs.yml` checks this
+  and deploys the site from then on (no variable needed); it is published at
+  <https://robbythefish.github.io/platybus/>.
 - **Actions permissions**: allow GitHub Actions to create pull requests (Settings →
   Actions → General), needed by release-please.
 - The GHCR package is created on the first push; make it public in its package settings so
