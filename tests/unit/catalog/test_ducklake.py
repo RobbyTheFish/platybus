@@ -19,6 +19,23 @@ def test_postgres_url_to_dsn() -> None:
     assert dsn == "dbname=meta host=db port=5433 user=lake password='p@ss w' sslmode=require"
 
 
+def test_postgres_catalog_password_in_secret(tmp_path: Path) -> None:
+    lake = DuckLakeFormat("postgres://lake:p'w@db:5432/meta", LocalStore(tmp_path))
+    statements = lake.attach_sql()
+    attach = statements[-1]
+    assert "p'w" not in attach and "password=" not in attach
+    assert "METADATA_PARAMETERS MAP {'SECRET': 'platybus_catalog_lake'}" in attach
+    assert statements[-2] == (
+        """CREATE OR REPLACE SECRET "platybus_catalog_lake" (TYPE postgres, PASSWORD 'p''w')"""
+    )
+
+
+def test_postgres_catalog_without_password(tmp_path: Path) -> None:
+    lake = DuckLakeFormat("postgres://lake@db/meta", LocalStore(tmp_path))
+    assert lake.catalog_secret_sql() is None
+    assert "METADATA_PARAMETERS" not in lake.attach_statement()
+
+
 @pytest.mark.parametrize(
     ("url", "path"),
     [

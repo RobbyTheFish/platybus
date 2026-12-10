@@ -11,7 +11,7 @@ from platybus.config import load_project
 from platybus.engine import Engine
 from platybus.errors import NotFoundError
 from platybus.storage import S3Store, parse_s3_url
-from tests.integration.conftest import DbServer, S3Server
+from tests.integration.conftest import PG_PASSWORD, DbServer, S3Server
 
 pytestmark = pytest.mark.integration
 
@@ -46,6 +46,9 @@ def test_ducklake_postgres_catalog_on_s3(
 
     with Engine.open(project) as engine:
         assert engine.primary.describe()["catalog"] == "postgres"
+        # regression: the catalog password was readable from the ATTACH path
+        paths = engine.execute("select string_agg(coalesce(path, ''), ' ') from duckdb_databases()")
+        assert PG_PASSWORD not in str(paths.scalar())
         engine.run("create table raw.events as select range as id from range(3)")
         engine.run("insert into raw.events values (100)")
         snaps = engine.snapshots("raw.events")

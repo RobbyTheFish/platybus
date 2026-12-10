@@ -49,8 +49,11 @@ def _libpq_value(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def postgres_url_to_dsn(url: str) -> str:
-    """``postgres://u:p@h:5432/db?sslmode=require`` → libpq keyword/value DSN."""
+def postgres_url_to_dsn(url: str, *, password: bool = True) -> str:
+    """``postgres://u:p@h:5432/db?sslmode=require`` → libpq keyword/value DSN.
+
+    ``password=False`` leaves the password out (it then comes from a DuckDB secret).
+    """
     parts = urlsplit(url)
     pairs: list[tuple[str, str]] = []
     if parts.path.strip("/"):
@@ -61,7 +64,7 @@ def postgres_url_to_dsn(url: str) -> str:
         pairs.append(("port", str(parts.port)))
     if parts.username:
         pairs.append(("user", unquote(parts.username)))
-    if parts.password:
+    if parts.password and password:
         pairs.append(("password", unquote(parts.password)))
     pairs.extend(parse_qsl(parts.query))
     return " ".join(f"{k}={_libpq_value(v)}" for k, v in pairs)
@@ -138,7 +141,27 @@ class DuckLakeFormat:
             path.parent.mkdir(parents=True, exist_ok=True)
             enable_sqlite_wal(path)
             return f"sqlite:{path.as_posix()}"
-        return f"postgres:{postgres_url_to_dsn(self.catalog_url)}"
+        # The ATTACH path is visible to every query (duckdb_databases()), so the password
+        # goes into a DuckDB secret instead (catalog_secret_sql()).
+        return f"postgres:{postgres_url_to_dsn(self.catalog_url, password=False)}"
+
+    @property
+    def catalog_secret_name(self) -> str:
+        return f"platybus_catalog_{self.name}"
+
+    def catalog_secret_sql(self) -> str | None:
+        """``CREATE SECRET`` holding the Postgres catalog password (``None`` without one).
+
+        DuckDB redacts it in ``duckdb_secrets()``; DuckLake reads it through
+        ``METADATA_PARAMETERS``.
+        """
+        password = self._password()
+        if self.backend != "postgres" or not password:
+            return None
+        return (
+            f"CREATE OR REPLACE SECRET {quote_ident(self.catalog_secret_name)} "
+            f"(TYPE postgres, PASSWORD {quote_literal(password[0])})"
+        )
 
     def storage_secret_sql(self) -> str | None:
         """``CREATE SECRET`` giving DuckDB access to the S3 store (``None`` for local files)."""
@@ -175,6 +198,9 @@ class DuckLakeFormat:
         options = [f"DATA_PATH {quote_literal(self.data_path)}", "DATA_INLINING_ROW_LIMIT 0"]
         if self.metadata_schema:
             options.append(f"METADATA_SCHEMA {quote_literal(self.metadata_schema)}")
+        if self.catalog_secret_sql() is not None:
+            secret = quote_literal(self.catalog_secret_name)
+            options.append(f"METADATA_PARAMETERS MAP {{'SECRET': {secret}}}")
         return f"ATTACH IF NOT EXISTS {target} AS {quote_ident(self.name)} ({', '.join(options)})"
 
     def attach_sql(self) -> list[str]:
@@ -188,6 +214,9 @@ class DuckLakeFormat:
         ]
         if secret is not None:
             statements.append(secret)
+        catalog_secret = self.catalog_secret_sql()
+        if catalog_secret is not None:
+            statements.append(catalog_secret)
         statements.append(self.attach_statement())
         return statements
 
@@ -196,6 +225,9 @@ class DuckLakeFormat:
         load_extension(con, self.backend)
         self.configure_storage(con)
         try:
+            catalog_secret = self.catalog_secret_sql()
+            if catalog_secret is not None:
+                con.execute(catalog_secret)
             con.execute(self.attach_statement())
         except duckdb.Error as exc:
             secrets = [v for v in (self.store.s3.secret if self.store.s3 else None,) if v]

@@ -484,7 +484,6 @@ Security:
 
 | Severity | Issue |
 |---|---|
-| Medium | The Postgres catalog password is visible in the ATTACH path through `duckdb_databases()` |
 | Low | Iceberg: no views (DuckDB cannot read them); SigV4 catalogs rebuild tables non-atomically |
 | Low | Iceberg sandbox: the REST fixture keeps one namespace registry, so projects share the catalog |
 | Low | dbt on PostgreSQL: types Postgres cannot hold must be cast in the model |
