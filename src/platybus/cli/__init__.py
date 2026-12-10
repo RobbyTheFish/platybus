@@ -16,7 +16,7 @@ from platybus.cli import assistant as assistant_cli
 from platybus.cli import connect, datasets, dev, sandbox, stores
 from platybus.cli import hub as hub_cli
 from platybus.cli import plugins as plugins_cli
-from platybus.cli._output import console, report_error, state
+from platybus.cli._output import console, report_error, state, tolerate_unencodable_output
 from platybus.cli.init import init
 from platybus.cli.lifecycle import down, logs, open_ui, server, status, up
 from platybus.cli.pipelines import compile_model, pipelines, run, runs_app
@@ -105,6 +105,7 @@ app.add_typer(dev.app, name="dev")
 
 def main() -> None:
     """Console-script entry point."""
+    tolerate_unencodable_output()
     app()
 
 

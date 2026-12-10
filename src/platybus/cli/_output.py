@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, TextIO
 
 import typer
 from rich.console import Console
@@ -28,6 +29,17 @@ class CliState:
 
 
 state = CliState()
+
+
+def tolerate_unencodable_output(*streams: TextIO) -> None:
+    """Replace characters the console cannot encode instead of crashing.
+
+    A legacy Windows console (cp1251, cp437, ...) cannot show every character of a log
+    line or a table, and Python raises ``UnicodeEncodeError`` on such a write.
+    """
+    for stream in streams or (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.errors == "strict":
+            stream.reconfigure(errors="replace")
 
 
 def print_json(data: Any) -> None:
