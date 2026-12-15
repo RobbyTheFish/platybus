@@ -1,8 +1,9 @@
 name: Release Please
 
 # Keeps a release PR open that bumps the version of the core and every plugin and updates
-# CHANGELOG.md from Conventional Commits. Merging it tags `vX.Y.Z`, creates the GitHub
-# release and starts release.yml on that tag.
+# CHANGELOG.md from Conventional Commits. The action does not update uv.lock: run `uv lock`
+# in the release PR before merging because the Docker build uses `uv sync --locked`.
+# Merging tags `vX.Y.Z`, creates the GitHub release and starts release.yml on that tag.
 
 on:
   push:

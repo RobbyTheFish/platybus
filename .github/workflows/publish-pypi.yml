@@ -2,12 +2,14 @@ name: Publish to PyPI
 
 # Uploads the files of a GitHub release to PyPI. release.yml calls it after creating the
 # release (with PYPI_PUBLISH=true); run it by hand for a release cut before publishing was
-# set up: Actions -> "Publish to PyPI" -> Run workflow -> tag. Packages already on PyPI
-# are skipped and PyPI's new-project rate limit is waited out, so reruns are safe.
+# set up: Actions -> "Publish to PyPI" -> Run workflow -> tag. Both modes skip packages
+# already on PyPI. The API-token mode also waits out PyPI's new-project rate limit.
 #
-# Authentication: Trusted Publishing — on PyPI, a (pending) trusted publisher for every
-# package with workflow `publish-pypi.yml` and environment `pypi`. To use the
-# PYPI_API_TOKEN secret instead, set the repository variable PYPI_AUTH=token.
+# Authentication: use PYPI_AUTH=token and the PYPI_API_TOKEN secret for the reusable
+# release.yml path. PyPI does not support Trusted Publishers on reusable workflows, so
+# Trusted Publishing requires a manual top-level run of this workflow. Configure a
+# (pending) publisher for each package with workflow `publish-pypi.yml` and environment
+# `pypi`; see docs/releasing.md.
 
 on:
   workflow_dispatch:

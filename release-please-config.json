@@ -23,7 +23,6 @@
       "package-name": "platybus",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "generic", "path": "src/platybus/__init__.py" },
         { "type": "generic", "path": "plugins/platybus-assistant/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-clickhouse/pyproject.toml" },
         { "type": "generic", "path": "plugins/platybus-dashboards/pyproject.toml" },

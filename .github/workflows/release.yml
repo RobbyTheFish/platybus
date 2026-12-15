@@ -1,7 +1,8 @@
 name: Release
 
-# Publishes a version: Python packages to PyPI (Trusted Publishing), the Docker image to
-# GHCR and the built files to the GitHub release.
+# Publishes a version: Python packages to PyPI (API-token mode through the reusable
+# workflow; Trusted Publishing requires a manual publish-pypi.yml run), the Docker image
+# to GHCR and the built files to the GitHub release.
 #
 # Runs on a pushed `v*` tag, or is dispatched on the tag ref by release-please.yml (tags
 # created with GITHUB_TOKEN do not trigger `push` workflows). By hand:
@@ -58,9 +59,10 @@ jobs:
 
   pypi:
     name: Publish to PyPI
-    # From the GitHub release, package by package, waiting out PyPI's rate limit for new
-    # projects (publish-pypi.yml). Needs PYPI_PUBLISH=true and a token (PYPI_AUTH=token +
-    # PYPI_API_TOKEN) or trusted publishers, see docs/releasing.md.
+    # API-token mode uploads package by package and waits out PyPI's rate limit for new
+    # projects. Needs PYPI_PUBLISH=true, PYPI_AUTH=token and PYPI_API_TOKEN. PyPI does not
+    # support Trusted Publishers on reusable workflows; use a manual publish-pypi.yml run
+    # for Trusted Publishing instead. See docs/releasing.md.
     needs: github-release
     if: vars.PYPI_PUBLISH == 'true'
     uses: ./.github/workflows/publish-pypi.yml
