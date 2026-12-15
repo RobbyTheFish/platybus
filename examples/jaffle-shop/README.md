@@ -23,7 +23,8 @@ drives `dbt build`, and the dbt tests show up as check steps next to the pipelin
 `checks:`. The same models also run without dbt:
 
 ```bash
-platybus plugins use --transform sql    # lightweight SQL engine; dbt files are ignored
+pip install "platybus[sql]"              # install the lightweight SQL engine if needed
+platybus plugins use --transform sql    # dbt files are ignored
 ```
 
 `pipelines/jaffle_pg.yml` shows the same flow with incremental extracts from Postgres

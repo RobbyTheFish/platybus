@@ -3,12 +3,13 @@
 Scheme: `sc://` (Spark Connect) · strategy: *read* · plugin: `platybus-spark`
 (`pip install 'platybus[spark]'`).
 
-Spark is a **source for ingestion jobs**: the query runs in Spark and the result comes back
-over [Spark Connect](https://spark.apache.org/docs/latest/spark-connect-overview.html) as
-Arrow record batches, which are written into the project's store batch by batch — memory
-stays bounded whatever the result size. Platybus uses the thin `pyspark-client`: no JVM and
-no cluster configuration on the Platybus side. Spark is **not attached to DuckDB**, so it
-cannot be queried as `<name>.<database>.<table>` — see [Limitations](#limitations).
+Spark is a **source for ingestion jobs**: the query runs in Spark and the connector returns
+Arrow record batches through a `RecordBatchReader` without collecting the whole result in the
+Python client. The ETL runner then materializes the result in a connection-local DuckDB
+temporary table before writing the project's store, so end-to-end memory is **not** bounded by
+one Arrow batch. Platybus uses the thin `pyspark-client`: no JVM and no cluster configuration
+on the Platybus side. Spark is **not attached to DuckDB**, so it cannot be queried as
+`<name>.<database>.<table>` — see [Limitations](#limitations).
 
 Any cluster that runs the Spark Connect server works: standalone, Kubernetes, YARN, EMR,
 Dataproc. Tested with Spark 4.3; Spark Connect servers from 4.0 on are supported.

@@ -95,10 +95,12 @@ per `(pipeline, target)` in `platybus_meta.watermarks` (value + DuckDB type):
 platybus sql "select * from platybus_meta.watermarks"
 ```
 
-Watermarks are **committed only after the whole run succeeded**. If a later step or a
-check fails, the next run re-extracts the same window. `merge`, `full` and incremental
-steps with a `key` are idempotent under re-extraction; plain `append`/`incremental`
-without `key` may duplicate rows of a failed run's window — add a `key` when that matters.
+Watermarks are committed immediately after each extract's rows are loaded. If a later model
+or check fails, the next run continues after the committed watermark instead of re-extracting
+those rows. A crash between the target write and its watermark commit can still require replay:
+`merge`, `full` and incremental steps with a `key` are idempotent under re-extraction; plain
+`append`/`incremental` without `key` may duplicate rows in that case — add a `key` when that
+matters.
 
 If the target table is dropped, the next run loads everything again. `--full-refresh`
 ignores watermarks and replaces the target.

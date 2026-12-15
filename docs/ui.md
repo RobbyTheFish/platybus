@@ -193,10 +193,17 @@ publicly known credentials and listen on 127.0.0.1 only. A server without the ru
 ## Development
 
 ```bash
-cd web && npm ci
-PLATYBUS_API=http://127.0.0.1:8765 npm run dev   # Vite proxies /api to a running server
-npm run lint && npm run typecheck && npm test
-npm run build                                    # bundle into src/platybus/server/static/
+npm --prefix web ci
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web test
+npm --prefix web run build                      # bundle into src/platybus/server/static/
+```
+
+Start Vite in a separate terminal when working on the UI:
+
+```bash
+PLATYBUS_API=http://127.0.0.1:8765 npm --prefix web run dev  # proxies /api to a running server
 ```
 
 The app runs on a data router (`createBrowserRouter`; the route table is `web/src/routes.tsx`),
@@ -204,10 +211,11 @@ so a page can hold navigation with `useBlocker`. Page tests render in a memory d
 (`renderApp` in `web/src/test/utils.tsx`).
 
 The API types are generated from the server: `uv run platybus dev openapi --out
-web/openapi.json && cd web && npm run gen:api`. The sandbox endpoints are typed by hand in
-`web/src/api/sandbox.ts`, the assistant and MCP endpoints in `web/src/api/assistant.ts` and the
-skills endpoints in `web/src/api/skills.ts`, until they are part of the OpenAPI document. Streamed
-replies are parsed by `web/src/assistant/sse.ts`.
+web/openapi.json && cd web && npm run gen:api`. Sandbox types are aliased from the generated
+OpenAPI schema in `web/src/api/sandbox.ts`. Assistant and skills clients remain hand-written in
+`web/src/api/assistant.ts` and `web/src/api/skills.ts`, although their REST routes are included
+in OpenAPI. Only the actual `/mcp/{project_id}` protocol endpoint is not part of the OpenAPI
+document. Streamed replies are parsed by `web/src/assistant/sse.ts`.
 
 ### End-to-end tests
 
@@ -229,5 +237,7 @@ are independent. They cover: the create-project wizard (demo template, DuckLake,
 the `jaffle_shop` sample; the draft surviving a reload), running the demo pipeline and its
 success in Runs, the catalog and a SQL query, an ingestion job from a `file` source with a
 local CSV, editing and saving a file (with the unsaved-changes guard), renaming a project and
-deleting it by typing its id. Traces and screenshots of failures land in `web/test-results/`;
+deleting it by typing its id, and the assistant streaming tool calls through a mocked
+OpenAI-compatible provider to run SQL and save a dashboard. Traces and screenshots of failures
+land in `web/test-results/`;
 CI uploads them with the report.

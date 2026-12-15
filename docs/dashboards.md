@@ -193,10 +193,11 @@ filtered dashboard can be shared as a link.
 
 ## Caching and refresh
 
-Widget results are cached in memory per dashboard, widget, filter values **and lake
-snapshot**. Any write to the lake (a pipeline run, `platybus sql "insert ..."`) creates a
-new snapshot, so the next request re-runs the query. Without writes, results are reused
-for `refresh` (or 5 minutes). The UI re-queries every `refresh` interval; the
+Widget results are cached in memory per dashboard, widget, filter values and, on a DuckLake
+primary store, **lake snapshot**. A write to that primary DuckLake (a pipeline run or
+`platybus sql "insert ..."`) changes the snapshot, so the next request re-runs the query. For
+other primary store types and for secondary-store writes, cached results expire only after
+`refresh` (or the default five-minute TTL). The UI re-queries every `refresh` interval; the
 **Refresh** button bypasses the cache (`"force": true` in the API).
 
 ## HTTP API

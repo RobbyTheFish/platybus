@@ -80,3 +80,11 @@ through the same store-aware helpers, so they also exercise each store.
   remote warehouse.
 - − Full mode (`platybus up` with docker compose) still deploys one project with its own
   SeaweedFS and Postgres; running a whole hub in containers is future work.
+
+## Implementation note (v0.1.1)
+
+The main Iceberg ETL path now uses a store-specific `TableWriter`: pyiceberg can replace a
+table in one atomic catalog commit, preserving its history, instead of using the generic
+non-atomic DROP + CREATE fallback described above. SigV4-signed/read-only catalogs and dbt
+`table` models still use non-atomic rebuilds; append and delete+insert remain separate
+Iceberg commits.

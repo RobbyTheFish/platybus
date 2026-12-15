@@ -19,11 +19,14 @@ platybus compile marts.sales_daily
    and by the UI) or in `platybus.yml`;
 2. otherwise the `PLATYBUS_TRANSFORM` environment variable (process environment or the
    project's `.env`), e.g. `PLATYBUS_TRANSFORM=sql platybus run demo`;
-3. otherwise `dbt` when installed, else `sql`.
+3. otherwise `dbt` when installed, otherwise `sql` when `platybus-sqlmodels` is installed;
+   with no transform plugin installed, no model engine is active.
 
-Switch a project to the lightweight built-in style engine and back with:
+Switch a project to the lightweight built-in style engine and back with (install the `sql`
+extra first if it is not already present):
 
 ```bash
+pip install "platybus[sql]"
 platybus plugins use --transform sql      # see docs/models.md
 platybus plugins use --transform dbt
 ```
@@ -209,8 +212,10 @@ extension caches table lists), so the server sees what dbt created at once.
   write from the SQL editor) can fail with `database is locked`; rerun the pipeline.
   Reads are never blocked: the server's engine sees dbt's results as soon as each model
   commits. Use full mode (Postgres catalog) for concurrent pipelines.
-- dbt **seeds**, **snapshots**, **unit tests**, tests on sources alone, exposures and Python
-  models are not run by pipeline runs (run them with the dbt CLI, see above).
+- dbt **seeds**, **snapshots**, **unit tests**, tests on sources alone and exposures are not
+  run by pipeline runs (run them with the dbt CLI, see above).
+- Python models are passed through to dbt-duckdb. Platybus's in-place materializations for
+  stores without atomic table replacement support SQL models only.
 - A dbt parse error (bad Jinja, unknown `ref`) makes every model of the project
   unavailable until fixed — that is how dbt works; the error is shown on the pipeline.
 - `--select` lists nodes on the command line: selections of many hundreds of models that

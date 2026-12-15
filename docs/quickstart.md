@@ -9,7 +9,8 @@ pip install "platybus[standard]"     # or: uv tool install "platybus[standard]"
 ```
 
 The `standard` extra brings the plugins a new project expects: dbt, native dashboards,
-PostgreSQL, file sources and sample datasets. `platybus[all]` installs every plugin.
+PostgreSQL, file sources, sample datasets, the AI assistant and bundled skills.
+`platybus[all]` installs every plugin.
 
 From a checkout — requirements: [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.18 (to build
 the UI), Docker only for the sandbox and the integration tests:
@@ -46,6 +47,10 @@ uv run platybus -P shop sql "select count(*) from jaffle_shop.orders"
 More about projects and their services: [the hub](hub.md).
 
 ## 2. Try Iceberg or PostgreSQL with the sandbox
+
+This optional section needs the Iceberg and ClickHouse plugins. With PyPI, install
+`platybus[standard,iceberg,clickhouse]` instead of `standard` (or use `platybus[all]`); the
+checkout installation above already includes every plugin.
 
 ```bash
 uv run platybus sandbox up        # S3, Postgres, ClickHouse, Iceberg REST catalog (first start pulls images)

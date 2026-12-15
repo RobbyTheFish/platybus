@@ -46,8 +46,8 @@ stores:
 | `s3_region` | Bucket region (default `us-east-1`) |
 | `s3_access_key_id`, `s3_secret_access_key`, `s3_session_token` | Credentials for the data files |
 | `s3_url_style` | `path` (MinIO, SeaweedFS) or `vhost` (AWS). Empty = `path` with an endpoint, else `vhost` |
-| `s3_scope` | `s3://bucket/prefix` the credentials apply to. Empty = the warehouse bucket |
-| `access_delegation` | `none` = use the S3 settings above; `vended_credentials` = ask the catalog. Empty = `none` when any S3 setting is given, otherwise `vended_credentials` |
+| `s3_scope` | `s3://bucket/prefix` the credentials apply to. Empty = the warehouse bucket when `warehouse` is an S3 location; otherwise every S3 path |
+| `access_delegation` | `none` = use the S3 settings above; `vended_credentials` = ask the catalog. Empty = `none` when `s3_endpoint` or `s3_access_key_id` is set, otherwise `vended_credentials` |
 | `read_only` | Attach read-only |
 | `purge_dropped_tables` | Ask the catalog to delete a dropped table's files (default `true`; full reloads re-create tables) |
 
@@ -57,9 +57,10 @@ UI, API and `platybus stores add` move them to `.env` and mask them everywhere.
 
 **Use your own S3 settings, not the catalog's.** A catalog running in Docker often
 advertises an internal storage endpoint (`http://s3:8333`) that the host cannot reach.
-With any `s3_*` setting Platybus creates its own DuckDB secret (named
-`platybus_store_<name>`, scoped to the warehouse bucket) and attaches with
-`ACCESS_DELEGATION_MODE 'none'`, so the advertised endpoint is ignored.
+With `s3_endpoint` or `s3_access_key_id`, Platybus creates its own DuckDB secret (named
+`platybus_store_<name>`, scoped to the warehouse bucket when that is an S3 location). When
+delegation resolves to `none`, it attaches with `ACCESS_DELEGATION_MODE 'none'`, so the
+advertised endpoint is ignored.
 
 ## Sandbox
 

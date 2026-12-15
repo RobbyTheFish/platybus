@@ -72,8 +72,9 @@ platybus skills remove sql-analyst
 ```
 
 `assistant.skills_enabled` in `platybus.yml` is the single source of truth for which
-skills are enabled: unset means every installed skill, `[]` none; enabling/disabling (CLI, UI, API)
-writes the explicit list.
+skills are enabled: unset means every installed skill and `[]` means none. Enabling a skill
+while the setting is unset is a no-op. Disabling one writes the explicit list; subsequent
+enable/disable operations (CLI, UI or API) update that list.
 
 API: `GET /api/skills/marketplace?project={id}`, `GET|POST /api/projects/{id}/skills`
 (`{name}` installs from the marketplace, `{name, content}` creates a custom skill from a

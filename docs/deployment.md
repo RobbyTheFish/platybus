@@ -53,7 +53,7 @@ the project name, so several projects can run side by side (on different ports).
 
 | Volume | Contents |
 |---|---|
-| `platybus-<project>_seaweedfs-data` | object store (lake Parquet files, staging, exports) |
+| `platybus-<project>_seaweedfs-data` | object store (DuckLake Parquet files under `lake/`) |
 | `platybus-<project>_postgres-data` | DuckLake catalog |
 
 `platybus down` keeps both. **`platybus down --volumes` deletes them — all tables and their

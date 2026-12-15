@@ -3,7 +3,7 @@
 A [Platybus](https://github.com/RobbyTheFish/platybus) project.
 
 ```bash
-platybus up --lite        # start the platform locally (no Docker)
+platybus up --lite -d     # start the platform locally in the background (no Docker)
 platybus run demo         # load seeds and build models
 platybus sql "select * from marts.sales_daily order by day"
 platybus open             # web UI

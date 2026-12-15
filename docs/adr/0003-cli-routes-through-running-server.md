@@ -1,6 +1,6 @@
 # 0003. CLI routes through a running server, falls back to an in-process lake
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-09-30
 
 ## Context

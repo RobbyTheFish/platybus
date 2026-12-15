@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/RobbyTheFish/platybus/actions/workflows/ci.yml"><img src="https://github.com/RobbyTheFish/platybus/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://robbythefish.github.io/platybus/"><img src="https://github.com/RobbyTheFish/platybus/actions/workflows/docs.yml/badge.svg" alt="Docs"></a>
+  <a href="https://github.com/RobbyTheFish/platybus/actions/workflows/docs.yml"><img src="https://github.com/RobbyTheFish/platybus/actions/workflows/docs.yml/badge.svg" alt="Docs"></a>
   <a href="https://pypi.org/project/platybus/"><img src="https://img.shields.io/pypi/v/platybus" alt="PyPI version"></a>
   <a href="https://pypi.org/project/platybus/"><img src="https://img.shields.io/pypi/pyversions/platybus" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
@@ -57,8 +57,9 @@ Around them: a SQL editor, a catalog browser with snapshots and time travel, das
 code, a **sandbox** of local test containers and ready-made **sample datasets**.
 
 Everything a project is made of is a file you can keep in git: `platybus.yml`, `stores.yml`,
-`connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets live only
-in `.env` and are masked in logs, the API and the UI.
+`connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets come from
+environment variables or `.env` and are masked in logs, the API and the UI; secrets entered in
+the UI are written to `.env`.
 
 ## Install
 
@@ -139,9 +140,10 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
 
 ## Features
 
-- **Hub of projects** — create, list, rename, label and delete projects in the UI, the CLI
-  (`platybus projects`) or the API (`/api/projects`); every project resource lives under
-  `/api/projects/{id}/…`. See [docs/hub.md](docs/hub.md).
+- **Hub of projects** — create, list and delete projects in the UI, the CLI
+  (`platybus projects`) or the API (`/api/projects`); rename and label them in the UI or through
+  `PATCH /api/projects/{id}`. Every project resource lives under `/api/projects/{id}/…`. See
+  [docs/hub.md](docs/hub.md).
 - **Stores on demand** — DuckLake, DuckDB, [Apache Iceberg](docs/stores/iceberg.md) and
   [PostgreSQL](docs/stores/postgres.md); several stores per project and queries across them
   (`lake.raw.orders join wh.public.customers`). See [Stores](#stores).
@@ -151,8 +153,8 @@ Platybus): see [docs/deployment.md](docs/deployment.md).
 - **ETL as code** — YAML pipelines with seeds, extracts in four load modes, models, checks and
   cron schedules; incremental watermarks are committed right after each extract.
 - **Models with dbt or plain SQL** — [dbt](docs/plugins/dbt.md) runs in a persistent worker
-  process against the project's stores (DuckLake and PostgreSQL), passwords never touch the
-  disk; the `sql` engine starts instantly and needs no dbt.
+  process against supported stores (DuckLake, PostgreSQL and Iceberg), and credentials are not
+  written to generated dbt files; the `sql` engine starts instantly and needs no dbt.
 - **Dashboards as code** — YAML + SQL rendered with ECharts, or existing Superset / Redash
   embedded as [web views](docs/plugins/webview-dashboards.md).
 - **Sandbox** — local S3, Postgres (with seeded source data), ClickHouse, Spark, Iceberg REST and,
@@ -223,8 +225,9 @@ More: [docs/stores/README.md](docs/stores/README.md).
 | `platybus-dashboards` | native YAML dashboards |
 | `platybus-superset`, `platybus-redash` | web-view dashboards |
 
-Extras: `platybus[standard]` (dbt, native dashboards, Postgres, files, samples) and
-`platybus[all]`. Writing a plugin: [docs/plugins/README.md](docs/plugins/README.md).
+Extras: `platybus[standard]` (dbt, native dashboards, Postgres, files, samples, the AI
+assistant and bundled skills) and `platybus[all]`. Writing a plugin:
+[docs/plugins/README.md](docs/plugins/README.md).
 
 ## Architecture
 
@@ -267,29 +270,39 @@ Checks:
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src plugins/*/src
-uv run pytest -m "not integration"         # ~850 unit tests, no Docker
+uv run pytest -m "not integration and not e2e"  # 1,065 unit tests, no Docker
 uv run pytest -m integration               # needs Docker (testcontainers)
-cd web && npm ci && npm run lint && npm run typecheck && npm test
-cd web && npm run build && npm run e2e     # Playwright tests against a real hub
-cd web && npm run dev                      # UI dev server, proxies /api to :8765
-uv run --only-group docs mkdocs serve      # documentation site
+npm --prefix web ci
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web test
+npm --prefix web exec -- playwright install chromium  # once: browser for Playwright
+npm --prefix web run build
+npm --prefix web run e2e                   # Playwright tests against a real hub
 uv run python scripts/benchmark.py --scale 0.1   # TPC-H benchmark (docs/benchmark.md)
 ```
 
-Conventions (Conventional Commits, ADRs, secrets handling, tests for every fix) are in
-[AGENTS.md](AGENTS.md).
+For interactive development, run these long-lived servers in separate terminals:
+
+```bash
+npm --prefix web run dev                   # UI dev server, proxies /api to :8765
+uv run --only-group docs mkdocs serve      # documentation site
+```
+
+Development architecture, architectural decisions, and the engineering roadmap are documented in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/), and [docs/PLAN.md](docs/PLAN.md).
 
 ## Roadmap
 
-`v0.1.0` completes milestones M0–M7 and the first part of M8 (assistant, skills, MCP). The
-full plan with checkpoints is [docs/PLAN.md](docs/PLAN.md).
+`v0.1.1` includes the M0–M6 platform, release engineering, and the M8.1 assistant, skills and
+MCP implementation. The full plan and remaining checkpoints are in [docs/PLAN.md](docs/PLAN.md).
 
 | | Milestone |
 |---|---|
 | ✅ | **M0–M6** Foundation, DuckLake lakehouse, engine and HTTP API, connectors by URL, ETL, web UI and dashboards, one-command deployment |
 | ✅ | **M6.5–M6.6** Plugin architecture; hub of projects, Iceberg and PostgreSQL stores, sandbox, sample datasets |
-| ✅ | **M7** First release: docs site, TPC-H benchmark, PyPI packages and GHCR image |
-| ✅ | **M8.1** AI assistant, skills marketplace, MCP server |
+| ◐ | **M7** First release, benchmark and GHCR image; all packages have `0.1.1` on PyPI, but the `v0.1.0` package set is incomplete and Pages deployment is pending |
+| ◐ | **M8.1** AI assistant, skills marketplace and MCP server are implemented; live-provider verification is pending |
 | ⬜ | **M8** Next — see below |
 
 **Next**
@@ -310,7 +323,8 @@ full plan with checkpoints is [docs/PLAN.md](docs/PLAN.md).
 - Assistant providers are tested against mocked API streams; report issues with
   live APIs.
 - The Docker integration tests run on demand (the *Integration tests* workflow); unit, web
-  and e2e tests run on every push.
+  and e2e tests run on every push to `main` and on pull requests, except for docs-only changes
+  excluded by the workflow's `paths-ignore` filters.
 
 ## Documentation
 

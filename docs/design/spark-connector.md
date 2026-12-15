@@ -81,17 +81,20 @@ object storage for large results — because `DataFrame.toArrow()` collects the 
 in client memory.
 
 *Implemented:* the client's streaming fetch (`to_table_as_iterator`, the API
-`DataFrame.toLocalIterator()` is built on) hands over each Arrow batch as the server sends
-it, and the ETL runner writes them into the store one by one. Memory is bounded by a batch
-for any result size, so neither the size guard nor the staging mode is needed. If a future
-client drops that method, the connector falls back to `toArrow()`.
+`DataFrame.toLocalIterator()` is built on) exposes each Arrow batch as the server sends it,
+and the connector returns a `RecordBatchReader` without calling whole-result `toArrow()` in
+the main path. The ETL runner then materializes the result in a connection-local DuckDB
+temporary table before writing the target, so end-to-end memory is **not** bounded by one
+Arrow batch. The planned Parquet staging mode was not implemented. If a future client drops
+the streaming method, the connector falls back to whole-result `toArrow()`.
 
 ## 5. Test, browse, cost
 
 - `test()`: open a session and read `spark.version`; no job is started. Reports the Spark
   version and the default catalog.
-- `list_objects()`: `SHOW CATALOGS`, `SHOW DATABASES`, `SHOW TABLES` through the session —
-  metadata only, capped at 10,000 objects.
+- `list_objects()`: `SHOW DATABASES` and `SHOW TABLES IN <database>` through the session —
+  metadata only for databases/tables in the current catalog, capped at 10,000 objects. It
+  does not enumerate other catalogs with `SHOW CATALOGS`.
 - *Not done yet:* job tags (`platybus:<project>:<job>`) for the Spark UI and interrupting a
   read through Connect's `interruptTag` when a run is cancelled. The client reports itself
   with `user_agent=platybus`.

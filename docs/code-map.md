@@ -1,6 +1,6 @@
 # Code map
 
-A map of the Platybus repository: what lives where and what it does, as of `v0.1.0`.
+A map of the Platybus repository: what lives where and what it does, as of `v0.1.1`.
 Topic references: [CLI](cli.md), [pipelines](pipelines.md), [models](models.md),
 [dashboards](dashboards.md), [deployment](deployment.md), [hub](hub.md),
 [stores](stores/README.md), [sandbox](sandbox.md), [datasets](datasets.md), [UI](ui.md),
@@ -74,7 +74,7 @@ through its HTTP API, otherwise they open the lake in-process (`--local` forces 
 ```
 platybus/
 ├── src/platybus/            # core (~20k lines of Python)
-├── plugins/                 # one uv workspace package per plugin (~9k lines)
+├── plugins/                 # one uv workspace package per plugin (~10k lines)
 │   ├── platybus-dbt/            # transform: dbt (default)
 │   ├── platybus-sqlmodels/      # transform: SQL + Jinja models
 │   ├── platybus-dashboards/     # dashboards: native YAML dashboards
@@ -98,12 +98,12 @@ platybus/
 ├── docs/                    # documentation site (mkdocs), ADRs, plan
 ├── .github/                 # workflows (see docs/releasing.md) and Dependabot
 ├── pyproject.toml, uv.lock  # core, plugin extras, ruff / mypy / pytest settings
-├── AGENTS.md, CLAUDE.md     # instructions for coding agents
 └── README.md, CHANGELOG.md, LICENSE (MIT)
 ```
 
-Every plugin has the same shape: `pyproject.toml` with an entry point in the
-`platybus.plugins` group, code in `src/platybus_<name>/`, tests in `tests/`.
+Plugins share the same package shape: `pyproject.toml` with an entry point in the
+`platybus.plugins` group and code in `src/platybus_<name>/`; plugin-specific test suites live
+in `tests/` where present.
 
 ## 5. Core `src/platybus/` by module
 
@@ -143,8 +143,9 @@ Defaults: port `8765`, host `127.0.0.1`, a pool of 4 connections, 60 s query tim
 ### 5.3 `storage/` — object storage
 
 The `ObjectStore` protocol (`put`, `get`, `exists`, `delete`, `list`, `ensure`, `location`)
-with `LocalStore` (a folder) and `S3Store` (through `obstore`). Layout: `lake/` (DuckLake
-Parquet files), `staging/`, `exports/`.
+with `LocalStore` (a folder) and `S3Store` (through `obstore`). DuckLake Parquet files live
+under `lake/`; extracts are staged in connection-local DuckDB temporary tables rather than a
+store-root staging directory.
 
 ### 5.4 `catalog/` — DuckLake catalog and metadata
 
@@ -243,7 +244,7 @@ Load modes (`mode`): `full` — the table is rebuilt; `append` — rows are adde
 | `providers.py` | Installed providers and the one configured for a project |
 | `settings.py` | Reads and writes the `assistant:` section of `platybus.yml` in place; keys go to `.env` |
 | `tools.py` | Tools: catalog browsing, read-only SQL, run and server logs, pipelines, dashboards (writes only with `allow_dashboard_writes`), skills |
-| `sqlguard.py` | Read-only SQL: a single `SELECT`, classified by DuckDB's parser |
+| `sqlguard.py` | Read-only SQL: one `SELECT` or `EXPLAIN` (not `EXPLAIN ANALYZE`), classified by DuckDB's parser and checked for side effects/local reads |
 | `redaction.py` | Secret values removed from everything the model sees or returns |
 | `agent.py` | The agent loop: model call → tool calls → results → model call, streamed as SSE events |
 | `prompt.py` | The system prompt |
@@ -285,7 +286,7 @@ them.
 
 | Plugin | What it does |
 |---|---|
-| `dbt` (default) | The project root is a dbt project. `platybus run` runs one `dbt build` for the selected models in a persistent worker process; each pipeline step waits for its model. dbt tests become check steps. The profile is generated in `.platybus/dbt/`; secrets never touch the disk. See [plugins/dbt.md](plugins/dbt.md) |
+| `dbt` (default) | The project root is a dbt project. `platybus run` runs one `dbt build` for the selected models in a persistent worker process; each pipeline step waits for its model. dbt tests become check steps. The profile is generated in `.platybus/dbt/` and contains no connection details; attach statements reach the worker in memory. See [plugins/dbt.md](plugins/dbt.md) |
 | `sql` | Models in `models/<schema>/<name>.sql` with `ref()`, `source()`, `config()`, `var()`, `is_incremental()`; `view`, `table` and `incremental` materializations; no extra dependencies, instant start. See [models.md](models.md) |
 
 The same model files work with both engines; switch with
@@ -449,17 +450,22 @@ screens.
 
 | Suite | Size |
 |---|---|
-| Core and plugin unit tests (`tests/unit/`, `plugins/*/tests/`) | ~1,010 |
-| Integration (Docker, testcontainers): Postgres, MySQL, ClickHouse, Spark Connect, SeaweedFS, S3 lake with a Postgres catalog, full mode, Iceberg and PostgreSQL stores, dbt on PostgreSQL and Iceberg, Apache Polaris (OAuth2), sandbox project isolation | ~75 |
-| Web unit tests (Vitest) | 139 |
+| Core and plugin unit tests (`tests/unit/`, `plugins/*/tests/`) | 1,065 |
+| Integration (Docker, testcontainers): Postgres, MySQL, ClickHouse, Spark Connect, SeaweedFS, S3 lake with a Postgres catalog, full mode, Iceberg and PostgreSQL stores, dbt on PostgreSQL and Iceberg, Apache Polaris (OAuth2), sandbox project isolation | 77 |
+| Web unit tests (Vitest) | 141 |
 | End-to-end (Playwright against a real hub) | 7 specs |
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src plugins/*/src
-uv run pytest -m "not integration"
+uv run pytest -m "not integration and not e2e"
 uv run pytest -m integration
-cd web && npm run lint && npm run typecheck && npm test && npm run e2e
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web test
+npm --prefix web exec -- playwright install chromium  # once: browser for Playwright
+npm --prefix web run build
+npm --prefix web run e2e
 ```
 
 CI and release workflows are listed in [releasing.md](releasing.md#workflows).
@@ -474,9 +480,10 @@ Security:
   Secrets typed into UI forms go only to `.env`; YAML gets a `${VAR}` reference.
 - Without `server.token` the API answers only `localhost` and `server.allowed_hosts` (DNS
   rebinding protection); with a token it requires Bearer auth.
-- Dashboard, assistant and MCP queries are read-only (a single `SELECT`, checked by
-  DuckDB's parser); filter values are passed as parameters; the assistant never sees
-  secret values.
+- Dashboard queries use read-only `SELECT` statements checked by DuckDB's parser, and filter
+  values are passed as parameters. Assistant and MCP tools accept one `SELECT` or
+  `EXPLAIN` (not `EXPLAIN ANALYZE`) with additional function and local-file scans; the
+  assistant never sees secret values.
 - Identifiers from configs are validated and quoted; Jinja in `sql`-engine models runs in a
   sandbox.
 

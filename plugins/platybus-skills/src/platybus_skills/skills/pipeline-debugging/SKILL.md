@@ -24,8 +24,10 @@ next run load the same rows twice.
 
 1. `list_runs` (optionally with `pipeline`) to find the failing run and whether it fails
    every time or started failing recently (compare with the last success).
-2. `get_run` for the steps: the first step with status `failed` is where to look; steps
-   after it are `skipped`. Read its `message` and the run log lines around it.
+2. `get_run` for the steps: the first step with status `failed` is where to look. After a
+   failed seed, extract or model step, later steps are `skipped`. Failed checks do not stop
+   later checks; the run fails after they have been evaluated. Read the failed step's
+   `message` and the run log lines around it.
 3. Classify the error:
    - **Connection / auth** ("cannot attach connection", timeouts, 401): the source is
      down or its credentials changed. Credentials live in `.env`; never ask for them.

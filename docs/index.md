@@ -22,8 +22,9 @@ Around them: a SQL editor, a catalog browser with snapshots and time travel, das
 code, a **sandbox** of local test containers and ready-made **sample datasets**.
 
 Everything a project is made of is a file you can keep in git: `platybus.yml`, `stores.yml`,
-`connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets live only
-in `.env` and are masked in logs, the API and the UI.
+`connections.yml`, `pipelines/*.yml`, `models/**/*.sql`, `dashboards/*.yml`. Secrets come from
+environment variables or `.env` and are masked in logs, the API and the UI; secrets entered in
+the UI are written to `.env`.
 
 ## Where to go next
 
@@ -44,7 +45,7 @@ in `.env` and are masked in logs, the API and the UI.
 ## Install
 
 ```bash
-pip install "platybus[standard]"     # core + dbt, dashboards, Postgres, files, samples
+pip install "platybus[standard]"     # dbt, dashboards, Postgres, files, samples, assistant and skills
 platybus hub init myhub && cd myhub
 platybus up -d                       # http://127.0.0.1:8765
 ```

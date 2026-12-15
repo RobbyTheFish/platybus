@@ -9,12 +9,14 @@ are **plugins**: separate Python packages the core discovers at start-up
 | `connector` | An external system addressed by URL, plus the form the UI shows to add it | [`postgres`](../connectors/postgres.md), [`clickhouse`](../connectors/clickhouse.md), [`spark`](../connectors/spark.md), [`mysql`](../connectors/mysql.md), [`sqlite`](../connectors/sqlite.md), `files` ([S3](../connectors/s3.md), [GCS](../connectors/gs.md), [HTTP](../connectors/https.md), [local](../connectors/file.md)) |
 | `transform` | The engine that builds models in pipelines | [`dbt`](dbt.md) (default), `sql` ([SQL + Jinja models](../models.md)) |
 | `dashboards` | Where dashboards come from | `native` ([YAML dashboards](../dashboards.md)), `superset` and `redash` ([web views](webview-dashboards.md)) |
+| `store` | Additional table stores | `iceberg` ([Iceberg](../stores/iceberg.md)); `postgres` also provides a [PostgreSQL store](../stores/postgres.md) |
+| `datasets` | Loadable sample datasets | `samples` (`tpch`, `jaffle_shop`, `web_events`, `taxi_trips`; see [datasets](../datasets.md)) |
 | `assistant` | LLM providers of the project [assistant](../assistant.md) (`Plugin.assistants`) and bundled [skills](../skills.md) (`Plugin.skills`) | `assistant` (`anthropic`, `openai`, `ollama`), `skills` |
 
 ## Installing
 
 ```bash
-pip install "platybus[standard]"        # dbt + native dashboards + postgres + files
+pip install "platybus[standard]"        # dbt + dashboards + postgres + files + samples + assistant/skills
 pip install "platybus[all]"             # everything in this repository
 pip install platybus platybus-clickhouse   # or pick individual plugins
 platybus plugins                        # what is installed, and what this project uses
@@ -43,6 +45,9 @@ plugins:
 - Changes made in the web UI (Plugins page) or with `platybus plugins use` are written to
   `plugins.yml` next to `platybus.yml`; it overrides the `plugins:` section. Secrets typed
   in the UI are stored in `.env` and referenced as `${VAR}`.
+
+With `platybus-sqlmodels` installed (for example via `pip install "platybus[sql]"`), select
+engines and dashboard providers:
 
 ```bash
 platybus plugins use --transform sql --dashboards native --dashboards redash
@@ -123,6 +128,9 @@ Return a `DashboardProvider` (`platybus.plugins.dashboards`) from `Plugin.dashbo
 
 | `Plugin` field | Purpose |
 |---|---|
+| `stores` | `StoreSpec` definitions for additional lakehouse formats or warehouses |
+| `datasets` | `DatasetSpec` definitions for sample datasets |
+| `sandbox` | `SandboxService` containers emulating the plugin's systems; `settings_sandbox` supplies connection presets |
 | `settings_model` | Pydantic model of `plugins.settings.<name>`; the UI renders a form from its JSON Schema |
 | `routers` | Extra FastAPI routers, imported only when the server starts |
 | `schemas` | Spec models exported by `platybus dev schema` |

@@ -1,6 +1,8 @@
 # CLI reference
 
-Global options: `--version/-V`, `--debug` (verbose logs, tracebacks), `-h/--help`.
+Global options: `--version/-V`, `--debug` (verbose logs, tracebacks), `-h/--help`, and
+`--project/-P ID|DIR` to select a project id in the current hub or a project directory
+(also configurable through `PLATYBUS_PROJECT`).
 
 Exit codes: `0` ok, `1` user/config error, `2` runtime failure (pipeline or check failed).
 Commands that list or report state accept `--json` for machine-readable output.
@@ -26,8 +28,9 @@ platybus init my-lake
 
 ## `platybus up`
 
-Start the platform: API, scheduler and web UI (default port 8765). Without `--lite` starts
-full mode with docker compose (SeaweedFS, Postgres, Platybus); see
+Start the platform: API, scheduler and web UI (default port 8765). Without `--lite`, a single
+project starts in full mode with docker compose (SeaweedFS, Postgres, Platybus). In a hub
+directory, `platybus up` always runs one local lite-mode process instead. See
 [deployment.md](deployment.md).
 
 | Option | Description |
@@ -52,7 +55,8 @@ volumes (lake files and catalog).
 
 Whether the platform is running, its mode and URL; in full mode also a table of compose
 services (`running (healthy)`, `completed`, `exited (1)`, …). `--json` prints
-`{project, running, mode, url, pid, services: [{service, state, health, exit_code, ports, ok}]}`.
+`{kind, project, projects, running, mode, url, pid, services: [{service, state, health, exit_code, ports, ok}]}`.
+`kind` is `hub` or `project`; `projects` lists hub project ids and is `null` for a single project.
 
 ## `platybus logs [SERVICE]`
 
@@ -131,19 +135,53 @@ Run history, newest first. `runs` without a subcommand is `runs list`.
 | `--limit/-n N` | Number of runs (default 20) |
 | `--json` | Machine-readable output |
 
-`runs show RUN_ID [--log] [--json]` prints the per-step table (status, rows, time, message)
-and optionally the run log.
+`runs show RUN_ID [--log] [--json] [--local]` prints the per-step table (status, rows, time,
+message) and optionally the run log. `runs`, `runs list` and `runs show` all accept `--local`
+to bypass a running server.
 
-## `platybus pipelines [--json]`
+## `platybus pipelines [--json] [--local]`
 
 List pipelines with schedule, step counts, last run and next scheduled run. Invalid
 pipeline files are listed with their error.
 
-## `platybus compile MODEL [--json]`
+## `platybus compile MODEL [--json] [--local]`
 
 Print the compiled SQL of a model (`schema.name` or a unique name): Jinja rendered,
 
 `ref()`/`source()` resolved to fully-qualified lake names. See [models.md](models.md).
+
+## `platybus hub`
+
+Manage the hub in the current directory:
+
+| Command | Description |
+|---|---|
+| `hub init [DIR] [--name NAME]` | Create a hub directory (default name: directory name) |
+| `hub info [--json]` | Show the hub, its projects, default project and running server URL |
+
+## `platybus projects`
+
+Manage projects in the current hub. Rename and label operations are available through the UI
+and `PATCH /api/projects/{id}`, not as separate CLI subcommands.
+
+| Command | Description |
+|---|---|
+| `projects [--json]` | List projects with title, store, transform and path |
+| `projects create ID` | Create a project; options include `--title`, `--store`, `--store-name`, repeatable `--set key=value`, `--sandbox`, `--transform`, `--template empty|demo`, `--dataset` and `--json` |
+| `projects delete ID --yes` | Delete the project directory and local data; `--yes` is required |
+
+## `platybus stores`
+
+Manage stores of the selected project; see [stores/README.md](stores/README.md).
+
+| Command | Description |
+|---|---|
+| `stores [--json]` | List stores with type, primary flag, status and location |
+| `stores types [--json]` | List built-in and plugin store types and supported transforms |
+| `stores add NAME TYPE [--set key=value] [--sandbox] [--default]` | Add a store to `stores.yml`, optionally making it primary; secrets go to `.env` |
+| `stores test [NAME] [--json]` | Check one store or all stores; exit code `2` if any check fails |
+| `stores rm NAME` | Remove a secondary store without deleting its underlying data |
+
 ## `platybus connect`
 
 Manage `connections.yml`. URLs keep `${ENV}` placeholders exactly as typed (quote them
@@ -184,8 +222,8 @@ Remove a connection from `connections.yml` (comments elsewhere in the file are k
 
 ## `platybus plugins [--json]`
 
-List installed plugins (connectors, transform engines, dashboard providers) with their
-package and version; inside a project also whether each one is active. See
+List installed plugins (`connector`, `transform`, `dashboards`, `store`, `datasets` and
+`assistant`) with their package and version; inside a project also whether each one is active. See
 [plugins/README.md](plugins/README.md).
 
 ### `platybus plugins use`

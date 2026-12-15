@@ -283,26 +283,26 @@ milestone ends with green CI and an updated README.
 > The first version of Platybus as a hub of data platforms in the spirit of Google Cloud ([ADR 0005](adr/0005-hub-projects-stores.md)).
 - [x] Hub of projects: `platybus hub init`, "Create project" (CLI, `POST /api/projects`, a UI wizard) with a store, transform engine, sources and a dataset; the project API under `/api/projects/{id}/…`, the service catalog `/api/services`.
 - [x] Stores as plugins (`stores.yml`, several stores per project, cross-store queries): DuckLake, DuckDB, native Apache Iceberg (REST catalog), PostgreSQL as a warehouse; store capabilities (`replace_table`, `views`, `merge`, `snapshots`) respected by pipelines and models.
-- [x] dbt on any store with `attach_sql()` (verified on PostgreSQL); passwords never written to disk.
+- [x] dbt on DuckLake, PostgreSQL and Iceberg; generated dbt profiles contain no connection details.
 - [x] Sandbox: test containers for S3, Postgres (a `shop` database with data), ClickHouse, Iceberg REST — `platybus sandbox`, `/api/sandbox`, "Use sandbox" presets in forms.
 - [x] Sample datasets (`samples` plugin): `tpch`, `jaffle_shop`, `web_events`, `taxi_trips`.
 - [x] Hub web console: project list, creation wizard, project pages Overview / Ingestion / Transform / Store / SQL / Dashboards / Sample data / Files / Settings, Sandbox and Services pages.
 - **Done when:** a project on Iceberg or Postgres with sandbox data is created from the UI, an ingestion job and models run, and the result is visible in the catalog and SQL.
 
 ### M7. Portfolio polish (1–2 weeks)
-- [x] Documentation with mkdocs-material + GitHub Pages (`mkdocs.yml`, `docs.yml` workflow), quickstart, guides for stores and connectors.
+- [x] Documentation with mkdocs-material and the `docs.yml` build workflow (`mkdocs.yml`), quickstart, and guides for stores and connectors; Pages deployment is tracked separately below.
 - [x] Demo GIF in the README, badges (CI, docs, PyPI, Python, license); a coverage badge once there is a coverage service.
 - [x] TPC-H SF1 and SF0.1 benchmark (`scripts/benchmark.py`, [benchmark.md](benchmark.md)): load 26.7 s, 22 queries 3.05 s, peak memory 1.7 GB.
-- [x] CHANGELOG, release-please, release workflow: PyPI through Trusted Publishing and an image on GHCR ([releasing.md](releasing.md)).
+- [x] CHANGELOG, release-please, release workflow: PyPI through API-token publishing or manual Trusted Publishing recovery, and an image on GHCR ([releasing.md](releasing.md)).
 - [x] `v0.1.0` released on GitHub: tag, GitHub Release with the packages, image on GHCR.
-- [ ] `v0.1.0` packages on PyPI (`publish-pypi.yml` once a token or trusted publishers are set up) and the docs site on Pages.
+- [ ] Finish M7 publishing: all 16 packages have `0.1.1` on PyPI, but only `platybus`, `platybus-assistant`, `platybus-clickhouse` and `platybus-dashboards` have a `0.1.0` release there; the other 12 packages have no `0.1.0` release. The `v0.1.0` package set is therefore incomplete, and the documentation site still needs to be deployed on GitHub Pages.
 - [x] Known gaps after M6.6 closed: atomic rebuilds and dbt on Iceberg, Polaris (OAuth2) verified, PostgreSQL types, project isolation in the sandbox, re-attach on URL change, wizard draft and unsaved-edit guards in the UI, Playwright e2e tests.
 - **Done when:** `pip install platybus` installs the release from PyPI, the docs site opens, the image pulls from GHCR.
 
 ### M8.1. AI assistant, skills and MCP
 > [ADR 0006](adr/0006-assistant-skills-mcp.md).
 - [x] Assistant chat in a project and a side panel: catalog, read-only SQL, run and server logs, creating dashboards (when the project allows it).
-- [x] Provider plugins: Anthropic, OpenAI-compatible (OpenAI, OpenRouter, vLLM, LM Studio), Ollama; keys only in `.env`.
+- [x] Provider plugins: Anthropic, OpenAI-compatible (OpenAI, OpenRouter, vLLM, LM Studio), Ollama; keys come from the environment or `.env`, and UI-entered keys are saved to `.env`.
 - [x] Skills (`skills/<name>/SKILL.md`) and a marketplace: the bundled set from the `skills` plugin and a remote index.
 - [x] MCP server: `platybus mcp` (stdio) and `/mcp/{project}` (Streamable HTTP) with the same tools.
 - [ ] Verify the providers against the live APIs (now tested against mocked streams and a mock server).
@@ -319,7 +319,7 @@ milestone ends with green CI and an updated README.
 ### M8.3. Apache Spark connector
 > Design: [design/spark-connector.md](design/spark-connector.md).
 - [x] `platybus-spark`: extracts from a Spark cluster through Spark Connect (`sc://`), queries run in Spark, Arrow results, cursor pushdown with parameterized SQL.
-- [x] Large results: Arrow batches are streamed from the server as they arrive, so memory stays bounded (replaces the planned Parquet staging mode).
+- [x] Large results: Arrow batches are streamed from the server into a connection-local DuckDB temp table before the target write, avoiding a whole-result client-side `toArrow()`; end-to-end memory is not bounded by one batch.
 - [x] Sandbox service `spark` (Spark Connect server with a `demo.orders` table) and integration tests against it.
 - [x] `docs/connectors/spark.md`.
 - [ ] Reading the sandbox Iceberg catalog from Spark (needs the Iceberg runtime and S3 jars in the image).

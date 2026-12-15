@@ -34,6 +34,7 @@ running. Without it every sandbox command says so clearly; `platybus sandbox sta
 | `postgres` | warehouse | `127.0.0.1:15432` | `postgres:16-alpine` | databases `warehouse` (empty), `shop` (sample source), `lake_catalog` (DuckLake metadata, a schema per project), `wh_<project>` (one per project on the warehouse preset) |
 | `clickhouse` | source | `127.0.0.1:18123` (HTTP) | `clickhouse/clickhouse-server:25.8` | database `analytics`, table `events` (5000 rows); plugin `platybus-clickhouse` |
 | `spark` | source | `127.0.0.1:18002` (Spark Connect) | `apache/spark:4.3.0` | database `demo`, table `orders` (5000 rows, nested columns); plugin `platybus-spark` |
+| `iceberg` | catalog | `127.0.0.1:18181` | `apache/iceberg-rest-fixture:1.10.1` | REST catalog with a SQLite registry on `iceberg-catalog` and warehouse `s3://platybus/iceberg/`; plugin `platybus-iceberg` |
 | `superset` *(on demand)* | bi | `127.0.0.1:18088` | `apache/superset:6.1.0` | admin `platybus`, the `shop` database registered as *Sandbox shop*; plugin `platybus-superset` |
 | `redash` *(on demand)* | bi | `127.0.0.1:18500` | `redash/redash:26.9.0` (+ `redash-redis`) | admin `platybus@example.com`, API key `platybus-sandbox-redash-api-key`, data source *Sandbox shop*; plugin `platybus-redash` |
 
@@ -107,13 +108,14 @@ The seed scripts are idempotent: they run on every start and never duplicate row
 | connector `spark` | `sc://127.0.0.1:18002`, database `demo` |
 | plugins | e.g. the Iceberg store type on the sandbox REST catalog + S3 (see its docs) |
 
-Store presets are **per project**: `<project>` is the project's id with `-` turned into
-`_` (`jaffle-shop` → `jaffle_shop`; other names are lower-cased, with a short hash added
-when characters had to be replaced or the name is longer than 40 characters). So two
-projects created with `--sandbox` never see each other's tables, even though they share
-the containers. The metadata schema (DuckLake creates it) and the warehouse database
-(the store creates it, `create_database: true`) appear the first time the project
-attaches its store; nothing has to be prepared in the sandbox.
+DuckLake and PostgreSQL store presets are **per project**: `<project>` is the project's id
+with `-` turned into `_` (`jaffle-shop` → `jaffle_shop`; other names are lower-cased, with a
+short hash added when characters had to be replaced or the name is longer than 40 characters).
+Projects on those presets never see each other's tables, even though they share the containers.
+The metadata schema (DuckLake creates it) and the warehouse database (the store creates it,
+`create_database: true`) appear the first time the project attaches its store; nothing has to
+be prepared in the sandbox. The sandbox Iceberg REST fixture instead has one shared catalog
+and namespace registry, so projects on that catalog can see each other's tables.
 
 Preset settings are written to the project's `stores.yml` when the store is added, with
 `{project}` already replaced; the service catalog (`GET /api/services`) shows them with the

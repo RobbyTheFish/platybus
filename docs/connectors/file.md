@@ -35,8 +35,9 @@ platybus connect test drops
 In pipelines:
 
 ```yaml
-source: drops
+from: drops
 path: orders/*.csv
+into: raw.orders
 ```
 
 ## Limitations
